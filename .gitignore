@@ -3,6 +3,7 @@
 
 # Builds y artefactos
 build/
+*.log
 out/
 dist/
 *.o

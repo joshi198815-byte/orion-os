@@ -1,0 +1,9 @@
+# Paquetes opcionales de ORION OS (Fase 2)
+# NO se instalan en la imagen base: quedan como catálogo para fases posteriores.
+# Cada entrada indica el motivo por el que está fuera de la base.
+openssh-server    # deshabilitado por defecto en Fase 2 (no se inicia SSH)
+sudo              # separación de privilegios se define en Fase 3
+firewalld         # firewall preparado, no configurado todavía
+firmware-linux    # drivers no validados en hardware real
+intel-microcode   # sólo aplicable a hardware físico
+amd64-microcode   # sólo aplicable a hardware físico

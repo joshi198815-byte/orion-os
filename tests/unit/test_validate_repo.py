@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -63,14 +64,24 @@ class RepositoryHealthTest(unittest.TestCase):
         self.assertEqual((REPO_ROOT / "VERSION").read_text(encoding="utf-8").strip(), "0.1.0")
 
     def test_forbidden_artifacts_not_tracked(self):
-        """No deben existir binarios/ISO/artefactos en el árbol versionable."""
+        """Ningún binario/ISO/artefacto debe estar versionado.
+
+        Se mira el índice de git, no el working tree: `build/out` y `build/work`
+        son salidas locales del pipeline (ignoradas por .gitignore) y no deben
+        romper la suite después de un build.
+        """
         forbidden = {".iso", ".img", ".deb", ".vmdk", ".vdi"}
-        found = [
-            p.relative_to(REPO_ROOT).as_posix()
-            for p in REPO_ROOT.rglob("*")
-            if p.is_file() and p.suffix.lower() in forbidden
-        ]
-        self.assertEqual(found, [], f"artefactos prohibidos en el repositorio: {found}")
+        try:
+            out = subprocess.run(
+                ["git", "-C", str(REPO_ROOT), "ls-files", "-z"],
+                capture_output=True, check=True,
+            ).stdout
+        except (OSError, subprocess.CalledProcessError):
+            # sin git no hay "árbol versionable" que auditar: no es un fallo.
+            self.skipTest("git no disponible: no se puede auditar el índice")
+        tracked = [p for p in out.decode("utf-8", "replace").split("\0") if p]
+        found = [p for p in tracked if Path(p).suffix.lower() in forbidden]
+        self.assertEqual(found, [], f"artefactos de build versionados: {found}")
 
 
 class StructureDetectionTest(unittest.TestCase):
