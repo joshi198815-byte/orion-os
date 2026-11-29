@@ -27,13 +27,18 @@ qml6-module-qtqml
 qml6-module-qtqml-workerscript
 
 # Integracion layer-shell (opcional: el shell compila igual sin el)
-liblayershellqtinterface6-dev
+# Ubuntu 26.04 (resolute) no publica `liblayershellqtinterface6-dev`: el nombre
+# real del paquete de desarrollo es `liblayershellqtinterface-dev` (verificado
+# con apt-cache en el host, 2026-11-29).
+liblayershellqtinterface-dev
 
 # Sesion, logind y utilidades del compositor
 systemd
 libpam-systemd
 kwallet6
-kwriteconfig6
+# `kwriteconfig6` NO es un paquete en Ubuntu 26.04: el binario /usr/bin/kwriteconfig6
+# lo provee `libkf6config-bin` (apt-cache showpkg libkf6config-bin).
+libkf6config-bin
 kpackagetool6
 
 # Aplicaciones reales para validar apertura/cierre de ventanas en Fase 4

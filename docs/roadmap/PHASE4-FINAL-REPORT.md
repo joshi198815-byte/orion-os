@@ -62,7 +62,8 @@ bloques del §11. No declara la fase cerrada: eso corresponde al usuario.
 
 **Dependencias incorporadas:** KWin 6 (`kwin-wayland`), Wayland 1.23 + `wayland-protocols`,
 `xwayland`, Qt 6.8 (`qt6-base-dev`, `libqt6{qml,quick,waylandclient,svg}6`, módulos QML),
-`liblayershellqtinterface6-dev` (opcional), `systemd`/`libpam-systemd`/`kwallet6`,
+`liblayershellqtinterface-dev` (opcional), `systemd`/`libpam-systemd`/`kwallet6`,
+`libkf6config-bin` (provee `kwriteconfig6`),
 aplicaciones de prueba reales (`konsole`, `kwrite`), `fonts-inter`/`fonts-noto-core`.
 Todas se instalan dentro del chroot del rootfs por `tools/graphical/install-graphical.sh`;
 ninguna se instala a mano en el equipo de desarrollo.
