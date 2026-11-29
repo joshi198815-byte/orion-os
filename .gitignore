@@ -24,6 +24,10 @@ cmake_install.cmake
 *.vdi
 *.vmdk
 
+# Paquetes de assets entregados por el usuario (se versiona la copia extraida en
+# desktop/ORION_OS_Brand_Kit y desktop/ORION_OS_Desktop_Visual_Final, no el zip)
+/*.zip
+
 # Python
 __pycache__/
 *.py[cod]

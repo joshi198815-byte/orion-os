@@ -1,0 +1,70 @@
+#!/bin/sh
+# ORION OS — lanzador de la sesion grafica.
+#
+# Responsabilidades:
+#   1. Preparar el entorno de sesion Wayland (nunca como root).
+#   2. Arrancar el compositor KWin con XWayland.
+#   3. Lanzar el shell ORION dentro de esa sesion.
+#   4. Si el shell o el compositor fallan, reintentar una vez y despues
+#      volver a consola dejando el motivo en el log (ruta de recuperacion).
+#
+# El fallback NO puede impedir el arranque del sistema base: si esta unidad
+# falla, graphical.target no se alcanza y el sistema queda en multi-user.target
+# con una consola disponible.
+
+set -u
+
+ORION_SESSION_LOG_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/orion"
+ORION_SESSION_LOG="$ORION_SESSION_LOG_DIR/session.log"
+ORION_MAX_ATTEMPTS=2
+
+mkdir -p "$ORION_SESSION_LOG_DIR"
+# Todo lo que sigue (incluido el compositor) queda registrado.
+exec >>"$ORION_SESSION_LOG" 2>&1
+
+log() {
+    printf '%s orion-session: %s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$*"
+}
+
+if [ "$(id -u)" -eq 0 ]; then
+    log "ERROR: la sesion grafica no puede ejecutarse como root"
+    printf 'orion-session: la sesion grafica no puede ejecutarse como root\n' >&2
+    exit 1
+fi
+
+log "inicio de sesion grafica (usuario=$(id -un), host=$(hostname 2>/dev/null || echo desconocido))"
+
+export XDG_SESSION_TYPE=wayland
+export XDG_CURRENT_DESKTOP=ORION
+export XDG_SESSION_DESKTOP=ORION
+export XDG_SESSION_CLASS=user
+export QT_QPA_PLATFORM=wayland
+export QT_WAYLAND_DISABLE_WINDOWDECORATION=1
+export QT_AUTO_SCREEN_SCALE_FACTOR=1
+export MOZ_ENABLE_WAYLAND=1
+export GDK_BACKEND=wayland,x11
+export ELECTRON_OZONE_PLATFORM_HINT=wayland
+
+ORION_XWAYLAND_FLAG="--xwayland"
+if [ "${ORION_NO_XWAYLAND:-0}" = "1" ]; then
+    ORION_XWAYLAND_FLAG=""
+    log "XWayland deshabilitado por ORION_NO_XWAYLAND=1"
+fi
+
+attempt=1
+while [ "$attempt" -le "$ORION_MAX_ATTEMPTS" ]; do
+    log "intento $attempt de $ORION_MAX_ATTEMPTS: kwin_wayland $ORION_XWAYLAND_FLAG"
+    # shellcheck disable=SC2086 # el flag debe expandirse sin comillas
+    kwin_wayland $ORION_XWAYLAND_FLAG --exit-with-session=/usr/bin/orion-session-shell
+    status=$?
+    if [ "$status" -eq 0 ]; then
+        log "sesion finalizada correctamente por el usuario"
+        exit 0
+    fi
+    log "la sesion termino con estado $status"
+    attempt=$((attempt + 1))
+done
+
+log "se agotaron los intentos: se vuelve a consola (ver $ORION_SESSION_LOG)"
+orion-session-fallback
+exit 1

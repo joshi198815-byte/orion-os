@@ -32,6 +32,23 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). V
 - Documentación: `INSTALLER-ARCHITECTURE.md`, `INSTALLATION-GUIDE.md`, `SECURITY-TESTING.md`, ADR-0004 y ADR-0005.
 - Pruebas del instalador (`tests/unit/test_installer.py`) y soporte de host Windows/WSL en la suite.
 
+### Entorno gráfico (Fase 4)
+
+- Shell gráfico ORION en Qt 6 / QML (`desktop/shell/orion-shell`): top bar, dock, launcher, indicador de sesión, menú de sesión y tokens visuales derivados del brand kit.
+- Sesión gráfica sobre KWin 6 Wayland con XWayland, entrada `/usr/share/wayland-sessions/orion.desktop`,
+  unidad `orion-session@.service` (sin root), target `orion-graphical.target` no predeterminado y
+  `orion-session-fallback` como ruta de recuperación a consola.
+- Configuración de compositor en `desktop/compositor/kwin` y script de integración del shell.
+- Dependencias gráficas reproducibles (`platform/system-base/config/packages-graphical.txt`) e
+  instalador en el chroot (`tools/graphical/install-graphical.sh`) con mapa de assets
+  (`tools/graphical/assets.map`) que toma logos e iconos del brand kit y el fondo oficial del
+  paquete Desktop Visual Final 1.0.
+- Verificador `tools/graphical/verify-graphical.sh` (PASS/FAIL por chequeo sobre el rootfs) y
+  capa gráfica opcional en `tools/build/build-base-image.sh`.
+- Pruebas `tests/unit/test_desktop.py` y documentación de la fase
+  (`GRAPHICAL-ARCHITECTURE.md`, `GRAPHICAL-SESSION.md`, `GRAPHICAL-TESTING.md`, ADR-0006,
+  `PHASE4-AUDIT-REPORT.md`, `PHASE4-TECH-DEBT.md`, `PHASE4-FINAL-REPORT.md`).
+
 ## [0.1.0] — Sin publicar
 
 Versión inicial de fundación. No es una versión publicable del sistema operativo.

@@ -1,0 +1,28 @@
+[Unit]
+Description=ORION OS graphical session (Wayland + KWin)
+Documentation=file:///usr/share/doc/orion/GRAPHICAL-ARCHITECTURE.md
+# La sesion grafica depende del sistema base, no al reves: si falla, el sistema
+# sigue arrancando en consola.
+After=systemd-user-sessions.service systemd-logind.service
+Wants=systemd-logind.service
+Conflicts=getty@tty1.service
+ConditionPathExists=/usr/bin/kwin_wayland
+ConditionPathExists=/usr/bin/orion-session
+
+[Service]
+Type=simple
+# Usuario de sesion real, nunca privilegiado: systemd rechaza esa configuracion.
+User=%i
+PAMName=orion-session
+WorkingDirectory=%h
+Environment=XDG_SESSION_TYPE=wayland
+Environment=XDG_CURRENT_DESKTOP=ORION
+ExecStart=/usr/bin/orion-session
+Restart=no
+# Un fallo controlado (125) deja la consola disponible en lugar de reintentar en bucle.
+SuccessExitStatus=0
+TimeoutStopSec=15
+KillMode=mixed
+
+[Install]
+WantedBy=orion-graphical.target

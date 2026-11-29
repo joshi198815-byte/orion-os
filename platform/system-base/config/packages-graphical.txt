@@ -1,0 +1,46 @@
+# ORION OS — dependencias graficas minimas (Fase 4).
+# Plataforma: Debian 13 (trixie) / Qt 6.8 / KWin 6.3 / Wayland 1.23.
+# Formato: un paquete por linea, comentarios con #. Se instalan con
+#   tools/graphical/install-graphical.sh  (chroot del rootfs de ORION)
+# Ninguna dependencia se instala a mano en el equipo de desarrollo.
+
+# Compositor y protocolo Wayland
+kwin-wayland
+libwayland-server0
+libwayland-client0
+wayland-protocols
+xwayland
+
+# Qt 6 base y QML
+qt6-base-dev
+libqt6core6
+libqt6gui6
+libqt6qml6
+libqt6quick6
+libqt6waylandclient6
+libqt6svg6
+qml6-module-qtquick
+qml6-module-qtquick-controls
+qml6-module-qtquick-layouts
+qml6-module-qtquick-window
+qml6-module-qtqml
+qml6-module-qtqml-workerscript
+
+# Integracion layer-shell (opcional: el shell compila igual sin el)
+liblayershellqtinterface6-dev
+
+# Sesion, logind y utilidades del compositor
+systemd
+libpam-systemd
+kwallet6
+kwriteconfig6
+kpackagetool6
+
+# Aplicaciones reales para validar apertura/cierre de ventanas en Fase 4
+konsole
+kwrite
+
+# Fonts base (la pila tipografica del brand kit es sans-serif del sistema)
+fonts-inter
+fonts-noto-core
+fontconfig

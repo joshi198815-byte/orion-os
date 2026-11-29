@@ -46,6 +46,14 @@ fi
 if [ "${ORION_WITH_OPTIONAL:-0}" = "1" ]; then
   while IFS= read -r p; do pkgs+=("$p"); done < <(pkg_list "${CONFIG_DIR}/packages-optional.txt")
 fi
+# Fase 4: capa grafica (Wayland, Qt 6, KWin, XWayland). Opcional por diseno:
+# sin ORION_WITH_GRAPHICAL=1 el rootfs es identico al de la Fase 2/3 y el
+# sistema arranca en consola. Los assets de marca y el shell se instalan
+# despues con tools/graphical/install-graphical.sh (ver BUILD-PIPELINE.md).
+if [ "${ORION_WITH_GRAPHICAL:-0}" = "1" ]; then
+  while IFS= read -r p; do pkgs+=("$p"); done < <(pkg_list "${CONFIG_DIR}/packages-graphical.txt")
+  log "capa grafica solicitada (Etapa 4)"
+fi
 
 include="${pkgs[0]}"
 for p in "${pkgs[@]:1}"; do include="${include},${p}"; done

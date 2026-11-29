@@ -1,0 +1,35 @@
+# ORION OS — escritorios virtuales y comportamiento de ventanas (KWin 6).
+# El compositor es el duenio de la gestion de ventanas: el shell no la duplica.
+# Generado por tools/graphical/install-graphical.sh en
+#   /etc/xdg/kwinrc        (defaults de sistema, sobreescribibles por el usuario)
+#   ~/.config/kwinrc       (copia inicial para el usuario configurado)
+[Compositing]
+Enabled=true
+Backend=OpenGL
+OpenGLIsUnsafe=false
+LatencyPolicy=Low
+# Sin backend GL disponible (QEMU/LLVMpipe) KWin cae a software automaticamente.
+AllowTearing=false
+
+[Windows]
+# Esquinas moderadas y sombras discretas (ORION_OS_Desktop_Visual_Final §7).
+ActiveOpacity=1.0
+InactiveOpacity=0.94
+SnapMode=1
+# Doble clic en la barra de titulo: maximizar (comportamiento de escritorio).
+TitlebarDoubleClickCommand=Maximize
+BorderlessMaximizedWindows=true
+
+[Desktops]
+Number=4
+Rows=1
+Name_1=Escritorio 1
+Name_2=Escritorio 2
+Name_3=Escritorio 3
+Name_4=Escritorio 4
+
+[Plugins]
+blurEnabled=false
+contrastEnabled=false
+slideEnabled=true
+wobblywindowsEnabled=false

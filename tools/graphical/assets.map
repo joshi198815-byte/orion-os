@@ -1,0 +1,35 @@
+# ORION OS — mapa de assets graficos (Fase 4).
+#
+# Formato: origen|destino
+#   origen  : ruta relativa a la raiz del repositorio
+#   destino : ruta ABSOLUTA dentro del rootfs de ORION
+#
+# Lo consume tools/graphical/install-graphical.sh y lo valida
+# tests/unit/test_desktop.py. Si un origen no existe, la instalacion falla:
+# no se instalan assets inventados.
+#
+# Fuente: desktop/ORION_OS_Brand_Kit (logos e iconos de marca) y
+#         desktop/ORION_OS_Desktop_Visual_Final (fondo de escritorio oficial).
+
+# --- Logos de marca ---------------------------------------------------------
+desktop/ORION_OS_Brand_Kit/01_Logos/ORION_Simbolo.svg|/usr/share/orion/assets/logos/ORION_Simbolo.svg
+desktop/ORION_OS_Brand_Kit/01_Logos/ORION_Simbolo_Monocromatico.svg|/usr/share/orion/assets/logos/ORION_Simbolo_Monocromatico.svg
+desktop/ORION_OS_Brand_Kit/01_Logos/ORION_OS_Logo_Principal.svg|/usr/share/orion/assets/logos/ORION_OS_Logo_Principal.svg
+desktop/ORION_OS_Brand_Kit/01_Logos/ORION_OS_Logo_Principal_800px.png|/usr/share/orion/assets/logos/ORION_OS_Logo_Principal_800px.png
+
+# --- Fondo de escritorio oficial (Desktop Visual Final 1.0) ------------------
+desktop/ORION_OS_Desktop_Visual_Final/assets/ORION_OS_Wallpaper_Base.svg|/usr/share/orion/assets/wallpapers/ORION_OS_Wallpaper_Base.svg
+
+# --- Iconos de aplicaciones ORION (tema hicolor) -----------------------------
+desktop/ORION_OS_Brand_Kit/02_Iconos/ORION_OS_Icono.svg|/usr/share/orion/assets/icons/ORION_OS_Icono.svg
+desktop/ORION_OS_Brand_Kit/02_Iconos/ORION_OS_Icono_64px.png|/usr/share/icons/hicolor/64x64/apps/orion.png
+desktop/ORION_OS_Brand_Kit/02_Iconos/ORION_OS_Icono_128px.png|/usr/share/icons/hicolor/128x128/apps/orion.png
+desktop/ORION_OS_Brand_Kit/02_Iconos/ORION_OS_Icono_256px.png|/usr/share/icons/hicolor/256x256/apps/orion.png
+desktop/ORION_OS_Brand_Kit/02_Iconos/ORION_OS_Icono_512px.png|/usr/share/icons/hicolor/512x512/apps/orion.png
+
+desktop/ORION_OS_Brand_Kit/02_Iconos/ORION_Asistente_Icono_64px.png|/usr/share/icons/hicolor/64x64/apps/orion-asistente.png
+desktop/ORION_OS_Brand_Kit/02_Iconos/ORION_Asistente_Icono_512px.png|/usr/share/icons/hicolor/512x512/apps/orion-asistente.png
+desktop/ORION_OS_Brand_Kit/02_Iconos/ORION_Browser_Icono_64px.png|/usr/share/icons/hicolor/64x64/apps/orion-browser.png
+desktop/ORION_OS_Brand_Kit/02_Iconos/ORION_Browser_Icono_512px.png|/usr/share/icons/hicolor/512x512/apps/orion-browser.png
+desktop/ORION_OS_Brand_Kit/02_Iconos/ORION_Center_Icono_64px.png|/usr/share/icons/hicolor/64x64/apps/orion-center.png
+desktop/ORION_OS_Brand_Kit/02_Iconos/ORION_Center_Icono_512px.png|/usr/share/icons/hicolor/512x512/apps/orion-center.png

@@ -1,0 +1,25 @@
+#!/bin/sh
+# ORION OS — arranca el shell ORION dentro de la sesion Wayland de KWin.
+#
+# KWin invoca este script con --exit-with-session. El shell debe terminar con 0
+# cuando el usuario cierra sesion y con != 0 cuando falla, para que
+# orion-session decida si reintenta o cae a consola.
+
+set -u
+
+ORION_SHELL_BIN="${ORION_SHELL_BIN:-/usr/bin/orion-shell}"
+
+log() {
+    printf '%s orion-session-shell: %s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$*"
+}
+
+if [ ! -x "$ORION_SHELL_BIN" ]; then
+    log "ERROR: no existe el binario del shell: $ORION_SHELL_BIN"
+    exit 2
+fi
+
+log "lanzando $ORION_SHELL_BIN"
+"$ORION_SHELL_BIN"
+status=$?
+log "el shell termino con estado $status"
+exit "$status"

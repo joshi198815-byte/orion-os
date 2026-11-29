@@ -1,0 +1,33 @@
+#!/bin/sh
+# ORION OS — ruta de recuperacion cuando la sesion grafica falla.
+#
+# Deja constancia del fallo y deja al usuario en una consola utilizable.
+# No intenta reparar nada de forma automatica ni toca el disco.
+
+set -u
+
+ORION_SESSION_LOG_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/orion"
+ORION_SESSION_LOG="$ORION_SESSION_LOG_DIR/session.log"
+ORION_FAILURE_MARKER="$ORION_SESSION_LOG_DIR/last-graphical-failure"
+
+mkdir -p "$ORION_SESSION_LOG_DIR"
+
+{
+    printf 'fallo de sesion grafica: %s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
+    printf 'log: %s\n' "$ORION_SESSION_LOG"
+    printf 'recuperacion:\n'
+    printf '  1. sudo systemctl set-default multi-user.target   (arrancar en consola)\n'
+    printf '  2. sudo systemctl set-default orion-graphical.target  (volver a modo grafico)\n'
+    printf '  3. ORION_NO_XWAYLAND=1 orion-session   (reintentar sin XWayland)\n'
+} | tee "$ORION_FAILURE_MARKER" >&2
+
+printf '\nORION OS: la sesion grafica no pudo iniciarse.\n' >&2
+printf 'Se abre una consola de recuperacion. El sistema base sigue operativo.\n' >&2
+
+# Consola de recuperacion interactiva si hay terminal; si no, salir y dejar que
+# systemd vuelva a multi-user.target.
+if [ -t 0 ] && [ -t 1 ]; then
+    exec /bin/sh -l
+fi
+
+exit 1

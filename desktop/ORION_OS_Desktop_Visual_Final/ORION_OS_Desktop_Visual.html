@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ORION OS — Desktop Visual 1.0</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+ --bg:#050a18; --glass:rgba(8,16,35,.68); --glass2:rgba(13,24,48,.82);
+ --line:rgba(147,180,255,.18); --text:#edf3ff; --muted:#91a3c4;
+ --blue:#39a9ff; --cyan:#79e5ff; --violet:#8d73ff;
+}
+*{box-sizing:border-box} html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--text);font-family:"DM Sans",sans-serif}
+.wallpaper{position:fixed;inset:0;background:
+ radial-gradient(ellipse at 76% 31%,rgba(44,91,184,.24),transparent 35%),
+ radial-gradient(ellipse at 35% 75%,rgba(33,67,139,.22),transparent 38%),
+ linear-gradient(135deg,#050a18 0%,#07142e 55%,#080d20 100%);}
+.wallpaper:before{content:"";position:absolute;inset:0;background:
+ radial-gradient(1px 1px at 13% 20%,#c9e8ff 98%,transparent),
+ radial-gradient(1px 1px at 29% 13%,#b5d5ff 98%,transparent),
+ radial-gradient(2px 2px at 44% 26%,#8ccfff 98%,transparent),
+ radial-gradient(1px 1px at 68% 14%,#d6eaff 98%,transparent),
+ radial-gradient(1px 1px at 82% 40%,#b5d5ff 98%,transparent),
+ radial-gradient(1px 1px at 56% 62%,#b5d5ff 98%,transparent),
+ radial-gradient(1px 1px at 19% 74%,#b5d5ff 98%,transparent),
+ radial-gradient(1px 1px at 91% 79%,#d6eaff 98%,transparent);opacity:.8}
+.planet{position:absolute;width:min(58vw,850px);height:min(58vw,850px);right:-7vw;top:8vh;border-radius:50%;
+ background:radial-gradient(circle at 31% 35%,rgba(99,153,229,.12),transparent 48%),
+ linear-gradient(145deg,#142a53 0%,#0b1734 46%,#040917 75%);
+ box-shadow:inset 24px 15px 60px rgba(89,153,255,.2),0 0 100px rgba(38,102,215,.15);
+ border:1px solid rgba(116,170,255,.28)}
+.planet:after{content:"";position:absolute;inset:-2px;border-radius:50%;border:2px solid transparent;border-top-color:rgba(104,184,255,.8);transform:rotate(-25deg);filter:drop-shadow(0 0 10px #268cff)}
+.horizon{position:absolute;bottom:-22vh;left:-10vw;width:120vw;height:42vh;border-radius:50%;background:radial-gradient(ellipse at 50% 0%,rgba(33,103,205,.28),rgba(6,15,35,.2) 45%,transparent 72%);border-top:1px solid rgba(104,172,255,.35);box-shadow:0 -8px 50px rgba(33,112,230,.12)}
+.topbar{position:absolute;top:18px;left:50%;transform:translateX(-50%);height:48px;min-width:450px;padding:0 18px;display:flex;align-items:center;gap:22px;background:rgba(7,15,32,.42);border:1px solid var(--line);border-radius:18px;backdrop-filter:blur(24px)}
+.space{font-size:13px;color:var(--muted);padding:8px 10px;border-radius:10px}.space.active{color:#fff;background:rgba(68,139,255,.16);box-shadow:inset 0 0 0 1px rgba(94,164,255,.18)}
+.status{position:absolute;right:28px;top:22px;display:flex;align-items:center;gap:17px;color:#e3edff;font-size:12px}
+.status .time{font-size:13px;font-weight:600;margin-left:6px}.status .date{color:var(--muted);font-size:10px;margin-top:2px}
+.icon{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.brand-access{position:absolute;top:24px;left:28px;width:30px;height:30px;border-radius:50%;border:1px solid rgba(111,172,255,.38);display:grid;place-items:center;background:rgba(8,19,42,.45);color:#8bdfff}
+.brand-access svg{width:17px;height:17px}
+.left-rail{position:absolute;left:22px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px;padding:10px 7px;border:1px solid var(--line);background:rgba(8,16,35,.44);backdrop-filter:blur(20px);border-radius:22px;opacity:.92}
+.railbtn{width:38px;height:38px;border-radius:13px;display:grid;place-items:center;color:#a8bce0}.railbtn.selected{background:rgba(69,145,255,.17);color:#8fe3ff;box-shadow:inset 0 0 0 1px rgba(101,190,255,.2)}
+.railbtn svg{width:18px;height:18px}
+.assistant{position:absolute;right:34px;top:43%;transform:translateY(-50%);width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#a3f0ff,#287cff 45%,#6043d7 75%,#101b48);box-shadow:0 0 30px rgba(58,145,255,.34);border:1px solid rgba(164,223,255,.7);cursor:pointer}
+.assistant:after{content:"";position:absolute;inset:-7px;border:1px solid rgba(111,174,255,.24);border-radius:50%}
+.assistant svg{width:28px;height:28px;filter:drop-shadow(0 0 5px white)}
+.assistant-label{position:absolute;right:29px;top:calc(43% + 40px);color:#dbeaff;font-size:12px;letter-spacing:.03em}
+.dock{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:10px 15px;background:rgba(8,17,37,.62);border:1px solid rgba(147,180,255,.2);border-radius:23px;backdrop-filter:blur(26px);box-shadow:0 12px 40px rgba(0,0,0,.22)}
+.dockitem{width:43px;height:43px;border-radius:14px;display:grid;place-items:center;color:#d9e9ff;transition:.18s;cursor:pointer}
+.dockitem:hover{transform:translateY(-5px);background:rgba(88,150,255,.16)}
+.dockitem svg{width:23px;height:23px}
+.docksep{width:1px;height:28px;background:rgba(167,193,238,.2);margin:0 3px}
+.search{position:absolute;bottom:31px;left:30px;height:43px;width:235px;display:flex;align-items:center;gap:11px;padding:0 14px;border:1px solid var(--line);border-radius:16px;background:rgba(8,17,37,.52);backdrop-filter:blur(20px);color:var(--muted);font-size:12px}
+.search svg{width:17px;height:17px}
+.search kbd{margin-left:auto;font-size:10px;color:#a8bbdc;border:1px solid rgba(170,197,240,.2);border-radius:5px;padding:3px 5px}
+.launcher{position:absolute;left:50%;top:50%;transform:translate(-50%,-48%);width:min(620px,calc(100vw - 70px));padding:25px;background:rgba(7,15,33,.91);border:1px solid rgba(123,170,255,.25);border-radius:25px;backdrop-filter:blur(30px);box-shadow:0 28px 90px rgba(0,0,0,.45);display:none}
+.launcher.open{display:block}
+.launcher-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.launcher h2{font:700 21px Manrope;margin:0}.launcher p{font-size:12px;color:var(--muted);margin:5px 0 0}
+.launch-search{height:43px;border:1px solid rgba(137,175,238,.2);border-radius:13px;background:rgba(20,34,64,.65);display:flex;align-items:center;padding:0 14px;gap:10px;color:#a9bad7;font-size:13px;margin-bottom:22px}
+.apps{display:grid;grid-template-columns:repeat(4,1fr);gap:13px}
+.app{padding:15px 10px;border-radius:15px;background:rgba(27,43,76,.38);border:1px solid rgba(125,163,226,.1);text-align:center;font-size:12px;color:#e5edff}
+.app .appicon{width:36px;height:36px;margin:0 auto 9px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(145deg,rgba(67,166,255,.28),rgba(116,91,255,.2));color:#8de4ff}
+.app svg{width:20px;height:20px}.launcher-foot{display:flex;justify-content:space-between;color:var(--muted);font-size:11px;margin-top:18px}
+@media(max-width:800px){.topbar{min-width:0;width:55%;gap:4px;left:42%}.space{font-size:10px;padding:7px 5px}.status{right:12px;gap:8px}.left-rail{left:8px}.assistant{right:15px}.search{left:12px;width:180px}.dock{gap:5px;padding:8px}.dockitem{width:36px;height:36px}}
+</style>
+</head>
+<body>
+<div class="wallpaper"><div class="planet"></div><div class="horizon"></div></div>
+
+<!-- Minimal system entry: no persistent brand wordmark on the desktop -->
+<button class="brand-access" title="Menú ORION" onclick="toggleLauncher()" aria-label="Abrir menú ORION">
+<svg viewBox="0 0 24 24" fill="none"><path d="M12 2.5 14 9l6.5 3-6.5 2-2 7-2-7-6.5-2L10 9z" stroke="currentColor" stroke-width="1.4"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>
+</button>
+
+<nav class="topbar" aria-label="Espacios de trabajo">
+<span class="space active">Personal</span><span class="space">Trabajo</span><span class="space">Creativo</span><span class="space">＋</span>
+</nav>
+
+<div class="status" aria-label="Estado del sistema">
+<svg class="icon" viewBox="0 0 24 24"><path d="M2 8.5a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M8.5 15.5a5 5 0 0 1 7 0M12 20h.01"/></svg>
+<svg class="icon" viewBox="0 0 24 24"><path d="M7 7 17 17 12 21V3l5 4L7 17"/></svg>
+<svg class="icon" viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4zM17 9a5 5 0 0 1 0 6"/></svg>
+<svg class="icon" viewBox="0 0 24 24"><rect x="3" y="7" width="17" height="10" rx="2"/><path d="M22 10v4M6 10h10v4H6z"/></svg>
+<div><div class="time">10:24</div><div class="date">Sábado · 28 nov</div></div>
+</div>
+
+<!-- Contextual rail: favorites only; not a permanent file desktop -->
+<aside class="left-rail" aria-label="Favoritos">
+<div class="railbtn selected" title="Espacios"><svg viewBox="0 0 24 24" class="icon"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></div>
+<div class="railbtn" title="Archivos"><svg viewBox="0 0 24 24" class="icon"><path d="M3 7h7l2 2h9v10H3z"/></svg></div>
+<div class="railbtn" title="Actividad"><svg viewBox="0 0 24 24" class="icon"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg></div>
+</aside>
+
+<!-- Assistant is a quiet summon point; no always-open chat panel -->
+<button class="assistant" title="Invocar ORIÓN" aria-label="Invocar ORIÓN">
+<svg viewBox="0 0 24 24" fill="none"><path d="M12 2 14.3 9.7 22 12l-7.7 2.3L12 22l-2.3-7.7L2 12l7.7-2.3z" fill="#fff" stroke="#fff" stroke-width=".7"/></svg>
+</button>
+<div class="assistant-label">ORIÓN</div>
+
+<div class="search"><svg class="icon" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="7"/><path d="m16 16 5 5"/></svg><span>Buscar en ORION OS…</span><kbd>⌘ K</kbd></div>
+
+<div class="dock" aria-label="Dock de aplicaciones">
+<div class="dockitem" title="Aplicaciones" onclick="toggleLauncher()"><svg viewBox="0 0 24 24" class="icon"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></div>
+<div class="docksep"></div>
+<div class="dockitem" title="ORION Browser"><svg viewBox="0 0 24 24" class="icon"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c4 4 4 14 0 18"/></svg></div>
+<div class="dockitem" title="Archivos"><svg viewBox="0 0 24 24" class="icon"><path d="M3 7h7l2 2h9v10H3z"/></svg></div>
+<div class="dockitem" title="Mensajes"><svg viewBox="0 0 24 24" class="icon"><path d="M4 5h16v12H9l-5 4z"/><path d="M8 10h8M8 13h5"/></svg></div>
+<div class="dockitem" title="Multimedia"><svg viewBox="0 0 24 24" class="icon"><path d="m9 6 10 6-10 6z"/></svg></div>
+<div class="dockitem" title="Configuración"><svg viewBox="0 0 24 24" class="icon"><circle cx="12" cy="12" r="3"/><path d="M19 13.5 21 15l-2 3-2.5-.7-2 1.2L14 21h-4l-.5-2.5-2-1.2L5 18l-2-3 2-1.5v-3L3 9l2-3 2.5.7 2-1.2L10 3h4l.5 2.5 2 1.2L19 6l2 3-2 1.5z"/></svg></div>
+</div>
+
+<section class="launcher" id="launcher" aria-label="Centro de aplicaciones">
+ <div class="launcher-head"><div><h2>Tu espacio</h2><p>Todo lo que necesitas, sin ruido.</p></div><span style="color:#9fb2d4;cursor:pointer" onclick="toggleLauncher()">Cerrar ✕</span></div>
+ <div class="launch-search">⌕　Buscar aplicaciones, archivos y acciones…</div>
+ <div class="apps">
+  <div class="app"><div class="appicon">✧</div>ORION Browser</div>
+  <div class="app"><div class="appicon">◈</div>ORIÓN</div>
+  <div class="app"><div class="appicon">▱</div>Archivos</div>
+  <div class="app"><div class="appicon">⚙</div>Configuración</div>
+ </div>
+ <div class="launcher-foot"><span>Espacios: Personal · Trabajo · Creativo</span><span>Preferencias</span></div>
+</section>
+<script>
+function toggleLauncher(){document.getElementById('launcher').classList.toggle('open')}
+document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k')toggleLauncher();if(e.key==='Escape')document.getElementById('launcher').classList.remove('open')});
+</script>
+</body></html>

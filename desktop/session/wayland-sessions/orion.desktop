@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=ORION
+Comment=ORION OS Wayland session (KWin + Qt 6 shell)
+Exec=/usr/bin/orion-session
+TryExec=/usr/bin/orion-session
+Icon=orion
+DesktopNames=ORION
+X-GDM-SessionRegisters=true

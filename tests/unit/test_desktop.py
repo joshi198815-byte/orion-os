@@ -1,0 +1,322 @@
+"""Pruebas de la capa grafica de ORION OS (Fase 4).
+
+Verifican lo que puede comprobarse sin GPU, sin root y sin QEMU:
+  - el shell Qt 6/QML existe, declara sus fuentes y no ejecuta comandos privilegiados;
+  - los tokens visuales salen del brand kit y del paquete Desktop Visual Final;
+  - assets.map declara solo archivos que existen y destinos absolutos distintos;
+  - la sesion grafica no corre como root, registra logs y tiene ruta de recuperacion;
+  - las unidades systemd no habilitan el modo grafico por defecto;
+  - install-graphical.sh / verify-graphical.sh tienen sintaxis valida y fallan
+    de forma segura cuando el rootfs no existe;
+  - packages-graphical.txt declara compositor, Wayland, Qt 6 y XWayland sin duplicados.
+
+Las pruebas de sesion real (compositor activo, ventana abierta, cambio de ventana)
+se ejecutan en QEMU con tools/graphical/verify-graphical-session.sh y se reportan
+aparte como BLOCKED si el entorno no lo permite.
+"""
+from __future__ import annotations
+
+import os
+import re
+import stat
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+GRAPHICAL = REPO / "tools" / "graphical"
+SHELL = REPO / "desktop" / "shell" / "orion-shell"
+SESSION = REPO / "desktop" / "session"
+COMPOSITOR = REPO / "desktop" / "compositor" / "kwin"
+BRAND = REPO / "desktop" / "ORION_OS_Brand_Kit"
+VISUAL = REPO / "desktop" / "ORION_OS_Desktop_Visual_Final"
+CONFIG = REPO / "platform" / "system-base" / "config"
+
+QML_FILES = ("Main.qml", "Theme.qml", "TopBar.qml", "Dock.qml", "Launcher.qml",
+             "OrionPanel.qml", "SessionMenu.qml")
+CXX_FILES = ("main.cpp", "applauncher.cpp", "sessionmanager.cpp", "shellbridge.cpp",
+             "layershell.cpp", "layershell_qml.cpp")
+
+
+def read(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
+
+
+def posix_sh() -> str | None:
+    for candidate in ("sh", "/bin/sh", "/usr/bin/sh"):
+        if os.path.sep in candidate:
+            if Path(candidate).is_file():
+                return candidate
+        else:
+            from shutil import which
+
+            found = which(candidate)
+            if found:
+                return found
+    return None
+
+
+def sh_available() -> str | None:
+    from shutil import which
+
+    for name in ("bash", "/bin/bash", "/usr/bin/bash", "sh"):
+        found = which(name)
+        if found:
+            return found
+    return None
+
+
+def run_sh(script: Path, *args: str, flags: tuple = (), env: dict | None = None) -> subprocess.CompletedProcess:
+    """Ejecuta un script con bash resolviendo rutas POSIX.
+
+    En el host de desarrollo (Windows) bash no entiende rutas estilo
+    ``C:\\ORION OS\\...`` con espacios. Se invoca el script desde su propio
+    directorio con el nombre relativo, que es lo mismo que hace systemd en el
+    sistema real y no altera lo que el script prueba.
+    """
+    sh = sh_available()
+    if not sh:
+        raise unittest.SkipTest("sin shell disponible")
+    return subprocess.run(
+        [sh, *flags, script.name, *args],
+        cwd=str(script.parent), capture_output=True, text=True,
+        env=env, timeout=60,
+    )
+
+
+def is_executable(path: Path) -> bool:
+    if not path.is_file():
+        return False
+    if os.name == "nt":
+        # El bit de ejecucion no se conserva en NTFS: basta con que exista y
+        # que tenga shebang, que es lo que exige systemd.
+        return read(path).startswith("#!")
+    return bool(path.stat().st_mode & stat.S_IXUSR)
+
+
+def parse_asset_map() -> list[tuple[str, str]]:
+    rows = []
+    for line in read(GRAPHICAL / "assets.map").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        src, _, dst = line.partition("|")
+        rows.append((src.strip(), dst.strip()))
+    return rows
+
+
+def parse_packages() -> list[str]:
+    out = []
+    for line in read(CONFIG / "packages-graphical.txt").splitlines():
+        line = line.split("#", 1)[0].strip()
+        if line:
+            out.append(line)
+    return out
+
+
+class ShellStructureTests(unittest.TestCase):
+    def test_cmake_declara_qt6_y_qml(self):
+        cmake = read(SHELL / "CMakeLists.txt")
+        self.assertIn("find_package(Qt6", cmake)
+        self.assertIn("Quick", cmake)
+        for f in QML_FILES:
+            self.assertIn(f, cmake, f"{f} no esta en qt_add_qml_module")
+        self.assertIn("install(TARGETS orion-shell", cmake)
+
+    def test_archivos_qml_y_fuentes_existen(self):
+        for f in QML_FILES:
+            self.assertTrue((SHELL / f).is_file(), f"falta {f}")
+        for f in CXX_FILES:
+            self.assertTrue((SHELL / "src" / f).is_file(), f"falta src/{f}")
+
+    def test_qml_importa_qtquick(self):
+        for f in QML_FILES:
+            text = read(SHELL / f)
+            self.assertTrue(
+                "import QtQuick" in text,
+                f"{f} no importa QtQuick",
+            )
+
+    def test_theme_usa_paleta_oficial(self):
+        theme = read(SHELL / "Theme.qml")
+        self.assertIn("pragma Singleton", theme)
+        # Paleta del Desktop Visual Final 1.0 y acentos del Brand Kit.
+        for color in ("#050A18", "#39A9FF", "#8D73FF", "#16A8FF"):
+            self.assertIn(color.lower(), theme.lower(), f"falta el color {color}")
+        self.assertIn("/usr/share/orion/assets", theme)
+
+    def test_theme_apunta_a_assets_declarados(self):
+        theme = read(SHELL / "Theme.qml")
+        destinos = {dst for _, dst in parse_asset_map()}
+        for needle in ("/wallpapers/ORION_OS_Wallpaper_Base.svg",
+                       "/logos/ORION_Simbolo.svg",
+                       "/icons/hicolor/64x64/apps/orion.png"):
+            self.assertIn(needle, theme, f"Theme.qml no referencia {needle}")
+        # El simbolo y el fondo deben estar efectivamente en el mapa de assets.
+        self.assertIn("/usr/share/orion/assets/logos/ORION_Simbolo.svg", destinos)
+        self.assertIn("/usr/share/orion/assets/wallpapers/ORION_OS_Wallpaper_Base.svg", destinos)
+
+    def test_shell_no_ejecuta_comandos_privilegiados(self):
+        for f in CXX_FILES:
+            code = read(SHELL / "src" / f)
+            for banned in ("system(", "popen(", "sudo ", "pkexec"):
+                self.assertNotIn(
+                    banned, code,
+                    f"src/{f} contiene '{banned}': el shell no debe escalar privilegios",
+                )
+
+    def test_shell_no_corre_como_root(self):
+        main = read(SHELL / "src" / "main.cpp")
+        self.assertIn("getuid", main, "main.cpp debe rechazar la ejecucion como root")
+        self.assertIn("geteuid", main.replace("getuid()", "getuid()"))
+
+
+class AssetMapTests(unittest.TestCase):
+    def test_origenes_existen(self):
+        rows = parse_asset_map()
+        self.assertTrue(rows, "assets.map esta vacio")
+        for src, _dst in rows:
+            self.assertTrue((REPO / src).is_file(), f"asset inexistente: {src}")
+
+    def test_destinos_absolutos_y_unicos(self):
+        rows = parse_asset_map()
+        destinos = [dst for _, dst in rows]
+        for dst in destinos:
+            self.assertTrue(dst.startswith("/usr/share/"), f"destino no absoluto ni de sistema: {dst}")
+        self.assertEqual(len(destinos), len(set(destinos)), "hay destinos duplicados en assets.map")
+
+    def test_cubre_brand_kit_y_visual_final(self):
+        rows = parse_asset_map()
+        srcs = " ".join(src for src, _ in rows)
+        self.assertIn("ORION_OS_Brand_Kit/01_Logos/", srcs, "faltan logos del brand kit")
+        self.assertIn("ORION_OS_Brand_Kit/02_Iconos/", srcs, "faltan iconos del brand kit")
+        self.assertIn("ORION_OS_Desktop_Visual_Final/assets/", srcs, "falta el fondo oficial")
+
+    def test_assets_declarados_existen_en_disco(self):
+        for rel in ("ORION_OS_Brand_Kit/01_Logos/ORION_Simbolo.svg",
+                    "ORION_OS_Brand_Kit/02_Iconos/ORION_OS_Icono_64px.png",
+                    "ORION_OS_Desktop_Visual_Final/assets/ORION_OS_Wallpaper_Base.svg"):
+            self.assertTrue((REPO / "desktop" / rel).is_file(), f"falta desktop/{rel}")
+        # Los paquetes originales se conservan intactos (no se editan a mano).
+        self.assertTrue(BRAND.is_dir())
+        self.assertTrue(VISUAL.is_dir())
+
+
+class SessionTests(unittest.TestCase):
+    def test_scripts_de_sesion_ejecutables(self):
+        for name in ("orion-session", "orion-session-shell", "orion-session-fallback",
+                     "orion-graphical-mode"):
+            path = SESSION / name
+            self.assertTrue(is_executable(path), f"{name} no es ejecutable")
+            self.assertTrue(read(path).startswith("#!"), f"{name} sin shebang")
+
+    def test_sesion_no_corre_como_root(self):
+        text = read(SESSION / "orion-session")
+        self.assertIn('id -u', text)
+        self.assertIn("root", text)
+        self.assertIn("exit 1", text)
+
+    def test_sesion_registra_log_y_reintenta(self):
+        text = read(SESSION / "orion-session")
+        self.assertIn("session.log", text)
+        self.assertIn("ORION_MAX_ATTEMPTS", text)
+        self.assertIn("orion-session-fallback", text)
+        self.assertIn("kwin_wayland", text)
+        self.assertIn("--xwayland", text)
+
+    def test_shell_runer_falla_si_no_hay_binario(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict(os.environ, ORION_SHELL_BIN=str(Path(tmp) / "no-existe"))
+            proc = run_sh(SESSION / "orion-session-shell", env=env)
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+
+    def test_units_systemd_correctas(self):
+        unit = read(SESSION / "units" / "orion-session@.service")
+        self.assertIn("User=%i", unit)
+        self.assertNotIn("User=root", unit)
+        self.assertIn("ExecStart=/usr/bin/orion-session", unit)
+        self.assertIn("WantedBy=orion-graphical.target", unit)
+        target = read(SESSION / "units" / "orion-graphical.target")
+        self.assertIn("[Unit]", target)
+
+    def test_modo_grafico_no_es_default(self):
+        # El target grafico existe pero no se instala como default: el sistema
+        # debe poder arrancar en consola.
+        self.assertTrue((SESSION / "units" / "orion-graphical.target").is_file())
+        installer = read(SESSION / "orion-graphical-mode")
+        self.assertIn("set-default multi-user.target", installer)
+        self.assertIn("set-default orion-graphical.target", installer)
+
+    def test_entrada_wayland_apunta_a_la_sesion(self):
+        entry = read(SESSION / "wayland-sessions" / "orion.desktop")
+        self.assertIn("Exec=/usr/bin/orion-session", entry)
+        self.assertIn("DesktopNames=ORION", entry)
+
+    def test_kwin_configurado_para_orion(self):
+        kwinrc = read(COMPOSITOR / "kwinrc")
+        self.assertIn("[Compositing]", kwinrc)
+        rules = read(COMPOSITOR / "kwinrulesrc")
+        self.assertIn("[General]", rules)
+
+
+class ScriptTests(unittest.TestCase):
+    def test_scripts_tienen_sintaxis_valida(self):
+        for name in ("install-graphical.sh", "verify-graphical.sh"):
+            path = GRAPHICAL / name
+            self.assertTrue(path.is_file(), f"falta {name}")
+            proc = run_sh(path, flags=("-n",))
+            self.assertEqual(proc.returncode, 0, f"{name}: {proc.stderr}")
+
+    def test_print_packages_expone_la_lista(self):
+        proc = run_sh(GRAPHICAL / "install-graphical.sh", "--print-packages")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        lista = proc.stdout.split()
+        self.assertIn("kwin-wayland", lista)
+        self.assertIn("xwayland", lista)
+        self.assertGreaterEqual(len(lista), 10)
+
+    def test_verify_falla_con_rootfs_inexistente(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict(os.environ, R=str(Path(tmp) / "rootfs-inexistente"))
+            proc = run_sh(GRAPHICAL / "verify-graphical.sh", env=env)
+        self.assertNotEqual(proc.returncode, 0, "verify-graphical.sh debe fallar sin rootfs")
+
+    def test_verify_reporta_fail_en_rootfs_vacio(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict(os.environ, R=tmp)
+            proc = run_sh(GRAPHICAL / "verify-graphical.sh", env=env)
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("FAIL", proc.stdout)
+        self.assertNotIn("PASS binario orion-shell", proc.stdout)
+
+    def test_installer_requiere_root_y_usa_el_mapa(self):
+        text = read(GRAPHICAL / "install-graphical.sh")
+        self.assertIn("assets.map", text)
+        self.assertIn("packages-graphical.txt", text)
+        self.assertIn("chroot", text)
+        self.assertIn("graphical-install.conf", text)
+        # Toda instalacion de paquetes ocurre dentro del chroot del rootfs.
+        self.assertIn('chroot "$R"', text)
+
+
+class PackagesTests(unittest.TestCase):
+    def test_dependencias_graficas_declaradas(self):
+        pkgs = parse_packages()
+        for required in ("kwin-wayland", "libwayland-server0", "xwayland",
+                         "qt6-base-dev", "libqt6quick6", "libqt6waylandclient6",
+                         "qml6-module-qtquick"):
+            self.assertIn(required, pkgs, f"falta {required} en packages-graphical.txt")
+
+    def test_sin_duplicados(self):
+        pkgs = parse_packages()
+        self.assertEqual(len(pkgs), len(set(pkgs)), "paquetes duplicados")
+
+    def test_build_integra_la_capa_opcional(self):
+        build = read(REPO / "tools" / "build" / "build-base-image.sh")
+        self.assertIn("ORION_WITH_GRAPHICAL", build)
+        self.assertIn("packages-graphical.txt", build)
+
+
+if __name__ == "__main__":
+    unittest.main()
