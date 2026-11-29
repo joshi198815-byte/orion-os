@@ -10,6 +10,10 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 
+# QuickControls2 NO se enlaza: el shell usa los modulos QML de Controls solo a
+# traves de los paquetes de runtime (qml6-module-qtquick-controls). Enlazar la
+# libreria C++ obligaria a las cabeceras de QuickControls2 en el rootfs sin
+# aportar nada al shell.
 find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Qml Quick WaylandClient)
 
 # LayerShellQt es opcional: si esta presente, la barra superior y el dock toman

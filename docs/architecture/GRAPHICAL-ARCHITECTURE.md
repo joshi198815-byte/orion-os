@@ -90,10 +90,18 @@ mano. Lo que se instala se declara en `tools/graphical/assets.map`.
 
 `tools/graphical/assets.map` (origen en el repo `|` destino absoluto en el rootfs):
 
-- Logos → `/usr/share/orion/assets/logos/`
-- Fondo oficial → `/usr/share/orion/assets/wallpapers/ORION_OS_Wallpaper_Base.svg`
-- Iconos ORION → `/usr/share/icons/hicolor/{64x64,128x128,256x256,512x512}/apps/orion*.png`
-  y `/usr/share/orion/assets/icons/`
+- Logos → `/usr/share/orion/assets/logos/` (SVG + PNG 800/1200/1600 px de símbolo, monocromático y logo principal)
+- Fondos → `/usr/share/orion/assets/wallpapers/` (SVG oficial del Desktop Visual Final + JPG 1920x1080 del brand kit)
+- Splash de arranque → `/usr/share/orion/assets/boot/ORION_OS_Boot_Splash_1920x1080.png`
+- Iconos ORION (5 familias: OS, Shell, Asistente, Browser, Center) →
+  `/usr/share/icons/hicolor/{32x32,48x48,64x64,128x128,256x256,512x512}/apps/*.png`
+  y los SVG fuente en `/usr/share/orion/assets/icons/`
+
+El mapa cubre el brand kit de runtime completo (50 entradas). La guía de
+identidad (`04_Guia/`) y los `LEEME*` son documentación y no se instalan. Un test
+obliga a que todo icono nuevo del brand kit tenga destino declarado. Tras
+instalar, el script refresca la caché de `hicolor` (`gtk-update-icon-cache`, no
+bloqueante) y registra `ORION_GRAPHICAL_ASSETS=<n>` como evidencia.
 
 Si un origen no existe, la instalación falla: no se instalan assets inventados.
 

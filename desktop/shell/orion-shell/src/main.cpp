@@ -14,7 +14,6 @@
 #include <QCoreApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
-#include <QQuickStyle>
 #include <QSurfaceFormat>
 
 #include <cstdio>
@@ -93,8 +92,6 @@ int main(int argc, char *argv[])
                      qgetenv("XDG_SESSION_TYPE").constData());
         return 2;
     }
-
-    QQuickStyle::setStyle(QStringLiteral("Basic"));
 
     AppLauncher launcher;
     SessionManager session;

@@ -28,6 +28,10 @@ SESSION_SRC="$REPO_ROOT/desktop/session"
 COMPOSITOR_SRC="$REPO_ROOT/desktop/compositor/kwin"
 GRAPHICAL_CONF="$R/etc/orion/graphical-install.conf"
 
+# Contadores de la corrida (se registran en el estado de instalacion).
+ASSET_COUNT=0
+WALLPAPER_KIND="svg-base"
+
 # Versiones de referencia (Debian 13 trixie). Se registran como evidencia y se
 # contrastan con lo que realmente quedo instalado en el rootfs.
 REF_QT_VERSION="6.8"
@@ -151,7 +155,15 @@ install_assets() {
         n=$((n + 1))
     done <"$ASSET_MAP"
     [ "$n" -gt 0 ] || die "assets.map no instalo ningun asset"
+    ASSET_COUNT="$n"
     log "$n assets instalados"
+
+    # Refrescar la cache del tema de iconos para que el shell y los .desktop
+    # resuelvan orion.png / orion-shell.png por nombre (no por ruta absoluta).
+    if [ -d "$R/usr/share/icons/hicolor" ]; then
+        chroot "$R" gtk-update-icon-cache -f -t /usr/share/icons/hicolor >/dev/null 2>&1 \
+            || log "aviso: gtk-update-icon-cache no disponible; se omite (no bloqueante)"
+    fi
 
     # Fondo de escritorio en JPG 1920x1080: se deriva del SVG oficial si hay
     # herramienta de conversion en el rootfs. Si no, el shell usa el SVG base
@@ -190,6 +202,7 @@ ORION_GRAPHICAL_SESSION_UNIT=orion-session@.service
 ORION_GRAPHICAL_TARGET=orion-graphical.target
 ORION_GRAPHICAL_XWAYLAND=1
 ORION_GRAPHICAL_WALLPAPER=$WALLPAPER_KIND
+ORION_GRAPHICAL_ASSETS=${ASSET_COUNT:-0}
 ORION_GRAPHICAL_BRAND_KIT=ORION_OS_Brand_Kit
 ORION_GRAPHICAL_VISUAL_PACK=ORION_OS_Desktop_Visual_Final
 EOF

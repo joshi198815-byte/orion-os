@@ -40,7 +40,7 @@ bloques del §11. No declara la fase cerrada: eso corresponde al usuario.
   `desktop/compositor/README.md`.
 - Herramientas: `tools/graphical/{install-graphical.sh, verify-graphical.sh, assets.map}`.
 - Dependencias: `platform/system-base/config/packages-graphical.txt`.
-- Pruebas: `tests/unit/test_desktop.py` (5 clases, 26 pruebas + subtests).
+- Pruebas: `tests/unit/test_desktop.py` (5 clases, 31 pruebas + subtests).
 - Documentación: `docs/roadmap/PHASE4-AUDIT-REPORT.md`,
   `docs/roadmap/PHASE4-TECH-DEBT.md`, `docs/graphical/GRAPHICAL-SESSION.md`,
   `docs/graphical/GRAPHICAL-TESTING.md`, `docs/architecture/GRAPHICAL-ARCHITECTURE.md`,
@@ -89,7 +89,7 @@ aplicaciones usa rutas absolutas validadas (`AppLauncher`), no texto libre.
 
 | Prueba | Comando | Resultado | Exit | Evidencia |
 | --- | --- | --- | --- | --- |
-| Suite completa | `python -m pytest` | PASS — 84 passed, 10 skipped, 134 subtests | 0 | `84 passed, 10 skipped, 134 subtests passed` |
+| Suite completa | `python -m pytest` | PASS — 88 passed, 10 skipped, 134 subtests | 0 | `88 passed, 10 skipped, 134 subtests passed in 5.47s` |
 | Validador de repositorio | `python tools/testing/validate_repo.py` | PASS — 7/7 categorías | 0 | `RESUMEN 7/7 categorias PASS` (86 tests, OK skipped=3) |
 | Capa gráfica (estructura, mapa de assets, sesión, scripts, paquetes) | `python -m pytest tests/unit/test_desktop.py` | PASS | 0 | incluido en la suite como `tests/unit/test_desktop.py` |
 | Sintaxis de scripts gráficos | `bash -n tools/graphical/*.sh` (vía prueba) | PASS | 0 | `ScriptTests.test_scripts_tienen_sintaxis_valida` |

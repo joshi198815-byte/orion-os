@@ -55,6 +55,10 @@ check "shell declarado"               conf_has "$R/etc/orion/graphical-install.c
 check "simbolo de marca instalado"    exists  "$R/usr/share/orion/assets/logos/ORION_Simbolo.svg"
 check "fondo de escritorio instalado" exists  "$R/usr/share/orion/assets/wallpapers/ORION_OS_Wallpaper_Base.svg"
 check "icono de aplicacion orion"     exists  "$R/usr/share/icons/hicolor/64x64/apps/orion.png"
+check "icono del shell orion"         exists  "$R/usr/share/icons/hicolor/256x256/apps/orion-shell.png"
+check "splash de arranque instalado"  exists  "$R/usr/share/orion/assets/boot/ORION_OS_Boot_Splash_1920x1080.png"
+check "fondo 1920x1080 instalado"     exists  "$R/usr/share/orion/assets/wallpapers/ORION_OS_Wallpaper_1920x1080.jpg"
+check "conteo de assets registrado"   conf_has "$R/etc/orion/graphical-install.conf" ORION_GRAPHICAL_ASSETS
 
 # Todo asset declarado en el mapa debe existir en el rootfs (sin excepciones).
 if [ -f "$ASSET_MAP" ]; then

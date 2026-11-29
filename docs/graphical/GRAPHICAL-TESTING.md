@@ -7,12 +7,12 @@ y `tools/testing/validate_repo.py`.
 
 ## 1. Pruebas automatizadas (sin GPU, sin root, sin QEMU)
 
-`tests/unit/test_desktop.py` — 17 pruebas dentro de la suite general.
+`tests/unit/test_desktop.py` — 31 pruebas (5 clases) dentro de la suite general.
 
 | Grupo | Qué verifica |
 |---|---|
 | `ShellStructureTests` | CMake declara Qt6 + Quick y todos los QML; QML importa QtQuick; `Theme.qml` usa la paleta oficial y apunta a assets declarados; ninguna fuente C++ contiene `system(`, `popen(`, `sudo `, `pkexec`; `main.cpp` rechaza root (`getuid`/`geteuid`) |
-| `AssetMapTests` | todo origen de `assets.map` existe; destinos absolutos bajo `/usr/share/` y únicos; cubre brand kit (logos e iconos) y Desktop Visual Final |
+| `AssetMapTests` | todo origen de `assets.map` existe; destinos absolutos bajo `/usr/share/` y únicos; cubre brand kit (logos, iconos y `03_Sistema`) y Desktop Visual Final; las 5 familias de iconos en los 6 tamaños hicolor; ningún icono del brand kit queda sin destino |
 | `SessionTests` | scripts de sesión con shebang y ejecutables; `orion-session` rechaza root, registra `session.log`, reintenta (`ORION_MAX_ATTEMPTS`), arranca `kwin_wayland --xwayland` y cae a `orion-session-fallback`; `orion-session-shell` sale con 2 si falta el binario; unidad systemd usa `User=%i`; el modo gráfico no es default (`set-default multi-user.target`) |
 | `PackagesTests` | `packages-graphical.txt` declara compositor, Wayland, XWayland y Qt 6 sin duplicados; `build-base-image.sh` integra `ORION_WITH_GRAPHICAL` |
 

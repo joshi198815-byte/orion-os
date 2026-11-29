@@ -191,7 +191,54 @@ class AssetMapTests(unittest.TestCase):
         srcs = " ".join(src for src, _ in rows)
         self.assertIn("ORION_OS_Brand_Kit/01_Logos/", srcs, "faltan logos del brand kit")
         self.assertIn("ORION_OS_Brand_Kit/02_Iconos/", srcs, "faltan iconos del brand kit")
+        self.assertIn("ORION_OS_Brand_Kit/03_Sistema/", srcs, "faltan splash y fondo del brand kit")
         self.assertIn("ORION_OS_Desktop_Visual_Final/assets/", srcs, "falta el fondo oficial")
+
+    def test_hicolor_cubre_todos_los_tamanos(self):
+        destinos = [dst for _, dst in parse_asset_map()]
+        apps = ("orion", "orion-shell", "orion-asistente", "orion-browser", "orion-center")
+        for app in apps:
+            for size in ("32", "48", "64", "128", "256", "512"):
+                esperado = f"/usr/share/icons/hicolor/{size}x{size}/apps/{app}.png"
+                self.assertIn(esperado, destinos, f"falta el icono {app} a {size}px")
+
+    def test_mapa_cubre_todo_el_runtime_de_los_paquetes(self):
+        # El mapa debe ser exactamente el runtime de los dos paquetes oficiales:
+        # ni falta un asset (test_origenes_existen cubre el otro sentido).
+        # La guia de identidad y los LEEME no se instalan.
+        esperados = set()
+        for sub in ("01_Logos", "02_Iconos", "03_Sistema"):
+            for p in (BRAND / sub).rglob("*"):
+                if p.is_file():
+                    esperados.add(p.relative_to(REPO).as_posix())
+        for p in (VISUAL / "assets").rglob("*"):
+            if p.is_file():
+                esperados.add(p.relative_to(REPO).as_posix())
+        declarados = {src for src, _ in parse_asset_map()}
+        self.assertEqual(sorted(esperados - declarados), [], "assets del paquete sin destino")
+        self.assertEqual(sorted(declarados - esperados), [], "assets declarados que no son del paquete")
+
+    def test_cada_icono_del_brand_kit_tiene_destino(self):
+        # Ningun icono del paquete original queda sin instalar: si se agrega uno
+        # nuevo al brand kit, este test obliga a declararlo en assets.map.
+        origenes = {src for src, _ in parse_asset_map()}
+        faltantes = [
+            f"desktop/ORION_OS_Brand_Kit/02_Iconos/{p.name}"
+            for p in sorted((BRAND / "02_Iconos").iterdir())
+            if p.is_file()
+            and f"desktop/ORION_OS_Brand_Kit/02_Iconos/{p.name}" not in origenes
+        ]
+        self.assertEqual(faltantes, [], f"iconos del brand kit sin destino: {faltantes}")
+
+    def test_logos_splash_y_fondo_en_todas_sus_resoluciones(self):
+        origenes = {src for src, _ in parse_asset_map()}
+        for rel in (
+            "desktop/ORION_OS_Brand_Kit/01_Logos/ORION_OS_Logo_Principal_1600px.png",
+            "desktop/ORION_OS_Brand_Kit/01_Logos/ORION_Simbolo_Monocromatico_1200px.png",
+            "desktop/ORION_OS_Brand_Kit/03_Sistema/ORION_OS_Boot_Splash_1920x1080.png",
+            "desktop/ORION_OS_Brand_Kit/03_Sistema/ORION_OS_Wallpaper_1920x1080.jpg",
+        ):
+            self.assertIn(rel, origenes, f"asset sin destino en assets.map: {rel}")
 
     def test_assets_declarados_existen_en_disco(self):
         for rel in ("ORION_OS_Brand_Kit/01_Logos/ORION_Simbolo.svg",

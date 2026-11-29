@@ -41,8 +41,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). V
 - Configuración de compositor en `desktop/compositor/kwin` y script de integración del shell.
 - Dependencias gráficas reproducibles (`platform/system-base/config/packages-graphical.txt`) e
   instalador en el chroot (`tools/graphical/install-graphical.sh`) con mapa de assets
-  (`tools/graphical/assets.map`) que toma logos e iconos del brand kit y el fondo oficial del
-  paquete Desktop Visual Final 1.0.
+  (`tools/graphical/assets.map`) que instala el runtime completo del brand kit (50 assets: logos
+  en SVG y PNG 800/1200/1600 px, 5 familias de iconos en 32/48/64/128/256/512 px para hicolor,
+  splash de arranque y fondos) y el fondo oficial del paquete Desktop Visual Final 1.0.
+  Un test garantiza que ningún asset del paquete quede sin destino ni se declare uno inexistente.
 - Verificador `tools/graphical/verify-graphical.sh` (PASS/FAIL por chequeo sobre el rootfs) y
   capa gráfica opcional en `tools/build/build-base-image.sh`.
 - Pruebas `tests/unit/test_desktop.py` y documentación de la fase
