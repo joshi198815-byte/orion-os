@@ -53,10 +53,13 @@ la **sesión gráfica real en QEMU sigue BLOCKED** en este host.
 
 ## C. Hallazgos del host que cambiaron el plan
 
-1. **QEMU sin UI.** El `qemu-system-x86` de Ubuntu 26.04 no trae `gtk` ni `sdl`;
-   solo `none` y `curses`. Sin `qemu-system-gui` no hay ventana posible, así que
-   el backend gráfico se resolvió como paso explícito de provisioning
-   (`lab-install-qemu-gui.sh`) y no como suposición del runner.
+1. **QEMU sin UI, resuelto por provisioning.** El `qemu-system-x86` de Ubuntu 26.04
+   no trae `gtk` ni `sdl`; solo `none` y `curses`. Sin `qemu-system-gui` no hay
+   ventana posible, así que el backend gráfico se resolvió como paso explícito de
+   provisioning (`lab-install-qemu-gui.sh`) y no como suposición del runner.
+   **Estado medido en este host** (`qemu-system-x86_64 -display help`):
+   `none, gtk, sdl, egl-headless, curses, dbus` → el backend ya está instalado y
+   el runner tiene con qué abrir ventana; lo que falta es la imagen (§E).
 2. **Nombres de paquete del perfil gráfico.** Dos entradas de
    `platform/system-base/config/packages-graphical.txt` no existen en Ubuntu 26.04
    (venían escritas para Debian 13); se corrigieron por los equivalentes reales
@@ -68,7 +71,10 @@ la **sesión gráfica real en QEMU sigue BLOCKED** en este host.
 ## D. Verificación ejecutada
 
 - `python tools/testing/validate_repo.py` → **RESUMEN 7/7 categorias PASS**,
-  incluyendo la ejecución de la suite completa: **Ran 134 tests, OK (skipped=10)**.
+  incluyendo la ejecución de la suite completa: **Ran 134 tests in 79.251s,
+  OK (skipped=10)**, exit 0 (remedido al cerrar este informe).
+- `python -m pytest -q` (pytest.ini: `-q --tb=short`) → exit 0 sobre `tests/`
+  (134 casos, 10 `skipped` que requieren hardware o claves reales).
 - `tests/unit/test_lab.py` (nuevo) cubre el contrato del runner y del monitor sin
   VM real: códigos de salida, rechazo de KVM, validación de `--smp`/`--mem`/`--display`,
   ausencia de QEMU/imagen/firmware, `--help`, sesión `session.json` bien formada,
