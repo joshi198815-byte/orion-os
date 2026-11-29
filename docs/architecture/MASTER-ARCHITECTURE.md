@@ -104,8 +104,8 @@ Cada paso debe ser observable y fallar de forma recuperable; el paso 4 no debe p
 | Decisión | Estado | Cómo se valida |
 | --- | --- | --- |
 | Base Ubuntu 26.04 LTS minimal | Candidata | Verificar disponibilidad, soporte y tamaño de imagen base. |
-| KWin como compositor | Pendiente de prototipo | Prototipo Fase 4: composición, multi-monitor, XWayland, HiDPI. |
-| Qt 6 / QML | Candidata principal | Prototipo de rendimiento y consumo del shell. |
+| KWin como compositor | Prototipo Fase 4 implementado (ADR-0006) | Sesión real en QEMU/hardware: composición, multi-monitor, XWayland, HiDPI. Sin GPU en el host de desarrollo ⇒ BLOCKED. |
+| Qt 6 / QML | Adoptada para el shell en Fase 4 (ADR-0006) | Medición de rendimiento y consumo del shell en hardware real. |
 | ext4 como FS por defecto | Propuesta | Comparar con alternativas en instalador UEFI. |
 | Secure Boot | Pendiente | Prueba de arranque firmado y firma de módulos NVIDIA. |
 | Estrategia de rollback | Pendiente | Definir snapshot vs A/B vs restauración de paquetes. |

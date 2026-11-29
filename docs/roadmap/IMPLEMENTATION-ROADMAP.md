@@ -73,6 +73,8 @@
 
 **Criterios de aceptación:** shell usable como sesión diaria de prueba (abrir apps, cambiar espacios, notificaciones); sin fugas de memoria en 2 h de uso; latencia de interacción medida; decisión de compositor registrada en ADR.
 
+**Estado real (implementación Fase 4):** código, dependencias, sesión, configuración de KWin y assets entregados; suite y validador en verde; ADR-0006 registrado. La sesión gráfica real en QEMU queda BLOCKED por falta de aceleración gráfica en el host de desarrollo. Notificaciones, centro de control, mediciones de rendimiento y prueba de fugas siguen pendientes: ver `docs/roadmap/PHASE4-FINAL-REPORT.md` y `docs/roadmap/PHASE4-TECH-DEBT.md`.
+
 ---
 
 ## Fase 5 — System Services
