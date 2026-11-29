@@ -1,0 +1,17 @@
+[Unit]
+Description=ORION OS nftables firewall (política de mínimo privilegio)
+Documentation=file:/etc/nftables/orion.nft
+DefaultDependencies=no
+Before=network-pre.target
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/nftables/orion.nft
+ExecReload=/usr/sbin/nft -f /etc/nftables/orion.nft
+# Si la política no carga, el arranque falla en vez de quedar sin firewall.
+ExecStartPost=/usr/sbin/nft list table inet orion
+
+[Install]
+WantedBy=multi-user.target

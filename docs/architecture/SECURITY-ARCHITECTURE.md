@@ -71,7 +71,33 @@
 - Objetivo de respuesta: acuse en 72 h, triage en 7 días, corrección según severidad.
 - Divulgación coordinada con crédito al reportero si lo desea.
 
-## 9. Estado real en Fase 1
+## 9. Estado real en Fase 3
+
+Controles tal como están implementados y verificados hoy (detalle y evidencias
+en `docs/development/SECURITY-TESTING.md`):
+
+| Control | Estado | Evidencia |
+| --- | --- | --- |
+| Firewall por perfil (nftables, política `drop`) | **Implementado y verificable** | `nftables-{desktop,server}.nft` + `verify-installed-system.sh` |
+| AppArmor habilitado | **Implementado** (verificación condicionada al kernel) | `aa-status` en el sistema instalado; `SKIPPED` si el kernel no lo soporta |
+| Sysctl endurecido | **Implementado y verificado** | `99-orion-hardening.conf` + lectura de `/proc/sys` |
+| Privilegios (`sudo` con contraseña, auditado) | **Implementado y verificado** | `/etc/sudoers.d/orion` + journal |
+| Política de actualizaciones | **Implementado**; cadena firmada y rollback **no** | `unattended-upgrades` + política de ventana |
+| SSH endurecido (`PermitRootLogin no`, `AllowGroups sudo`) | **Implementado y verificado** | `sshd-orion.conf` + `sshd -T`; Desktop sin SSH |
+| Manejo de contraseña del instalador | **Implementado y verificado** | `chpasswd` por pipe; el log E2E se escanea buscando el secreto |
+| Guardas destructivas del instalador | **Implementado y verificado** | `guard_target`/`confirm_destructive` + pruebas unitarias |
+| Secure Boot / firma de módulos | Pendiente de validación en hardware | No se promete |
+| Cifrado de disco, rollback/snapshots | No implementados | No se declaran |
+| ISO firmada y SBOM | Pendiente | Sin artefacto publicable |
+
+## 10. Documentos de fase
+
+- `docs/architecture/INSTALLER-ARCHITECTURE.md` — flujo, particiones y guardas del instalador.
+- `docs/development/INSTALLATION-GUIDE.md` — uso de `installer/orion-install.sh` y verificación posterior.
+- `docs/development/SECURITY-TESTING.md` — cómo se comprueba cada control.
+- `docs/decisions/ADR-0004-installer.md` y `ADR-0005-security-baseline.md` — decisiones y límites.
+
+## 11. Estado real en Fase 1
 
 | Control | Estado |
 | --- | --- |

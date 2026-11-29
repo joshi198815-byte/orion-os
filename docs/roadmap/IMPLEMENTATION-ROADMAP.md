@@ -7,16 +7,21 @@
 
 | # | Fase | Resultado esperado | Estado |
 | --- | --- | --- | --- |
-| 1 | Project Foundation | Repositorio, estándares, documentación y validación automatizada | **En curso** |
-| 2 | Base Image | Imagen base ORION arrancable en VM con perfil mínimo | No iniciada |
-| 3 | Boot & Graphics Session | Arranque UEFI validado y sesión gráfica Wayland mínima | No iniciada |
+| 1 | Project Foundation | Repositorio, estándares, documentación y validación automatizada | **Completada** |
+| 2 | Base Image | Imagen base ORION arrancable en VM con perfil mínimo | **Completada** (rootfs + imagen GPT/UEFI con arranque validado) |
+| 3 | Boot & Graphics Session | Arranque UEFI validado y sesión gráfica Wayland mínima | **Parcial**: arranque UEFI validado; sesión gráfica no iniciada |
 | 4 | ORION Shell Prototype | Shell propio (Qt 6/QML) sobre el compositor candidato | No iniciada |
 | 5 | System Services | Servicios ORION (hardware, red, energía, updates, seguridad) | No iniciada |
-| 6 | Installer | Instalador UEFI con perfiles Desktop/Server y recuperación | No iniciada |
+| 6 | Installer | Instalador UEFI con perfiles Desktop/Server y recuperación | **Implementada** (instalador + perfiles + hardening verificado); sin recuperación/rollback |
 | 7 | ORIÓN AI | Asistente integrado con permisos y auditoría | No iniciada |
 | 8 | Server Profile | Perfil servidor endurecido y administrable | No iniciada |
 | 9 | Security & Updates | Cadena de actualización firmada, rollback, hardening | No iniciada |
 | 10 | Integration & First Release | Pruebas integrales, matriz de hardware, primera versión publicable | No iniciada |
+
+> Mapeo con los documentos de fase: `FASE2.md` corresponde a la Fase 2 de este
+> roadmap (base image) y `FASE3.md` aporta el instalador y la línea base de
+> seguridad, que aquí corresponden a la Fase 6 más la parte de hardening de la
+> Fase 9. Los estados se registran por criterio verificado, no por porcentaje.
 
 ---
 

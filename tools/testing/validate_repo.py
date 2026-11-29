@@ -300,7 +300,10 @@ def run_unittest(root: Path) -> Check:
     import subprocess
 
     proc = subprocess.run(
-        [sys.executable, "-m", "unittest", "discover", "tests", "-v"],
+        # `-t .` fija el top-level dir en la raíz del repo: sin él, discover usa
+        # `tests/` como raíz y los módulos se importan como `test_x`, rompiendo
+        # `from tests.unit...` (33 import errors). Debe coincidir con run-checks.sh.
+        [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-t", ".", "-v"],
         cwd=root,
         capture_output=True,
         text=True,

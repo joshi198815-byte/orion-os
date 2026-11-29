@@ -1,0 +1,37 @@
+# ORION OS — política nftables: Desktop (mínimo privilegio)
+# Política por defecto: DROP en entrada, ACCEPT sólo salida y loopback.
+# No se abre ningún puerto entrante. Sin servicios de red publicados.
+flush ruleset
+
+table inet orion {
+    chain entrada {
+        type filter hook input priority filter; policy drop;
+
+        # Tráfico de loopback (siempre necesario: dbus, sockets locales).
+        iifname "lo" accept
+        oifname "lo" accept
+
+        # Conexiones ya establecidas (respuestas a tráfico saliente).
+        ct state established,related accept
+        ct state invalid drop
+
+        # ICMPv6 mínimo: sin esto se rompe la autoconfiguración IPv6 (SLAAC/DAD).
+        ip6 nexthdr ipv6-icmp accept
+
+        # DHCP cliente (NetworkManager pide dirección al router).
+        udp sport 67 udp dport 68 accept
+
+        # mDNS/LLMNR no se abren: no hay descubrimiento de servicios en Desktop.
+        counter drop
+    }
+
+    chain salida {
+        type filter hook output priority filter; policy accept;
+        # Salida libre: el usuario navega, actualiza e inicia sesión en servicios.
+    }
+
+    chain reenviar {
+        type filter hook forward priority filter; policy drop;
+        # La estación no enruta tráfico ajeno.
+    }
+}

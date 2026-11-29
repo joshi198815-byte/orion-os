@@ -58,3 +58,12 @@ adduser
 dpkg
 gpgv
 ubuntu-keyring
+# --- seguridad base (Fase 3): firewall y control de acceso obligatorio ---
+# nftables aporta el binario `nft` que usa la política de mínimo privilegio.
+# apparmor + apparmor-profiles: control de acceso obligatorio con perfiles del
+# paquete (no se escribe ningún perfil propio todavía).
+nftables
+apparmor
+apparmor-profiles
+# utilidades que el instalador necesita DENTRO del sistema instalado
+net-tools

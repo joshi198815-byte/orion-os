@@ -1,8 +1,8 @@
 # Herramientas del agente (no parte del producto)
 .jarvis/
 
-# Builds y artefactos
-build/
+# Builds y artefactos (anclado a la raíz: tools/build/ es código del producto)
+/build/
 *.log
 out/
 dist/
