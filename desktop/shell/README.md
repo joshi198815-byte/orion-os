@@ -1,15 +1,36 @@
 # shell
 
-ORION Shell y sus modulos (topbar, dock, launcher, files, control-center, notificaciones).
+ORION Shell y sus módulos (topbar, dock, launcher, files, control-center, notificaciones).
 
-**Estado:** Fase 4 — implementado el shell base en `orion-shell/` (Qt 6 / QML).
+## Estado en Fase 4
 
-Contenido actual:
+Implementado: `orion-shell` en Qt 6 / QML (Wayland), con gestión de sesión delegada en
+systemd/logind y gestión de ventanas delegada en KWin.
 
-- `orion-shell/` — aplicacion Qt 6 (`CMakeLists.txt` + `src/` en C++) y 7 componentes QML:
-  `Main.qml`, `Theme.qml`, `TopBar.qml`, `Dock.qml`, `Launcher.qml`, `OrionPanel.qml`, `SessionMenu.qml`.
-- Tokens visuales y assets: ver `docs/architecture/GRAPHICAL-ARCHITECTURE.md`.
+| Archivo | Responsabilidad |
+| --- | --- |
+| `orion-shell/CMakeLists.txt` | build Qt 6 (`Core Gui Qml Quick WaylandClient`), LayerShellQt opcional, `install(TARGETS orion-shell)` |
+| `orion-shell/Main.qml` | raíz: escritorio, paneles y overlay (launcher / ORIÓN / sesión) |
+| `orion-shell/Theme.qml` | tokens visuales del Brand Kit y del Desktop Visual Final |
+| `orion-shell/TopBar.qml` | barra superior: identidad, espacios, estado y reloj |
+| `orion-shell/Dock.qml` | dock inferior con aplicaciones reales de los `.desktop` |
+| `orion-shell/Launcher.qml` | búsqueda de aplicaciones instaladas |
+| `orion-shell/OrionPanel.qml` | superficie ORIÓN (frontera, sin ejecución autónoma) |
+| `orion-shell/SessionMenu.qml` | cerrar sesión / reiniciar shell / reiniciar / apagar |
+| `orion-shell/src/applauncher.*` | descubrimiento y lanzamiento de `.desktop` (allowlist) |
+| `orion-shell/src/sessionmanager.*` | cierre de sesión vía logind, verbos en allowlist |
+| `orion-shell/src/shellbridge.*` | socket local de control (`--toggle-launcher`, `--toggle-session`, `--toggle-orion`) |
+| `orion-shell/src/layershell*.{h,cpp}` | integración `wlr-layer-shell` (degrada a ventana anclada) |
+| `orion-shell/src/main.cpp` | entrada; rechaza ejecución como root y exige sesión Wayland |
 
-No implementado todavia: notificaciones, centro de control, explorador de archivos,
-gestor de espacios propio y Assistant Bridge. Ver `docs/roadmap/PHASE4-TECH-DEBT.md`.
-Arquitectura y limites de seguridad: `docs/architecture/GRAPHICAL-ARCHITECTURE.md`.
+## Pendiente
+
+Módulos no implementados (documentados, no simulados): gestor de archivos, centro de control,
+centro de notificaciones, gestión de espacios de trabajo, tienda, navegador y Assistant Bridge
+completo. Ver `docs/roadmap/PHASE4-TECH-DEBT.md`.
+
+## Verificación
+
+- `tests/unit/test_desktop.py` — estructura, tokens, seguridad y ausencia de privilegios.
+- `tools/graphical/install-graphical.sh` — compila e instala el shell dentro del rootfs.
+- `tools/graphical/verify-graphical.sh` — comprueba `/usr/bin/orion-shell` en el rootfs.
