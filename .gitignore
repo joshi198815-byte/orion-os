@@ -1,0 +1,50 @@
+# Herramientas del agente (no parte del producto)
+.jarvis/
+
+# Builds y artefactos
+build/
+out/
+dist/
+*.o
+*.obj
+*.a
+*.so
+*.dll
+*.dylib
+*.exe
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+
+# Imagenes y artefactos del sistema
+*.iso
+*.img
+*.qcow2
+*.vdi
+*.vmdk
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# Node
+node_modules/
+.next/
+npm-debug.log*
+
+# Rust
+target/
+
+# Qt/QML
+moc_*
+qrc_*.cpp
+*.qm
+
+# IDE / SO
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

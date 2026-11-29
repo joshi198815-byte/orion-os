@@ -1,0 +1,41 @@
+name: CI — validación del repositorio
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Estructura, documentación, secretos y pruebas
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validar repositorio
+        run: python tools/testing/validate_repo.py
+
+      - name: Pruebas unitarias (explícitas)
+        run: python -m unittest discover tests -v
+
+      - name: Verificar que no se versionan artefactos grandes
+        run: |
+          set -eu
+          found=$(git ls-files | grep -Ei '\.(iso|img|deb|vmdk|vdi|qcow2)$' || true)
+          if [ -n "$found" ]; then
+            echo "Artefactos prohibidos versionados:"; echo "$found"; exit 1
+          fi
+          echo "OK: sin artefactos binarios versionados"
