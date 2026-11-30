@@ -62,8 +62,10 @@ check "conteo de assets registrado"   conf_has "$R/etc/orion/graphical-install.c
 
 # Todo asset declarado en el mapa debe existir en el rootfs (sin excepciones).
 if [ -f "$ASSET_MAP" ]; then
-    while IFS='|' read -r _ dst; do
-        case "$_" in ''|\#*) continue ;; esac
+    # Ojo: el primer campo NO puede llamarse `_`; bash lo reescribe con el
+    # ultimo argumento de cada comando y el `read` acabaria leyendo basura.
+    while IFS='|' read -r src dst; do
+        case "$src" in ''|\#*) continue ;; esac
         [ -n "$dst" ] || continue
         check "asset ${dst#/usr/share/orion/assets/}" exists "$R$dst"
     done <"$ASSET_MAP"

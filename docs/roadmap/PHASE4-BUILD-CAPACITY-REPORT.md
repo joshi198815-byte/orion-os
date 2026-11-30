@@ -133,8 +133,65 @@ penaliza.
 
 ## G. Límites de este informe
 
-- Ningún build fue ejecutado: los tiempos de §E son **estimaciones**, no mediciones.
+- ~~Ningún build fue ejecutado~~: §E son estimaciones de la fase de propuesta;
+  las mediciones reales están en §H (post-ejecución).
 - Los totales de §D son de **simulación apt**; el consumo real en el guest puede
   variar por scripts post-instalación y por `Recommends` no instalados.
 - El arranque gráfico sigue **BLOCKED** en este host hasta ejecutar el Escenario A
   y luego C; este documento no lo declara resuelto.
+
+## H. Resultado de la ejecución (Escenario A) — 2026-11-30
+
+Ejecutado sobre el Escenario A. Todas las cifras de esta sección son **medidas**,
+no estimaciones, y cada una tiene su exit code.
+
+| Paso | Acción | Resultado | Evidencia |
+|---|---|---|---|
+| 1 | rootfs base + capa gráfica (`--rootfs-only`, `ORION_WORK=/var/tmp/orion-lab`) | **PASS** exit=0, 343 s | `build/logs/rootfs-graphical.log` |
+| 2 | `install-graphical.sh` + `verify-graphical.sh` dentro del rootfs | **PASS** 72 PASS / 0 FAIL, 2.3 GiB | `build/logs/install-graphical.log` |
+| 3 | empaquetado `--image-only` → `build/out-graphical` | **PASS** exit=0, 352 s | `build/logs/image-graphical.log` |
+| 4 | validación de artefactos | **PASS** exit=0 | `build/logs/verify-phase4.log` |
+| 5 | regresión (unittest + `validate_repo.py`) | **PASS** 142 tests OK / 7-7 categorías | §H.3 |
+| 6 | este informe + commit local | hecho | `git log` |
+
+### H.1 Artefacto
+
+```
+build/out-graphical/orion-os-0.1.0-amd64.img          3 849 322 496 B (3.58 GiB)
+build/out-graphical/orion-os-0.1.0-amd64.img.sha256   b3f85e480ca54b1a6ed314d1fe7dd95aff5b4e1861655f689752d50d16d02469
+```
+
+- `sha256` declarado == recalculado (`P4_SHA_DECLARED` = `P4_SHA_REAL`).
+- `qemu-img info`: `raw`, 3.58 GiB virtuales = 3.58 GiB en disco (sin sparse).
+- GPT válida (`sgdisk -v` exit=0): p1 `ORIONESP` FAT32 512 MiB (boot/esp),
+  p2 `ORIONROOT` ext4 3157 MiB.
+- Raíz y ESP montan en solo-lectura; `BOOTX64.EFI` 3 768 320 B en la ESP;
+  `grub.cfg` con `root=LABEL=ORIONROOT`; kernel `7.0.0-14-generic`.
+
+### H.2 Contenido real de la imagen
+
+- 754 paquetes instalados en `/var/lib/dpkg/status` (el manifiesto de build
+  declaraba 475 en la estimación de §E: el real es **+58 %**).
+- Paquetes gráficos verificados **dentro de la imagen** (no en el rootfs de
+  trabajo): `kwin-wayland`, `xwayland`, `libqt6core6t64`, `libqt6quick6`,
+  `qt6-base-dev`, `konsole`, `wayland-protocols`, `systemd`.
+- `orion-shell` compilado presente en `/usr/bin/orion-shell` (1 559 904 B).
+- Nota: en suite `resolute` el paquete Qt Core es `libqt6core6t64` (renombrado
+  time_t 64-bit); validar por `libqt6core6` a secas da falso negativo.
+
+### H.3 Regresión
+
+- `python3 -m unittest discover -s tests -t .` → `Ran 142 tests`, `OK (skipped=6)`, exit=0.
+- `python3 tools/testing/validate_repo.py` → `RESUMEN 7/7 categorias PASS`, exit=0.
+- `pytest` **no está instalado** en la distro WSL (existe `pytest.ini`, pero la
+  suite es `unittest` y la corre `validate_repo.py`); se usó el runner nativo.
+
+### H.4 Desvíos respecto a §E
+
+- Disco real del artefacto: **3.58 GiB** (estimado 2.0–2.5 GiB) porque la capa
+  gráfica medida fue de 2.13 GiB de rootfs, no 0.40 GiB.
+- Tiempo real de paquetes+rootfs: **343 s**; empaquetado: **352 s** (estimado
+  "10–20 min" para el conjunto: se cumplió).
+- El arranque gráfico en QEMU (Escenario C) **sigue pendiente**: este informe
+  sólo certifica que la imagen es internamente coherente y arrancable en lo
+  estructural (GPT + EFI + kernel + `root=`), no que el escritorio levante.

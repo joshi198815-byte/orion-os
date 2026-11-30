@@ -26,6 +26,18 @@ qml6-module-qtquick-window
 qml6-module-qtqml
 qml6-module-qtqml-workerscript
 
+# Cadena de compilacion para construir el shell dentro del rootfs.
+# Sin estos paquetes el chroot no tiene `cmake` y build_shell() de
+# tools/graphical/install-graphical.sh aborta (ver build/logs/install-graphical.log).
+build-essential
+cmake
+make
+pkg-config
+qt6-declarative-dev
+qt6-declarative-dev-tools
+qt6-wayland-dev
+libgl-dev
+
 # Integracion layer-shell (opcional: el shell compila igual sin el)
 # Ubuntu 26.04 (resolute) no publica `liblayershellqtinterface6-dev`: el nombre
 # real del paquete de desarrollo es `liblayershellqtinterface-dev` (verificado
