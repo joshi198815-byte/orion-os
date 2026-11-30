@@ -3,8 +3,11 @@ Description=ORION OS graphical session (Wayland + KWin)
 Documentation=file:///usr/share/doc/orion/GRAPHICAL-ARCHITECTURE.md
 # La sesion grafica depende del sistema base, no al reves: si falla, el sistema
 # sigue arrancando en consola.
-After=systemd-user-sessions.service systemd-logind.service
-Wants=systemd-logind.service
+After=systemd-user-sessions.service systemd-logind.service systemd-udev-settle.service
+# systemd-udev-settle garantiza /dev/dri/card* antes de ExecStart: en QEMU el
+# nodo DRM aparece tarde y kwin aborta si no existe. orion-session ademas espera
+# el nodo por su cuenta (ORION_DRM_WAIT), asi que un settle omitido no rompe.
+Wants=systemd-logind.service systemd-udev-settle.service
 Conflicts=getty@tty1.service
 ConditionPathExists=/usr/bin/kwin_wayland
 ConditionPathExists=/usr/bin/orion-session
@@ -14,7 +17,11 @@ Type=simple
 # Usuario de sesion real, nunca privilegiado: systemd rechaza esa configuracion.
 User=%i
 PAMName=orion-session
-WorkingDirectory=%h
+# %h en una unidad de SISTEMA resuelve al home del service manager (/root,
+# 0700 root), no al del usuario de la instancia. systemd hace chdir antes de
+# ExecStart y con User=%i falla con status=200/CHDIR. Se usa la ruta explicita
+# del usuario instanciado, que es el contrato de esta unidad (@<usuario>).
+WorkingDirectory=/home/%i
 Environment=XDG_SESSION_TYPE=wayland
 Environment=XDG_CURRENT_DESKTOP=ORION
 ExecStart=/usr/bin/orion-session
@@ -23,6 +30,19 @@ Restart=no
 SuccessExitStatus=0
 TimeoutStopSec=15
 KillMode=mixed
+# La sesion necesita el nodo DRM vivo (/dev/dri/card*). systemd no lo aislaba,
+# pero se deja explicito para que un PrivateDevices=yes global no deje a KWin
+# sin dispositivo y el sintoma no vuelva como "no suitable DRM devices".
+PrivateDevices=no
+# KWin sobre KMS pide buffers de escaneo con DRM_IOCTL_MODE_CREATE_DUMB, que el
+# kernel gatea por capacidad efectiva. Sin CAP_SYS_ADMIN la sesion abre el nodo
+# DRM, monta la escena y aborta con "CREATE_DUMB failed: Permission denied"
+# dejando el framebuffer en negro. CAP_SYS_TTY_CONFIG habilita el cambio de VT y
+# CAP_SYS_NICE la prioridad de hilo de render/composicion.
+AmbientCapabilities=CAP_SYS_ADMIN CAP_SYS_TTY_CONFIG CAP_SYS_NICE
+# Bounding set acotado: lo anterior mas lo minimo que necesita una sesion de
+# usuario (login, PAM, D-Bus, sockets locales). Nada de red privilegiada.
+CapabilityBoundingSet=CAP_SYS_ADMIN CAP_SYS_TTY_CONFIG CAP_SYS_NICE CAP_CHOWN CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH CAP_FOWNER CAP_FSETID CAP_KILL CAP_SETGID CAP_SETUID CAP_SETPCAP CAP_MKNOD CAP_AUDIT_WRITE CAP_SYS_RESOURCE CAP_SYS_CHROOT CAP_IPC_OWNER
 
 [Install]
 WantedBy=orion-graphical.target

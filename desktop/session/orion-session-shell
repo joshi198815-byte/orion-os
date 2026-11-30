@@ -18,6 +18,10 @@ if [ ! -x "$ORION_SHELL_BIN" ]; then
     exit 2
 fi
 
+# Dentro de una sesion Wayland KWin exporta WAYLAND_DISPLAY; sin el, el shell
+# Qt intentaria conectar a un compositor inexistente y abortaria sin traza.
+log "WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-<vacio>} XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-<vacio>}"
+
 log "lanzando $ORION_SHELL_BIN"
 "$ORION_SHELL_BIN"
 status=$?

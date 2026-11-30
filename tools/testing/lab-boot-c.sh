@@ -14,7 +14,15 @@ QMP=$RT/qmp.sock
 SER=$LOGS/serial-c.log
 QLOG=$LOGS/qemu-c.log
 REP=$LOGS/scenario-c-report.txt
-EXPECT=b3f85e480ca54b1a6ed314d1fe7dd95aff5b4e1861655f689752d50d16d02469
+# cache=none (antes writeback): con writeback la evidencia de la sesion se
+# quedaba en el page cache del host y se perdia si el guest no apagaba limpio.
+# cache=none escribe directo en la imagen, asi el diagnostico por debugfs es
+# fiable incluso cuando hay que matar QEMU.
+#
+# La copia de trabajo puede estar STAGED (fix de la unidad aplicado). En ese caso
+# el sha esperado es el del sidecar $IMG.sha256 producido por el staging; el
+# original pristino siguen sin tocarse.
+EXPECT=${ORION_EXPECT:-b3f85e480ca54b1a6ed314d1fe7dd95aff5b4e1861655f689752d50d16d02469}
 
 ROOT_OFF=537919488
 ROOT_MNT=$RT/root
@@ -24,21 +32,29 @@ mkdir -p "$LOGS" "$SHOTS" "$ROOT_MNT"
 
 [ -f "$IMG" ] || { echo "FATAL: falta la copia de trabajo"; exit 2; }
 H=$(sha256sum "$IMG" | awk '{print $1}')
-[ "$H" = "$EXPECT" ] || { echo "FATAL: la copia no coincide con el original ($H)"; exit 3; }
-echo "OK: copia de trabajo identica al original"
+if [ -z "${ORION_EXPECT:-}" ] && [ -f "$IMG.sha256" ]; then
+  EXPECT=$(awk '{print $1}' "$IMG.sha256")
+fi
+[ "$H" = "$EXPECT" ] || { echo "FATAL: la copia no coincide con el sha esperado ($H != $EXPECT)"; exit 3; }
+echo "OK: copia de trabajo verificada contra sha $EXPECT"
 
 pkill -f "qemu-system-x86_64 .*orion-os-test.img" 2>/dev/null
 sleep 1
 rm -f "$QMP" "$SER"
 
-# --- extraer kernel/initrd de la COPIA (solo lectura) ---
-mount -o ro,loop,offset=$ROOT_OFF "$IMG" "$ROOT_MNT" || { echo "FATAL: mount ro de la copia"; exit 4; }
-KV=$(ls -1 "$ROOT_MNT/boot"/vmlinuz-* 2>/dev/null | sort -V | tail -1)
-KI=$(ls -1 "$ROOT_MNT/boot"/initrd.img-* 2>/dev/null | sort -V | tail -1)
-cp -f "$KV" "$RT/vmlinuz" && cp -f "$KI" "$RT/initrd.img"
-umount "$ROOT_MNT"
-echo "kernel:  $(basename "$KV") -> $RT/vmlinuz ($(stat -c %s "$RT/vmlinuz") B)"
-echo "initrd:  $(basename "$KI") -> $RT/initrd.img ($(stat -c %s "$RT/initrd.img") B)"
+# --- kernel/initrd: se reutilizan si ya se extrajeron (los loop mounts cuelgan
+# en WSL y dejan /dev/loop* residuales); si no, se extraen en solo lectura. ---
+if [ -s "$RT/vmlinuz" ] && [ -s "$RT/initrd.img" ]; then
+  echo "kernel/initrd: reutilizados de $RT"
+else
+  mount -o ro,loop,offset=$ROOT_OFF "$IMG" "$ROOT_MNT" || { echo "FATAL: mount ro de la copia"; exit 4; }
+  KV=$(ls -1 "$ROOT_MNT/boot"/vmlinuz-* 2>/dev/null | sort -V | tail -1)
+  KI=$(ls -1 "$ROOT_MNT/boot"/initrd.img-* 2>/dev/null | sort -V | tail -1)
+  cp -f "$KV" "$RT/vmlinuz" && cp -f "$KI" "$RT/initrd.img"
+  umount "$ROOT_MNT"
+fi
+echo "kernel:  $RT/vmlinuz ($(stat -c %s "$RT/vmlinuz") B)"
+echo "initrd:  $RT/initrd.img ($(stat -c %s "$RT/initrd.img") B)"
 
 cp -f /usr/share/OVMF/OVMF_VARS_4M.fd "$RT/OVMF_VARS.fd" 2>/dev/null || true
 
@@ -53,9 +69,9 @@ echo "display: $DISP ; gpu: virtio-vga ; accel: tcg"
 setsid nohup qemu-system-x86_64 \
   -name orion-c \
   -machine q35,accel=tcg \
-  -cpu max -smp 2 -m 3072 \
+  -cpu max -smp 2 -m "${ORION_MEM:-3072}" \
   -kernel "$RT/vmlinuz" -initrd "$RT/initrd.img" -append "$APPEND" \
-  -drive file="$IMG",format=raw,if=none,id=d0,cache=writeback \
+  -drive file="$IMG",format=raw,if=none,id=d0,cache=${ORION_CACHE:-none} \
   -device virtio-blk-pci,drive=d0 \
   -device virtio-vga,id=gpu0 \
   -display "$DISP" \

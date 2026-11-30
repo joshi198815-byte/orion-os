@@ -150,10 +150,37 @@ rm -rf "${ORION_ROOTFS}/etc/systemd/system/getty@tty1.service.d"
 
 # usuario de consola para pruebas de arranque (credenciales dev, documentadas)
 if ! grep -q "^${ORION_USER}:" "${ORION_ROOTFS}/etc/passwd"; then
-  in_chroot "$ORION_ROOTFS" useradd --create-home --shell /bin/bash --groups sudo,adm "${ORION_USER}" || true
+    # video/render/input/audio: sin ellos el usuario no puede abrir /dev/dri/card0
+    # (root:video) y KWin Wayland aborta con "No suitable DRM devices have been
+    # found" (ver .jarvis/scripts/lab-seat-probe.sh).
+    in_chroot "$ORION_ROOTFS" useradd --create-home --shell /bin/bash \
+        --groups sudo,adm,video,render,input,audio "${ORION_USER}" || true
 fi
 echo "root:root"     | in_chroot "$ORION_ROOTFS" chpasswd
+# Imagen incremental o usuario preexistente: se completan los grupos.
+in_chroot "$ORION_ROOTFS" usermod -aG video,render,input,audio "${ORION_USER}" || true
+
 echo "${ORION_USER}:${ORION_USER}" | in_chroot "$ORION_ROOTFS" chpasswd
+
+# --- aceleración gráfica ----------------------------------------------------
+# kwin_wayland aborta con "No suitable DRM devices have been found" cuando
+# virtio-gpu no está cargado (/dev/dri/card0 inexistente), y sin DRM no hay
+# sesión Wayland posible. Se declara la carga explícita y se incluye en el
+# initramfs para que el nodo exista antes de abrir la sesión gráfica.
+step "carga temprana de modulos DRM"
+mkdir -p "${ORION_ROOTFS}/etc/modules-load.d" "${ORION_ROOTFS}/etc/initramfs-tools"
+cat > "${ORION_ROOTFS}/etc/modules-load.d/orion-gpu.conf" <<'EOF'
+# ORION OS — DRM requerido por la sesión Wayland/KWin (VM: virtio-gpu)
+virtio_gpu
+drm
+EOF
+touch "${ORION_ROOTFS}/etc/initramfs-tools/modules"
+for mod in virtio_gpu drm; do
+  grep -qx "$mod" "${ORION_ROOTFS}/etc/initramfs-tools/modules" 2>/dev/null ||
+    echo "$mod" >> "${ORION_ROOTFS}/etc/initramfs-tools/modules"
+done
+in_chroot "$ORION_ROOTFS" update-initramfs -u >/dev/null 2>&1 ||
+  log "aviso: initramfs no regenerado en chroot (se regenera en el primer arranque)"
 
 # --- manifiesto -------------------------------------------------------------
 step "manifiesto de paquetes"

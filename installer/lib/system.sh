@@ -110,8 +110,12 @@ configure_user() {
     log "el usuario ${user} ya existía: se actualiza la contraseña"
   else
     # sudo + adm: administración controlada y lectura de logs del sistema.
-    in_target useradd --create-home --shell /bin/bash --groups sudo,adm "$user" \
-      || die "useradd falló para ${user}"
+    in_target useradd --create-home --shell /bin/bash \
+        --groups sudo,adm,video,render,input,audio "$user" \
+        || die "useradd falló para ${user}"
+    # Igual que en la imagen base: la sesion grafica necesita DRM y evdev.
+    in_target usermod -aG video,render,input,audio "$user" \
+        || die "usermod falló para ${user}"
   fi
   # La contraseña viaja por stdin de chpasswd: nunca se escribe en disco ni en el log.
   printf '%s:%s\n' "$user" "$password" | in_target chpasswd || die "chpasswd falló"

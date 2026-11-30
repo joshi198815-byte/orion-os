@@ -272,6 +272,24 @@ class SessionTests(unittest.TestCase):
         self.assertIn("kwin_wayland", text)
         self.assertIn("--xwayland", text)
 
+    def test_sesion_fija_dispositivo_drm_para_kwin(self):
+        # En QEMU/virtio-gpu KWin no encuentra el DRM por udev aunque /dev/dri
+        # exista: la sesion debe fijarlo con KWIN_DRM_DEVICES.
+        text = read(SESSION / "orion-session")
+        self.assertIn("KWIN_DRM_DEVICES", text)
+        self.assertIn("/dev/dri/card*", text)
+        unit = read(SESSION / "units" / "orion-session@.service")
+        self.assertIn("PrivateDevices=no", unit)
+
+    def test_sesion_diagnostica_negativa_de_buffers_gem(self):
+        # En virtualizacion con GPU paravirtualizada el nodo DRM se abre pero el
+        # kernel niega los buffers GEM (CREATE_DUMB EACCES). El log debe nombrar
+        # ese motivo, no confundirlo con "no hay dispositivo DRM".
+        text = read(SESSION / "orion-session")
+        self.assertIn("DRM_IOCTL_MODE_CREATE_DUMB", text)
+        self.assertIn("No suitable DRM devices", text)
+        self.assertIn("ORION_FORCE_VIRTUAL", text)
+
     def test_shell_runer_falla_si_no_hay_binario(self):
         with tempfile.TemporaryDirectory() as tmp:
             env = dict(os.environ, ORION_SHELL_BIN=str(Path(tmp) / "no-existe"))

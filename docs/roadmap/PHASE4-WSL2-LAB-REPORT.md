@@ -84,6 +84,28 @@ la **sesión gráfica real en QEMU sigue BLOCKED** en este host.
 
 Lo anterior valida **el instrumento**, no el arranque de ORION OS.
 
+### D.1 Arranque gráfico real (Escenario C) sobre la copia de trabajo
+
+Ejecutado en QEMU+TCG con `virtio-vga`, entrando directo a `orion-graphical.target`
+(`tools/testing/lab-boot-c.sh`). La cascada de causas raíz se cerró una por una con
+evidencia del guest (journal, `debugfs`, `session.log`, QMP):
+
+| Síntoma medido | Causa raíz | Fix en el repo |
+|---|---|---|
+| `status=200/CHDIR` antes de `ExecStart` | unidad de sistema con `WorkingDirectory=%h` = `/root` (0700), `User=orion` no puede `chdir` | `orion-session@.service`: `WorkingDirectory=/home/%i` |
+| `kwin_wayland_drm: No suitable DRM devices` con `/dev/dri/card0` presente | `orion` fuera de `video`/`render` | `build-base-image.sh`: grupos del usuario |
+| mismo mensaje con grupos correctos | enumeración udev de KWin no resuelve el nodo en virtio-gpu | `orion-session`: `KWIN_DRM_DEVICES=/dev/dri/card0` + `PrivateDevices=no` |
+| `DRM_IOCTL_MODE_CREATE_DUMB failed: Permission denied` | el nodo se abre y el compositor crea su escena, pero el kernel niega los buffers GEM: el backend DRM no es viable en virtualización con GPU paravirtualizada | fallback al backend `--virtual` con motivo explícito en `session.log`, y `ORION_FORCE_VIRTUAL=1` para omitir el intento DRM en laboratorio/CI |
+| evidencia perdida al matar QEMU | copia con `cache=writeback` (página sucia en el host) + corrupción ext4 derivada | `lab-boot-c.sh`: `cache=none` (default), reparación con `e2fsck` |
+
+Estado alcanzado en el guest: `orion-session@orion.service` arranca, KWin crea el
+socket `wayland-0` y su escena OpenGL a 1024x768, y el fallo se produce al pedir
+buffers de memoria — punto exacto donde el backend DRM queda descartado y la
+sesión continúa por el backend virtual. **Lo que sigue UNVERIFIED es la captura
+visual del shell**: la sesión con backend virtual no se cerró con captura de
+framebuffer en esta pasada.
+
+
 ## E. BLOCKED / UNVERIFIED
 
 - **Sesión gráfica real:** no ejecutada. No hay imagen construida en `build/out`

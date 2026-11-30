@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/bin/bash
 # ORION OS — lanzador de la sesion grafica.
 #
 # Responsabilidades:
@@ -20,7 +20,10 @@ ORION_MAX_ATTEMPTS=2
 
 mkdir -p "$ORION_SESSION_LOG_DIR"
 # Todo lo que sigue (incluido el compositor) queda registrado.
-exec >>"$ORION_SESSION_LOG" 2>&1
+# Se usa `tee` en lugar de `exec >>log`: KWin Wayland no siempre sincroniza su
+# stdout al cerrar, y con `exec >>` un fallo del compositor dejaba session.log
+# vacio (0B), sin evidencia del motivo.
+exec > >(tee -a "$ORION_SESSION_LOG") 2>&1
 
 log() {
     printf '%s orion-session: %s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$*"
@@ -33,6 +36,13 @@ if [ "$(id -u)" -eq 0 ]; then
 fi
 
 log "inicio de sesion grafica (usuario=$(id -un), host=$(hostname 2>/dev/null || echo desconocido))"
+log "entorno: HOME=$HOME XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-<vacio>} sesion=${XDG_SESSION_ID:-<sin-sesion>}"
+if [ -z "${XDG_RUNTIME_DIR:-}" ]; then
+    # Sin XDG_RUNTIME_DIR KWin no puede crear su socket Wayland ni su lockfile:
+    # falla antes de cualquier salida util. Se reconstruye la ruta estandar.
+    export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+    log "XDG_RUNTIME_DIR no venia definido; se asume $XDG_RUNTIME_DIR"
+fi
 
 export XDG_SESSION_TYPE=wayland
 export XDG_CURRENT_DESKTOP=ORION
@@ -51,20 +61,124 @@ if [ "${ORION_NO_XWAYLAND:-0}" = "1" ]; then
     log "XWayland deshabilitado por ORION_NO_XWAYLAND=1"
 fi
 
-attempt=1
-while [ "$attempt" -le "$ORION_MAX_ATTEMPTS" ]; do
-    log "intento $attempt de $ORION_MAX_ATTEMPTS: kwin_wayland $ORION_XWAYLAND_FLAG"
+# kwin_wayland_drm exige /dev/dri/card*: en QEMU/virtio-gpu el nodo se
+# registra por udev despues de arrancar la unidad, y sin el kwin aborta con
+# "No suitable DRM devices have been found" (estado 1) aunque los grupos del
+# usuario esten bien. Se espera el nodo acotado en tiempo en vez de fallar.
+ORION_DRM_WAIT="${ORION_DRM_WAIT:-30}"
+waited=0
+while [ "$waited" -lt "$ORION_DRM_WAIT" ]; do
+    if compgen -G "/dev/dri/card*" >/dev/null 2>&1; then
+        log "DRM disponible tras ${waited}s: $(ls /dev/dri 2>/dev/null | tr '\n' ' ')"
+        break
+    fi
+    [ "$waited" -eq 0 ] && log "esperando /dev/dri/card* (hasta ${ORION_DRM_WAIT}s)"
+    sleep 1
+    waited=$((waited + 1))
+done
+if ! compgen -G "/dev/dri/card*" >/dev/null 2>&1; then
+    log "AVISO: sin /dev/dri/card* tras ${ORION_DRM_WAIT}s; se intenta la sesion igual"
+else
+    # Evidencia del dispositivo: si KWin dice "No suitable DRM devices" hay que
+    # poder distinguir permisos, driver y nodo real sin volver a arrancar.
+    for card in /dev/dri/card*; do
+        [ -e "$card" ] || continue
+        drv=$(sed -n 's/^DRIVER=//p' "/sys/class/drm/$(basename "$card")/device/uevent" 2>/dev/null | head -1)
+        log "DRM $(stat -c '%n %A %U:%G (%t:%T)' "$card" 2>/dev/null) driver=${drv:-desconocido}"
+    done
+    # KWin enumera el DRM por udev (ID_PATH/id-framebuffer); en QEMU/virtio-gpu
+    # ese camino falla ("No suitable DRM devices have been found") aunque el
+    # nodo exista y el usuario este en video/render. KWIN_DRM_DEVICES es la
+    # via documentada de KWin para fijar el dispositivo de forma explicita.
+    if [ -z "${KWIN_DRM_DEVICES:-}" ]; then
+        for card in /dev/dri/card*; do
+            [ -e "$card" ] || continue
+            export KWIN_DRM_DEVICES="$card"
+            break
+        done
+        log "DRM fijado para KWin: KWIN_DRM_DEVICES=${KWIN_DRM_DEVICES:-<vacio>}"
+    else
+        log "KWIN_DRM_DEVICES heredado: $KWIN_DRM_DEVICES"
+    fi
+fi
+
+# Modos del compositor, en orden: el backend DRM real y, solo si el
+# hardware/virtualizacion no lo admite (QEMU+TCG sin modos atomicos en
+# virtio-gpu), el backend virtual de KWin. El segundo no es "grafico real":
+# arranca el shell para no dejar al usuario en consola, y queda registrado.
+# ORION_ALLOW_VIRTUAL=0 lo desactiva en equipos con GPU real.
+ORION_ALLOW_VIRTUAL="${ORION_ALLOW_VIRTUAL:-1}"
+
+# ORION_FORCE_VIRTUAL=1 salta el backend DRM: util en laboratorio/CI sobre
+# virtualizacion sin GPU real, donde el backend DRM no puede funcionar y solo
+# agrega tiempo de arranque antes del fallback.
+ORION_FORCE_VIRTUAL="${ORION_FORCE_VIRTUAL:-0}"
+
+drm_attempt=1
+if [ "$ORION_FORCE_VIRTUAL" = "1" ]; then
+    log "backend DRM omitido por ORION_FORCE_VIRTUAL=1"
+    drm_attempt=$((ORION_MAX_ATTEMPTS + 1))
+fi
+while [ "$drm_attempt" -le "$ORION_MAX_ATTEMPTS" ]; do
+    log "intento $drm_attempt de $ORION_MAX_ATTEMPTS: kwin_wayland $ORION_XWAYLAND_FLAG"
     # shellcheck disable=SC2086 # el flag debe expandirse sin comillas
-    kwin_wayland $ORION_XWAYLAND_FLAG --exit-with-session=/usr/bin/orion-session-shell
+    kwin_wayland $ORION_XWAYLAND_FLAG --exit-with-session=/usr/bin/orion-session-shell \
+        >"$ORION_SESSION_LOG_DIR/kwin.log" 2>&1
     status=$?
+    log "kwin_wayland termino con estado $status ($(stat -c %s "$ORION_SESSION_LOG_DIR/kwin.log" 2>/dev/null || echo '?')B en kwin.log)"
+    if [ -s "$ORION_SESSION_LOG_DIR/kwin.log" ]; then
+        tail -n 20 "$ORION_SESSION_LOG_DIR/kwin.log" | while IFS= read -r l; do log "[kwin] $l"; done
+    fi
     if [ "$status" -eq 0 ]; then
         log "sesion finalizada correctamente por el usuario"
         exit 0
     fi
     log "la sesion termino con estado $status"
-    attempt=$((attempt + 1))
+    drm_attempt=$((drm_attempt + 1))
 done
 
+if [ "$ORION_ALLOW_VIRTUAL" = "1" ]; then
+    # Motivo explicito: en el log hay que poder distinguir "KWin no enumero
+    # ningun DRM" de "KWin abrio el DRM pero el kernel le nego los buffers GEM"
+    # (DRM_IOCTL_MODE_CREATE_DUMB: Permission denied). El segundo caso aparece en
+    # virtualizacion con GPU paravirtualizada: el nodo existe y se abre, pero no
+    # hay master GEM utilizable, asi que el backend DRM no es viable y el virtual
+    # es la unica via para que el usuario tenga shell en esa maquina.
+    kwin_log="$ORION_SESSION_LOG_DIR/kwin.log"
+    if grep -q 'No suitable DRM devices' "$kwin_log" 2>/dev/null; then
+        log "el backend DRM fue rechazado por KWin (no enumero ningun dispositivo); se intenta el backend virtual (sin aceleracion)"
+    elif grep -qE 'DRM_IOCTL_MODE_CREATE_DUMB.*(Permission denied|Operation not permitted)' "$kwin_log" 2>/dev/null; then
+        log "el backend DRM abrio el dispositivo pero el kernel nego los buffers GEM (CREATE_DUMB EACCES); se intenta el backend virtual (sin aceleracion)"
+    elif grep -q 'kwin_wayland_drm' "$kwin_log" 2>/dev/null; then
+        log "el backend DRM fallo ($(grep -m1 -o 'kwin_wayland_drm.*' "$kwin_log" | cut -c1-120)); se intenta el backend virtual (sin aceleracion)"
+    else
+        log "se intenta el backend virtual como ultimo recurso"
+    fi
+    # shellcheck disable=SC2086
+    kwin_wayland --virtual $ORION_XWAYLAND_FLAG \
+        --exit-with-session=/usr/bin/orion-session-shell \
+        >"$ORION_SESSION_LOG_DIR/kwin.log" 2>&1
+    status=$?
+    log "kwin_wayland (virtual) termino con estado $status"
+    if [ -s "$ORION_SESSION_LOG_DIR/kwin.log" ]; then
+        tail -n 20 "$ORION_SESSION_LOG_DIR/kwin.log" | while IFS= read -r l; do log "[kwin] $l"; done
+    fi
+    if [ "$status" -eq 0 ]; then
+        log "sesion finalizada correctamente por el usuario (backend virtual)"
+        exit 0
+    fi
+else
+    log "backend virtual deshabilitado por ORION_ALLOW_VIRTUAL=0"
+fi
+
 log "se agotaron los intentos: se vuelve a consola (ver $ORION_SESSION_LOG)"
-orion-session-fallback
+# El fallback se invoca SIEMPRE aunque no este en PATH (unidad de sistema con
+# entorno minimo): sin esto, un `exec` fallido tiraria el diagnostico.
+if command -v orion-session-fallback >/dev/null 2>&1; then
+    orion-session-fallback
+elif [ -x /usr/bin/orion-session-fallback ]; then
+    /usr/bin/orion-session-fallback
+else
+    log "ERROR: no se encontro orion-session-fallback"
+fi
 exit 1
