@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# ORION OS - Fase 4 / Escenario C: arranque grafico real (QEMU + TCG + virtio-gpu)
+# sobre la COPIA DE TRABAJO, entrando directo a orion-graphical.target para
+# forzar la sesion Wayland (sin display-manager ni login interactivo).
+# Evidencia: consola serie + capturas del framebuffer por QMP.
+set -uo pipefail
+
+LAB=/var/tmp/orion-lab
+RT=$LAB/runtime
+LOGS=$LAB/logs
+SHOTS=$LOGS/shots
+IMG=$RT/orion-os-test.img
+QMP=$RT/qmp.sock
+SER=$LOGS/serial-c.log
+QLOG=$LOGS/qemu-c.log
+REP=$LOGS/scenario-c-report.txt
+EXPECT=b3f85e480ca54b1a6ed314d1fe7dd95aff5b4e1861655f689752d50d16d02469
+
+ROOT_OFF=537919488
+ROOT_MNT=$RT/root
+DISP=${ORION_DISP:-gtk}
+
+mkdir -p "$LOGS" "$SHOTS" "$ROOT_MNT"
+
+[ -f "$IMG" ] || { echo "FATAL: falta la copia de trabajo"; exit 2; }
+H=$(sha256sum "$IMG" | awk '{print $1}')
+[ "$H" = "$EXPECT" ] || { echo "FATAL: la copia no coincide con el original ($H)"; exit 3; }
+echo "OK: copia de trabajo identica al original"
+
+pkill -f "qemu-system-x86_64 .*orion-os-test.img" 2>/dev/null
+sleep 1
+rm -f "$QMP" "$SER"
+
+# --- extraer kernel/initrd de la COPIA (solo lectura) ---
+mount -o ro,loop,offset=$ROOT_OFF "$IMG" "$ROOT_MNT" || { echo "FATAL: mount ro de la copia"; exit 4; }
+KV=$(ls -1 "$ROOT_MNT/boot"/vmlinuz-* 2>/dev/null | sort -V | tail -1)
+KI=$(ls -1 "$ROOT_MNT/boot"/initrd.img-* 2>/dev/null | sort -V | tail -1)
+cp -f "$KV" "$RT/vmlinuz" && cp -f "$KI" "$RT/initrd.img"
+umount "$ROOT_MNT"
+echo "kernel:  $(basename "$KV") -> $RT/vmlinuz ($(stat -c %s "$RT/vmlinuz") B)"
+echo "initrd:  $(basename "$KI") -> $RT/initrd.img ($(stat -c %s "$RT/initrd.img") B)"
+
+cp -f /usr/share/OVMF/OVMF_VARS_4M.fd "$RT/OVMF_VARS.fd" 2>/dev/null || true
+
+APPEND="root=LABEL=ORIONROOT ro console=tty0 console=ttyS0,115200 \
+systemd.unit=orion-graphical.target systemd.show_status=1 \
+systemd.log_level=info loglevel=7 panic=10"
+
+echo "== arranque $(date -Is) =="
+echo "append: $APPEND"
+echo "display: $DISP ; gpu: virtio-vga ; accel: tcg"
+
+setsid nohup qemu-system-x86_64 \
+  -name orion-c \
+  -machine q35,accel=tcg \
+  -cpu max -smp 2 -m 3072 \
+  -kernel "$RT/vmlinuz" -initrd "$RT/initrd.img" -append "$APPEND" \
+  -drive file="$IMG",format=raw,if=none,id=d0,cache=writeback \
+  -device virtio-blk-pci,drive=d0 \
+  -device virtio-vga,id=gpu0 \
+  -display "$DISP" \
+  -device qemu-xhci -device usb-tablet -device usb-kbd \
+  -serial file:"$SER" \
+  -qmp unix:"$QMP",server=on,wait=off \
+  -monitor none \
+  </dev/null >"$QLOG" 2>&1 &
+
+for _ in $(seq 1 40); do [ -S "$QMP" ] && break; sleep 1; done
+[ -S "$QMP" ] || { echo "FATAL: QMP no aparecio"; tail -30 "$QLOG"; exit 5; }
+echo "QMP listo: $QMP"
+echo "pid: $(pgrep -f 'qemu-system-x86_64 .*orion-c' | head -1)"
+echo "== fin arranque =="

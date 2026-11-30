@@ -62,7 +62,7 @@ para decidir si se puede construir la variante gráfica de la imagen
 | --- | --- |
 | CPU | Intel Core i7-4790 — 4C/8T |
 | RAM Windows | 23.91 GiB totales / 17.39 GiB libres |
-| RAM WSL2 | **11.6 GiB** visibles, sin swap activo (`swapon --show` vacío) |
+| RAM WSL2 | **11.6 GiB** visibles; el preflight del build midió **~3 GiB de swap activo** (corrige el «sin swap» de la fase de propuesta: ver §H.4) |
 | Aceleración | `/dev/kvm` presente en el contenedor de WSL, pero **sin KVM anidable** → QEMU corre en **TCG** |
 | Firmware | OVMF `OVMF_CODE_4M.fd` y variantes presentes |
 | WSLg | activo (`DISPLAY`/`WAYLAND_DISPLAY` válidos) |
@@ -113,8 +113,9 @@ penaliza.
 - Requiere `qemu-system-gui` — **ya instalado**, no hay provisión pendiente.
 - Aceleración: solo TCG (sin KVM anidable) ⇒ arranque gráfico lento, apto para
   verificar hitos, no para uso interactivo.
-- Memoria: 11.6 GiB en WSL sin swap; con `-m 3072` y el build en paralelo el
-  margen es estrecho. **No compilar Qt dentro del guest.**
+- Memoria: 11.6 GiB en WSL y con swap disponible durante el build (§H.4); con
+  `-m 3072` y el build en paralelo el margen es estrecho. **No compilar Qt dentro
+  del guest.**
 - Veredicto: válido como prueba de arranque **después** del build, no en paralelo
   con él.
 
@@ -126,8 +127,8 @@ penaliza.
 2. Instalar la capa gráfica **solo dentro del rootfs** del chroot (no en el host
    WSL): en el host ya están `qemu-system-gui` y los backends gráficos; los 225
    paquetes declarados son dependencias del guest.
-3. Antes de arrancar: fijar `-m 3072` y verificar presión de memoria; sin swap en
-   WSL, el margen es el recurso más ajustado (no el disco).
+3. Antes de arrancar: fijar `-m 3072` y verificar presión de memoria **y swap
+   activo**; el margen de RAM es el recurso más ajustado (no el disco).
 4. Comparar con la imagen base por sha256 y publicar `out-graphical` como artefacto
    aparte; el arranque gráfico con hitos queda como paso posterior (Escenario C).
 
@@ -192,6 +193,15 @@ build/out-graphical/orion-os-0.1.0-amd64.img.sha256   b3f85e480ca54b1a6ed314d1fe
   gráfica medida fue de 2.13 GiB de rootfs, no 0.40 GiB.
 - Tiempo real de paquetes+rootfs: **343 s**; empaquetado: **352 s** (estimado
   "10–20 min" para el conjunto: se cumplió).
+- RAM: el preflight encontró **~3 GiB de swap activo** en WSL, contra el «sin
+  swap activo» de §C/§E. No bloqueó el build (fue a favor del margen), pero las
+  cifras de §C quedan corregidas arriba.
+- Árbol de trabajo: al arrancar el build, `git status` listaba 5 `.md` de raíz
+  con metadata normalizada y **sin diff de contenido**; se preservaron sin tocar
+  y el commit 6c47ac1 cerró con el árbol limpio.
+- Las sondas de arranque del Escenario C (`tools/testing/lab-*.sh`,
+  `qemu-lab-qmp.py`, `lab-type.py`, `png-ascii.py`) quedaron versionadas en el
+  repo; el arranque gráfico **sigue sin certificarse** en este informe.
 - El arranque gráfico en QEMU (Escenario C) **sigue pendiente**: este informe
   sólo certifica que la imagen es internamente coherente y arrancable en lo
   estructural (GPT + EFI + kernel + `root=`), no que el escritorio levante.

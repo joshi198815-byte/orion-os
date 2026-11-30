@@ -9,6 +9,21 @@ Herramientas de validación y pruebas del repositorio.
 | `validate_repo.py` | Validador del repositorio (stdlib puro, 7 categorías): estructura, documentación obligatoria, configuración, secretos, VERSION/CHANGELOG, presencia de pruebas y ejecución de `unittest`. Sale 0 sólo si todo pasa. |
 | `run-checks.sh` | Suite completa (pytest + validador) con salida de **una sola línea** `RESULT: PASS/FAIL`. El log íntegro queda en `build/logs/checks.log`. |
 | `run-checks.cmd` | Equivalente para Windows (cmd.exe), mismo contrato de salida. |
+| `lab-prep.sh` | Fase 4 / Escenario C: verifica el sha256 de la imagen original y crea la copia de trabajo en ext4 nativo de WSL, sin montarla en escritura. No toca el original. |
+| `lab-graphical-up.sh` | Arranque gráfico (TCG + WSLg) sobre la copia verificada; deja QMP, serial y capturas en `/var/tmp/orion-lab/logs`. |
+| `lab-boot.sh` / `lab-boot-c.sh` | Arranque gráfico sobre la copia de trabajo; `-c` entra directo a `orion-graphical.target` para forzar la sesión Wayland sin display-manager. |
+| `lab-prepare-login.sh` | Prepara una copia dedicada para entrar por consola serie y diagnosticar la sesión gráfica. |
+| `lab-status.sh` / `lab-observe.sh` / `lab-shot.sh` / `lab-graphical-shot.sh` | Estado del arranque en curso y capturas del framebuffer por QMP. Solo lectura: no arrancan ni matan nada. |
+| `lab-inspect.sh` / `lab-bootinv.sh` / `lab-credprobe.sh` / `lab-pamprobe.sh` / `lab-units.sh` | Sondas de solo lectura sobre la copia de trabajo: inventario de arranque, credenciales, PAM/scripts de sesión y unidades de arranque gráfico. |
+| `qemu-lab-qmp.py` / `lab-type.py` / `png-ascii.py` | Cliente QMP (status, screendump, key), envío de texto y teclas al guest, y volcado PNG→ASCII para leer capturas sin GUI. |
+
+## Arnés del Escenario C (arranque gráfico)
+
+Todos los `lab-*` trabajan **sobre una copia** en `/var/tmp/orion-lab`; la imagen
+de `build/out-graphical` y la de `build/out` no se modifican (el sha256 se
+verifica antes y después). El arranque en QEMU corre en **TCG** (no hay KVM
+anidable en este host), así que sirve para verificar hitos, no para uso
+interactivo.
 
 ## Por qué la salida es de una línea
 
