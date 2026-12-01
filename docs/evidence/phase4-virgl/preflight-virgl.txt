@@ -1,0 +1,75 @@
+=== VIRGL_PREFLIGHT begin 2026-11-30T21:05:16-06:00 ===
+      EXEC_ID            VIRGL-20261201T030516Z
+      commit             97b5f38
+      host               Ubuntu 26.04.1 LTS / 6.18.58.1-microsoft-standard-WSL2
+      mem/smp            -m 3072 -smp 2
+
+--- 1. la imagen conserva su SHA-256
+      imagen             /var/tmp/orion-lab/runtime/orion-os-test.img
+      sha256             02d9509550cf4af32f2471a00304d4f0bc87ade11143232a09d7e4446edb6637
+      sidecar            12fcd789db8a33304f9e820a9753eacc58414cb5b40a550e738b96656d2460d9
+FAIL  IMAGEN             sha256 NO coincide (02d9509550cf4af32f2471a00304d4f0bc87ade11143232a09d7e4446edb6637 != 12fcd789db8a33304f9e820a9753eacc58414cb5b40a550e738b96656d2460d9)
+PASS  IMAGEN_ESCRITURA   copia escribible (cache=none lo exige)
+
+--- 2. árbol Git limpio
+       M ARQUITECTURA.md
+       M FASE1.md
+       M FASE2.md
+       M FASE3.md
+       M docs/building/GPU-VIRGL-LAB.md
+       M fase4.md
+       M tests/unit/test_desktop.py
+       M tools/testing/lab-boot-c.sh
+      ?? docs/evidence/phase4-virgl/preflight-virgl.txt
+FAIL  GIT                árbol con cambios sin commitear
+
+--- 3. documentación de laboratorio leída
+PASS  DOC                /mnt/c/ORION OS/docs/building/GPU-VIRGL-LAB.md (134 líneas no vacías)
+      121:  -device virtio-vga-gl \
+      122:  -display gtk,gl=on \
+
+--- 4. propiedades reales de virtio-vga-gl en el QEMU instalado
+      QEMU               QEMU emulator version 10.2.1 (Debian 1:10.2.1+ds-1ubuntu3.3)
+PASS  DEVICE             virtio-vga-gl existe (56 propiedades)
+PASS  DEVICE_GL          virtio-vga-gl NO expone gl=<bool> (correcto en QEMU 10: el GL lo crea el backend de display)
+PASS  DEVICE_BACKEND     backend GL enlazado:   virtio-backend=<child<virtio-gpu-gl-device>>
+      todas              virtio-vga-gl options:   acpi-index=<uint32>    -  (default: 0)   addr=<str>             - Slot and optional function number, example: 06.0 or 06 (default: -1)   aer=<bool>             - on/off (default: off)   any_layout=<bool>      - on/off (default: on)   ats=<bool>             - on/off (default: off)   big-endian-framebuffer=<bool>   blob=<bool>            - on/off (default: off)   busnr=<busnr>   disable-legacy=<OnOffAuto> - on/off/auto (default: auto)   disable-modern=<bool>  - on/off (default: off)   edid=<bool>            - on/off (default: on)   event_idx=<bool>       - on/off (default: on)   failover_pair_id=<str>   hostmem=<size>         -  (default: 0)   in_order=<bool>        - on/off (default: off)   indirect_desc=<bool>   - on/off (default: on)   ioeventfd=<bool>       - on/off (default: off)   iommu_platform=<bool>  - on/off (default: off)   max_hostmem=<size>     -  (default: 268435456)   max_outputs=<uint32>   -  (default: 1)   modern-pio-notify=<bool> - on/off (default: off)   multifunction=<bool>   - on/off (default: off)   notify_on_empty=<bool> - on/off (default: on)   outputs=<VirtIOGPUOutputList> - VirtIO GPU output list [{"name":"<name>"},...]   packed=<bool>          - on/off (default: off)   page-per-vq=<bool>     - on/off (default: off)   queue_reset=<bool>     - on/off (default: on)   rombar=<int32>         -  (default: -1)   romfile=<str>   romsize=<uint32>       -  (default: 4294967295)   sriov-pf=<str>   stats=<bool>           - on/off (default: off)   use-disabled-flag=<bool> - on/off (default: on)   use-started=<bool>     - on/off (default: on)   vectors=<uint32>       -  (default: 3)   venus=<bool>           - on/off (default: off)   virtio-backend=<child<virtio-gpu-gl-device>>   virtio-pci-bus-master-bug-migration=<bool> - on/off (default: off)   x-ats-page-aligned=<bool> - on/off (default: on)   x-disable-legacy-check=<bool> - on/off (default: off)   x-ignore-backend-features=<bool> - on/off (default: off)   x-max-bounce-buffer-size=<size> - Maximum buffer size allocated for bounce buffers used for mapped access to indirect DMA memory (default: 4096)   x-pcie-ari-nextfn-1=<bool> - on/off (default: off)   x-pcie-deverr-init=<bool> - on/off (default: on)   x-pcie-err-unc-mask=<bool> - on/off (default: on)   x-pcie-ext-tag=<bool>  - on/off (default: on)   x-pcie-extcap-init=<bool> - on/off (default: on)   x-pcie-flr-init=<bool> - on/off (default: on)   x-pcie-lnkctl-init=<bool> - on/off (default: on)   x-pcie-lnksta-dllla=<bool> - on/off (default: on)   x-pcie-pm-init=<bool>  - on/off (default: on)   x-pcie-pm-no-soft-reset=<bool> - on/off (default: off)   x-scanout-vmstate-version=<uint8> -  (default: 2)   xres=<uint32>          -  (default: 1280)   yres=<uint32>          -  (default: 800)
+
+--- 5. sintaxis de -display gtk,gl=on
+      rc                 124
+      qemu| qemu: terminating on signal 15 from pid 67678 (timeout)
+PASS  DISPLAY            gtk,gl=on aceptado por el parser y el backend inicializó
+      DISPLAY            :0
+      WAYLAND            wayland-0
+PASS  X11SOCK            socket presente: /mnt/wslg/.X11-unix/X0
+
+--- 6. QEMU puede cargar el módulo GL y sus dependencias
+PASS  GLLIB              módulo presente: /usr/lib/x86_64-linux-gnu/qemu/hw-display-virtio-gpu-gl.so
+PASS  GLLIB_DEPS         dependencias resueltas
+      	libvirglrenderer.so.1 => /usr/lib/x86_64-linux-gnu/libvirglrenderer.so.1 (0x00007083243e9000)
+      	libepoxy.so.0 => /usr/lib/x86_64-linux-gnu/libepoxy.so.0 (0x0000708323edf000)
+      	libgbm.so.1 => /usr/lib/x86_64-linux-gnu/libgbm.so.1 (0x00007083242a3000)
+PASS  LIB_libvirglrenderer.so.1 enlazada por el módulo GL
+PASS  LIB_libepoxy.so.0  enlazada por el módulo GL
+PASS  LIB_libgbm.so.1    enlazada por el módulo GL
+PASS  VIRGLCORE          runtime libvirglrenderer.so.1 en ldconfig
+PASS  MOD_ui-gtk.so      presente
+PASS  MOD_ui-opengl.so   presente
+PASS  MOD_ui-egl-headless.so presente
+PASS  HOST_RENDER        host expone /dev/dri/renderD128
+PASS  DXG                host expone /dev/dxg (D3D12 de WSL)
+
+--- 7. memoria disponible (WSLg comparte el VM de WSL2)
+      MemTotal           11917 MiB
+      MemAvailable       11339 MiB
+      requerido          -m 3072 + 768 de margen = 3840 MiB
+PASS  MEMORIA            11339 MiB disponibles >= 3840 MiB
+                     total        used        free      shared  buff/cache   available
+      Mem:           11917         577        3833          13        7687       11339
+      Swap:           3072           1        3070
+
+--- veredicto
+PREFLIGHT=BLOCKED
+ETAPAS_BLOQUEADAS: IMAGEN GIT
+AUTORIZADO_EJECUTAR=no
+=== VIRGL_PREFLIGHT end 2026-11-30T21:05:51-06:00 ===

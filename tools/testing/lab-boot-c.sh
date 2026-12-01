@@ -72,26 +72,46 @@ echo "== arranque $(date -Is) =="
 GPU_ARGS=(-vga std)
 case "${ORION_GPU:-std}" in
   virtio) GPU_ARGS=(-device virtio-vga,id=gpu0) ;;
+  # Prueba controlada VirGL (autorizacion sobre 97b5f38): unico camino que
+  # habilita el backend GL. El default del laboratorio sigue siendo VGA std
+  # (bochs-drm), asi que sin ORION_GPU=virtio-gl nada cambia respecto del
+  # arranque ya validado. Lo selecciona .jarvis/scripts/virgl-run-once.sh.
+  # virtio-vga-gl NO expone la propiedad gl=<bool> en QEMU 10.2.1 (evidencia
+  # preflight DEVICE_GL): el backend GL es inherente al dispositivo. Quien
+  # habilita el contexto es -display <backend>,gl=on.
+  virtio-gl|virtio-vga-gl|gl)
+      GPU_ARGS=(-device virtio-vga-gl,id=gpu0)
+      case "$DISP" in
+        gtk|sdl) DISP="$DISP,gl=on" ;;
+        *) : ;;
+      esac ;;
   std|stdvga|*) GPU_ARGS=(-vga "${ORION_GPU:-std}") ;;
 esac
 
 echo "append: $APPEND"
 echo "display: $DISP ; gpu: ${ORION_GPU:-std} ; accel: tcg"
 
-setsid nohup qemu-system-x86_64 \
-  -name orion-c \
-  -machine q35,accel=tcg \
-  -cpu max -smp 2 -m "${ORION_MEM:-3072}" \
-  -kernel "$RT/vmlinuz" -initrd "$RT/initrd.img" -append "$APPEND" \
-  -drive file="$IMG",format=raw,if=none,id=d0,cache=${ORION_CACHE:-none} \
-  -device virtio-blk-pci,drive=d0 \
-  "${GPU_ARGS[@]}" \
-  -display "$DISP" \
-  -device qemu-xhci -device usb-tablet -device usb-kbd \
-  -serial file:"$SER" \
-  -qmp unix:"$QMP",server=on,wait=off \
-  -monitor none \
-  </dev/null >"$QLOG" 2>&1 &
+QEMU_CMD=(qemu-system-x86_64
+  -name orion-c
+  -machine q35,accel=tcg
+  -cpu max -smp "${ORION_SMP:-2}" -m "${ORION_MEM:-3072}"
+  -kernel "$RT/vmlinuz" -initrd "$RT/initrd.img" -append "$APPEND"
+  -drive file="$IMG",format=raw,if=none,id=d0,cache=${ORION_CACHE:-none}
+  -device virtio-blk-pci,drive=d0
+  "${GPU_ARGS[@]}"
+  -display "$DISP"
+  -device qemu-xhci -device usb-tablet -device usb-kbd
+  -serial file:"$SER"
+  -qmp unix:"$QMP",server=on,wait=off
+  -monitor none
+)
+# El comando que se registra es exactamente el que se ejecuta (el append lleva
+# continuaciones de linea: se aplana para que sea copiable tal cual).
+QEMU_CMD_ONE=$(printf '%s ' "${QEMU_CMD[@]}" | tr '\n' ' ' | tr -s ' ')
+printf '%s\n' "$QEMU_CMD_ONE" > "$LOGS/qemu-c-cmd.txt"
+echo "comando: $QEMU_CMD_ONE"
+
+setsid nohup "${QEMU_CMD[@]}" </dev/null >"$QLOG" 2>&1 &
 
 for _ in $(seq 1 40); do [ -S "$QMP" ] && break; sleep 1; done
 [ -S "$QMP" ] || { echo "FATAL: QMP no aparecio"; tail -30 "$QLOG"; exit 5; }

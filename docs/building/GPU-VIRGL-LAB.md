@@ -118,15 +118,18 @@ dispositivo PCI `1234:1111`, `bochs-drm`, `fb0` primario **sin render node**.
 qemu-system-x86_64 \
   -enable-kvm 2>/dev/null || true \
   -m 4096 -smp 4 \
-  -device virtio-vga-gl,gl=on \
+  -device virtio-vga-gl \
   -display gtk,gl=on \
   -drive file=<rootfs>.img,if=virtio,format=raw \
   ...
 ```
 
 - `virtio-vga-gl` es el alias PCI de `virtio-gpu-gl-pci` (probado existente en Fase A §2).
-- `gl=on` obliga a QEMU a crear el contexto vía `libvirglrenderer` (el módulo que la
-  Fase A confirmó enlazado).
+- `virtio-vga-gl` **no acepta** `gl=<bool>`: el preflight (`preflight-virgl.txt`,
+  `FAIL DEVICE_GL`) confirma que QEMU 10.2.1 no expone esa propiedad en el
+  dispositivo. El contexto GL lo crea el **backend de display** (`-display
+  gtk,gl=on` / `egl-headless`), que carga `libvirglrenderer` vía el módulo
+  `hw-display-virtio-gpu-gl.so`.
 - Si no hay ventana del host o se quiere desacoplar la UI, `-display egl-headless` +
   `-vnc :1` (backend `egl-headless` disponible, Fase A §6).
 - Con 3D habilitado, `virtio_gpu` del kernel (presente en la imagen, Fase B §1) debe
