@@ -1,0 +1,241 @@
+
+### 0. contexto del host
+     fecha=2026-11-30T20:11:01-06:00
+     host=Ubuntu 26.04.1 LTS codename=resolute
+     kernel=6.18.58.1-microsoft-standard-WSL2
+     nproc=8 mem_mib=11917
+     user=root uid=0
+
+### 1. QEMU: version exacta
+OK   binario=/usr/bin/qemu-system-x86_64
+     QEMU emulator version 10.2.1 (Debian 1:10.2.1+ds-1ubuntu3.3)
+     Copyright (c) 2003-2025 Fabrice Bellard and the QEMU Project developers
+     qemu-img: qemu-img version 10.2.1 (Debian 1:10.2.1+ds-1ubuntu3.3)
+
+### 2. dispositivos GL expuestos (INDICIO, no prueba)
+     --- -device help (filtro gpu/vga)
+     name "bochs-display", bus PCI
+     name "virtio-gpu-device", bus virtio-bus
+     name "virtio-gpu-gl-device", bus virtio-bus
+     name "virtio-gpu-gl-pci", bus PCI, alias "virtio-gpu-gl"
+     name "virtio-gpu-pci", bus PCI, alias "virtio-gpu"
+     name "virtio-vga", bus PCI
+     name "virtio-vga-gl", bus PCI
+OK   device virtio-vga-gl existe (56 lineas de propiedades)
+OK   device virtio-gpu-gl existe (55 lineas de propiedades)
+OK   device virtio-gpu-gl-pci existe (55 lineas de propiedades)
+OK   device virtio-vga existe (54 lineas de propiedades)
+OK   device virtio-gpu-pci existe (53 lineas de propiedades)
+
+### 3. ENLAZADO REAL de QEMU contra virgl/GL (prueba de capacidad)
+     --- ldd /usr/bin/qemu-system-x86_64 (filtrado virgl/gl/drm)
+     (ninguna lib GL/virgl/drm enlazada)
+     QEMU no enlaza libvirglrenderer.so.1
+     QEMU no enlaza libepoxy.so.0
+     QEMU no enlaza libgbm.so.1
+     QEMU no enlaza libEGL.so.1
+     QEMU no enlaza libGL.so.1
+
+### 3b. MODULOS de QEMU (en QEMU 10 la UI/GL se cargan por dlopen, no por ldd)
+     --- modulos en /usr/lib/qemu
+     qemu-bridge-helper
+     vhost-user-gpu
+     --- modulos en /usr/lib/x86_64-linux-gnu/qemu
+     audio-alsa.so
+     audio-dbus.so
+     audio-jack.so
+     audio-oss.so
+     audio-pa.so
+     audio-pipewire.so
+     audio-sdl.so
+     chardev-baum.so
+     hw-display-virtio-gpu-gl.so
+     hw-display-virtio-gpu-pci-gl.so
+     hw-display-virtio-gpu-pci.so
+     hw-display-virtio-gpu.so
+     hw-display-virtio-vga-gl.so
+     hw-display-virtio-vga.so
+     hw-s390x-virtio-gpu-ccw.so
+     hw-uefi-vars.so
+     hw-usb-host.so
+     hw-usb-redirect.so
+     hw-usb-smartcard.so
+     ui-curses.so
+     ui-dbus.so
+     ui-egl-headless.so
+     ui-gtk.so
+     ui-opengl.so
+     ui-sdl.so
+     --- modulos que enlazan virgl/epoxy/gbm/EGL
+OK   GL-capaz: /usr/lib/x86_64-linux-gnu/qemu/ui-sdl.so
+     	libgbm.so.1 => /usr/lib/x86_64-linux-gnu/libgbm.so.1 (0x00007ab512c2b000)
+OK   GL-capaz: /usr/lib/x86_64-linux-gnu/qemu/hw-display-virtio-gpu-gl.so
+     	libvirglrenderer.so.1 => /usr/lib/x86_64-linux-gnu/libvirglrenderer.so.1 (0x00007eaab4326000)
+     	libepoxy.so.0 => /usr/lib/x86_64-linux-gnu/libepoxy.so.0 (0x00007eaab3db9000)
+     	libgbm.so.1 => /usr/lib/x86_64-linux-gnu/libgbm.so.1 (0x00007eaab4306000)
+OK   GL-capaz: /usr/lib/x86_64-linux-gnu/qemu/ui-opengl.so
+     	libgbm.so.1 => /usr/lib/x86_64-linux-gnu/libgbm.so.1 (0x00007ab93005e000)
+     	libepoxy.so.0 => /usr/lib/x86_64-linux-gnu/libepoxy.so.0 (0x00007ab92fe86000)
+OK   GL-capaz: /usr/lib/x86_64-linux-gnu/qemu/ui-dbus.so
+     	libepoxy.so.0 => /usr/lib/x86_64-linux-gnu/libepoxy.so.0 (0x0000703955a61000)
+OK   GL-capaz: /usr/lib/x86_64-linux-gnu/qemu/ui-egl-headless.so
+     	libepoxy.so.0 => /usr/lib/x86_64-linux-gnu/libepoxy.so.0 (0x000070c3f86e0000)
+OK   GL-capaz: /usr/lib/x86_64-linux-gnu/qemu/ui-gtk.so
+     	libepoxy.so.0 => /usr/lib/x86_64-linux-gnu/libepoxy.so.0 (0x0000766eff156000)
+OK   GL-capaz: /usr/lib/x86_64-linux-gnu/qemu/audio-sdl.so
+     	libgbm.so.1 => /usr/lib/x86_64-linux-gnu/libgbm.so.1 (0x000073586202b000)
+     --- .so del paquete qemu-system-gui
+     /usr/lib/x86_64-linux-gnu/qemu/audio-jack.so
+     /usr/lib/x86_64-linux-gnu/qemu/audio-pa.so
+     /usr/lib/x86_64-linux-gnu/qemu/audio-pipewire.so
+     /usr/lib/x86_64-linux-gnu/qemu/audio-sdl.so
+     /usr/lib/x86_64-linux-gnu/qemu/ui-gtk.so
+     /usr/lib/x86_64-linux-gnu/qemu/ui-sdl.so
+
+### 4. virglrenderer en el host
+     pkg-config virglrenderer no disponible (falta libvirglrenderer-dev o el runtime)
+OK   dpkg libvirglrenderer1 version 1.2.0-2ubuntu2
+     dpkg libvirglrenderer-dev no instalado
+     dpkg virglrenderer no instalado
+     --- ldconfig (filtro virgl)
+     	libvirglrenderer.so.1 (libc6,x86-64) => /usr/lib/x86_64-linux-gnu/libvirglrenderer.so.1
+
+### 5. bibliotecas OpenGL/EGL/GBM del host
+     	libvulkan_virtio.so (libc6,x86-64) => /usr/lib/x86_64-linux-gnu/libvulkan_virtio.so
+     	libvulkan_radeon.so (libc6,x86-64) => /usr/lib/x86_64-linux-gnu/libvulkan_radeon.so
+     	libvulkan_nouveau.so (libc6,x86-64) => /usr/lib/x86_64-linux-gnu/libvulkan_nouveau.so
+     	libvulkan_lvp.so (libc6,x86-64) => /usr/lib/x86_64-linux-gnu/libvulkan_lvp.so
+     	libvulkan_intel_hasvk.so (libc6,x86-64) => /usr/lib/x86_64-linux-gnu/libvulkan_intel_hasvk.so
+     	libvulkan_intel.so (libc6,x86-64) => /usr/lib/x86_64-linux-gnu/libvulkan_intel.so
+     	libvulkan_gfxstream.so (libc6,x86-64) => /usr/lib/x86_64-linux-gnu/libvulkan_gfxstream.so
+     	libvulkan_asahi.so (libc6,x86-64) => /usr/lib/x86_64-linux-gnu/libvulkan_asahi.so
+     	libvulkan.so.1 (libc6,x86-64) => /usr/lib/x86_64-linux-gnu/libvulkan.so.1
+     	libvulkan.so (libc6,x86-64) => /usr/lib/x86_64-linux-gnu/libvulkan.so
+     	libgbm.so.1 (libc6,x86-64) => /usr/lib/x86_64-linux-gnu/libgbm.so.1
+     	libdrm.so.2 (libc6,x86-64) => /usr/lib/x86_64-linux-gnu/libdrm.so.2
+     	libGLX_mesa.so.0 (libc6,x86-64) => /usr/lib/x86_64-linux-gnu/libGLX_mesa.so.0
+     	libGLX.so.0 (libc6,x86-64) => /usr/lib/x86_64-linux-gnu/libGLX.so.0
+     	libGLX.so (libc6,x86-64) => /usr/lib/x86_64-linux-gnu/libGLX.so
+     	libGL.so.1 (libc6,x86-64) => /usr/lib/x86_64-linux-gnu/libGL.so.1
+     	libGL.so (libc6,x86-64) => /usr/lib/x86_64-linux-gnu/libGL.so
+     	libEGL.so.1 (libc6,x86-64) => /usr/lib/x86_64-linux-gnu/libEGL.so.1
+     --- drivers DRI presentes en el host
+     apple_dri.so
+     armada-drm_dri.so
+     asahi_dri.so
+     crocus_dri.so
+     d3d12_dri.so
+     d3d12_drv_video.so
+     exynos_dri.so
+     gm12u320_dri.so
+     hdlcd_dri.so
+     hx8357d_dri.so
+     i915_dri.so
+     ili9163_dri.so
+     ili9225_dri.so
+     ili9341_dri.so
+     ili9486_dri.so
+     imx-dcss_dri.so
+     imx-drm_dri.so
+     imx-lcdif_dri.so
+     ingenic-drm_dri.so
+     iris_dri.so
+     kirin_dri.so
+     kms_swrast_dri.so
+     komeda_dri.so
+     libdril_dri.so
+     mali-dp_dri.so
+     mcde_dri.so
+     mediatek_dri.so
+     meson_dri.so
+     mi0283qt_dri.so
+     mxsfb-drm_dri.so
+     nouveau_dri.so
+     nouveau_drv_video.so
+     panel-mipi-dbi_dri.so
+     pl111_dri.so
+     r300_dri.so
+     r600_dri.so
+     r600_drv_video.so
+     radeonsi_dri.so
+     radeonsi_drv_video.so
+     rcar-du_dri.so
+     repaper_dri.so
+     rockchip_dri.so
+     rzg2l-du_dri.so
+     ssd130x_dri.so
+     st7586_dri.so
+     st7735r_dri.so
+     sti_dri.so
+     stm_dri.so
+     sun4i-drm_dri.so
+     swrast_dri.so
+     udl_dri.so
+     virtio_gpu_dri.so
+     virtio_gpu_drv_video.so
+     vkms_dri.so
+     vmwgfx_dri.so
+     zink_dri.so
+     zynqmp-dpsub_dri.so
+     --- glxinfo -B
+     glxinfo no instalado (paquete mesa-utils)
+     --- eglinfo (primeras 40 lineas)
+     eglinfo no instalado (paquete mesa-utils-extra / egl-utils)
+
+### 6. backends de display y soporte GL del backend
+     --- -display help
+     Available display backend types:
+     none
+     gtk
+     sdl
+     egl-headless
+     curses
+     dbus
+     
+     Some display backends support suboptions, which can be set with
+        -display backend,option=value,option=value...
+     For a short list of the suboptions for each display, see the top-level -help output; more detail is in the documentation.
+OK   backend de display disponible: gtk
+OK   backend de display disponible: sdl
+OK   backend de display disponible: egl-headless
+     --- -display gtk,help
+     qemu-system-x86_64: -display gtk,help: Help is not available for this option
+OK   dpkg qemu-system-gui instalado
+OK   dpkg libgtk-3-0t64 instalado
+     dpkg libgtk-3-0 no instalado
+OK   dpkg libsdl2-2.0-0 instalado
+OK   dpkg libepoxy0 instalado
+
+### 7. WSLg / DXG / nodos DRM del host
+OK   existe /mnt/wslg
+OK   existe /dev/dxg
+OK   existe /dev/dri
+OK   existe /dev/dri/renderD128
+     --- /mnt/wslg
+     PulseAudioRDPSink
+     PulseAudioRDPSource
+     PulseServer
+     distro
+     doc
+     pulseaudio.log
+     run
+     runtime-dir
+     stderr.log
+     versions.txt
+     weston.log
+     wlog.log
+OK   socket presente: /mnt/wslg/.X11-unix/X0
+OK   socket presente: /mnt/wslg/runtime-dir/wayland-0
+
+### 8. variables de entorno graficas
+     DISPLAY=:0
+     WAYLAND_DISPLAY=wayland-0
+     XDG_RUNTIME_DIR=/run/user/0
+     LIBGL_ALWAYS_SOFTWARE=<vacio>
+     GALLIUM_DRIVER=<vacio>
+     MESA_LOADER_DRIVER_OVERRIDE=<vacio>
+     MESA_GL_VERSION_OVERRIDE=<vacio>
+
+### 9. conclusion Fase A
+HOST_VIRGL=POSSIBLE (enlaza libvirglrenderer: /usr/lib/x86_64-linux-gnu/qemu/hw-display-virtio-gpu-gl.so)
+HOST_VIRGLCORE_RUNTIME=PRESENTE (libvirglrenderer.so.1)
