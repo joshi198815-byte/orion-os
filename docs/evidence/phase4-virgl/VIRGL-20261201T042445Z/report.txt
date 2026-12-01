@@ -1,0 +1,33 @@
+=== VIRGL_RUN begin 2026-11-30T22:24:45-06:00 ===
+EXEC_ID=VIRGL-20261201T042445Z
+commit=4833129
+imagen=/var/tmp/orion-lab/runtime/orion-os-test.img
+
+== Etapa 0: preflight ==
+  FAIL  IMAGEN             sha256 NO coincide (9e2c4e2ed6c5d90b98cb5b559020b0117aef04274cf9b0e6455ebca42b7675d7 != 7b4a01d1d998676fa797bcfd5eb88cc63b47ed3ac9d8f9d1155fd9e5dab6d2f3)
+  PASS  IMAGEN_ESCRITURA   copia escribible (cache=none lo exige)
+  FAIL  GIT                árbol con cambios sin commitear
+  PASS  DOC                /mnt/c/ORION OS/docs/building/GPU-VIRGL-LAB.md (136 líneas no vacías)
+  PASS  DEVICE             virtio-vga-gl existe (56 propiedades)
+  PASS  DEVICE_GL          virtio-vga-gl NO expone gl=<bool> (correcto en QEMU 10: el GL lo crea el backend de display)
+  PASS  DEVICE_BACKEND     backend GL enlazado:   virtio-backend=<child<virtio-gpu-gl-device>>
+  PASS  DISPLAY            gtk,gl=on aceptado por el parser y el backend inicializó
+  PASS  X11SOCK            socket presente: /mnt/wslg/.X11-unix/X0
+  PASS  GLLIB              módulo presente: /usr/lib/x86_64-linux-gnu/qemu/hw-display-virtio-gpu-gl.so
+  PASS  GLLIB_DEPS         dependencias resueltas
+  PASS  LIB_libvirglrenderer.so.1 enlazada por el módulo GL
+  PASS  LIB_libepoxy.so.0  enlazada por el módulo GL
+  PASS  LIB_libgbm.so.1    enlazada por el módulo GL
+  PASS  VIRGLCORE          runtime libvirglrenderer.so.1 en ldconfig
+  PASS  MOD_ui-gtk.so      presente
+  PASS  MOD_ui-opengl.so   presente
+  PASS  MOD_ui-egl-headless.so presente
+  PASS  HOST_RENDER        host expone /dev/dri/renderD128
+  PASS  DXG                host expone /dev/dxg (D3D12 de WSL)
+  PASS  MEMORIA            11312 MiB disponibles >= 3840 MiB
+  PREFLIGHT=BLOCKED
+  AUTORIZADO_EJECUTAR=no
+  PREFLIGHT_RC=1
+
+ETAPA 0 (preflight) = BLOCKED — no se arranca QEMU.
+VIRGL_RUN=BLOCKED preflight

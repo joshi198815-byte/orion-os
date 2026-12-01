@@ -1,0 +1,6 @@
+=== VIRGL_RUN begin 2026-11-30T22:25:06-06:00 ===
+EXEC_ID=VIRGL-20261201T042506Z
+commit=4833129
+imagen=/var/tmp/orion-lab/runtime/orion-os-test.img
+
+== Etapa 0: preflight ==
