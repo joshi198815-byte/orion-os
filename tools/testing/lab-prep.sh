@@ -9,7 +9,10 @@ LAB=/var/tmp/orion-lab
 RT=$LAB/runtime
 LOGS=$LAB/logs
 IMG=$RT/orion-os-test.img
-EXPECT=b3f85e480ca54b1a6ed314d1fe7dd95aff5b4e1861655f689752d50d16d02469
+# Ancla vigente tras el rebuild con runtime Mesa GL/EGL/GLES (commit 384c75e).
+# La imagen de referencia anterior (b3f85e48...) queda respaldada como
+# *.img.pristine.b3f85e48... ; no se borra ni se reescribe.
+EXPECT=7b4a01d1d998676fa797bcfd5eb88cc63b47ed3ac9d8f9d1155fd9e5dab6d2f3
 PLOG=$LOGS/prep.log
 
 mkdir -p "$RT" "$LOGS"

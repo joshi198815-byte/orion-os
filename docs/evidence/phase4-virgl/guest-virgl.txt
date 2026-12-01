@@ -1,27 +1,27 @@
 
 ### 0. imagen objetivo
-OK   imagen=/var/tmp/orion-lab/runtime/orion-os-test.img
-     sha256=02d9509550cf4af32f2471a00304d4f0bc87ade11143232a09d7e4446edb6637
-     tamano=3.6G  offset_root=537919488  modo=LECTURA PURA (debugfs)
-     sha esperado (sidecar)=12fcd789db8a33304f9e820a9753eacc58414cb5b40a550e738b96656d2460d9
-MISS LA COPIA NO COINCIDE CON EL SIDECAR: los hallazgos describen ESTA copia, no la imagen publicada
+OK   imagen=/mnt/c/ORION OS/build/out-graphical/orion-os-0.1.0-amd64.img
+     sha256=7b4a01d1d998676fa797bcfd5eb88cc63b47ed3ac9d8f9d1155fd9e5dab6d2f3
+     tamano=3.8G  offset_root=537919488  modo=LECTURA PURA (debugfs)
+     sha esperado (sidecar)=7b4a01d1d998676fa797bcfd5eb88cc63b47ed3ac9d8f9d1155fd9e5dab6d2f3
+OK   la copia coincide con el sidecar (bit-identica al staging)
      tabla de particiones (verificacion del offset):
-     /var/tmp/orion-lab/runtime/orion-os-test.img1    2048 1050623 1048576  512M EFI System
-     /var/tmp/orion-lab/runtime/orion-os-test.img2 1050624 7516159 6465536  3.1G Linux filesystem
+     /mnt/c/ORION OS/build/out-graphical/orion-os-0.1.0-amd64.img1    2048 1050623 1048576  512M EFI System
+     /mnt/c/ORION OS/build/out-graphical/orion-os-0.1.0-amd64.img2 1050624 7925759 6875136  3.3G Linux filesystem
 OK   debugfs abre el ext4 en offset 537919488 (modo lectura, sin montaje)
      metodo=debugfs
 
 ### 1. driver DRM del kernel (guest)
      --- kernels instalados en /usr/lib/modules
-        6532   40755 (2)      0      0    4096 29-Nov-2026 19:47 .
-         765   40755 (2)      0      0    4096 29-Nov-2026 19:51 ..
-        7118   40755 (2)      0      0    4096 29-Nov-2026 19:48 7.0.0-14-generic
+        7007   40755 (2)      0      0    4096 29-Nov-2026 19:47 .
+        1174   40755 (2)      0      0    4096 29-Nov-2026 19:51 ..
+        7593   40755 (2)      0      0    4096 29-Nov-2026 19:48 7.0.0-14-generic
      
      kernel mas reciente en la imagen: 7.0.0-14-generic
      --- /usr/lib/modules/7.0.0-14-generic/kernel/drivers/gpu/drm/virtio
-        8347   40755 (2)      0      0    4096 29-Nov-2026 19:47 .
-        8323   40755 (2)      0      0    4096 29-Nov-2026 19:47 ..
-        9265  100644 (1)      0      0   55762 13-Apr-2026 02:12 virtio-gpu.ko.zst
+        8822   40755 (2)      0      0    4096 29-Nov-2026 19:47 .
+        8798   40755 (2)      0      0    4096 29-Nov-2026 19:47 ..
+        9740  100644 (1)      0      0   55762 13-Apr-2026 02:12 virtio-gpu.ko.zst
      
 OK   modulo virtio-gpu.ko* presente (driver DRM de la GPU virtual con GL)
      sin carpeta drm/bochs
@@ -29,65 +29,65 @@ OK   carpeta drm/vkms presente
 
 ### 2. drivers Mesa (DRI) del guest
      --- /usr/lib/x86_64-linux-gnu/dri
-       18452   40755 (2)      0      0    4096 29-Nov-2026 19:46 .
-        6550   40755 (2)      0      0   61440 29-Nov-2026 19:51 ..
-       21462  120777 (7)      0      0      14 27-Mar-2026 01:43 apple_dri.so
-       21463  120777 (7)      0      0      14 27-Mar-2026 01:43 armada-drm_dri.so
-       21464  120777 (7)      0      0      14 27-Mar-2026 01:43 asahi_dri.so
-       21465  120777 (7)      0      0      14 27-Mar-2026 01:43 crocus_dri.so
-       21466  120777 (7)      0      0      14 27-Mar-2026 01:43 d3d12_dri.so
-       21467  120777 (7)      0      0      32 27-Mar-2026 01:43 d3d12_drv_video.so
-       21468  120777 (7)      0      0      14 27-Mar-2026 01:43 exynos_dri.so
-       21469  120777 (7)      0      0      14 27-Mar-2026 01:43 gm12u320_dri.so
-       21470  120777 (7)      0      0      14 27-Mar-2026 01:43 hdlcd_dri.so
-       21471  120777 (7)      0      0      14 27-Mar-2026 01:43 hx8357d_dri.so
-       21472  120777 (7)      0      0      14 27-Mar-2026 01:43 i915_dri.so
-       21473  120777 (7)      0      0      14 27-Mar-2026 01:43 ili9163_dri.so
-       21474  120777 (7)      0      0      14 27-Mar-2026 01:43 ili9225_dri.so
-       21475  120777 (7)      0      0      14 27-Mar-2026 01:43 ili9341_dri.so
-       21476  120777 (7)      0      0      14 27-Mar-2026 01:43 ili9486_dri.so
-       21477  120777 (7)      0      0      14 27-Mar-2026 01:43 imx-dcss_dri.so
-       21478  120777 (7)      0      0      14 27-Mar-2026 01:43 imx-drm_dri.so
-       21479  120777 (7)      0      0      14 27-Mar-2026 01:43 imx-lcdif_dri.so
-       21480  120777 (7)      0      0      14 27-Mar-2026 01:43 ingenic-drm_dri.so
-       21481  120777 (7)      0      0      14 27-Mar-2026 01:43 iris_dri.so
-       21482  120777 (7)      0      0      14 27-Mar-2026 01:43 kirin_dri.so
-       21483  120777 (7)      0      0      14 27-Mar-2026 01:43 kms_swrast_dri.so
-       21484  120777 (7)      0      0      14 27-Mar-2026 01:43 komeda_dri.so
-       21485  120777 (7)      0      0      14 27-Mar-2026 01:43 mali-dp_dri.so
-       21486  120777 (7)      0      0      14 27-Mar-2026 01:43 mcde_dri.so
-       21487  120777 (7)      0      0      14 27-Mar-2026 01:43 mediatek_dri.so
-       21488  120777 (7)      0      0      14 27-Mar-2026 01:43 meson_dri.so
-       21489  120777 (7)      0      0      14 27-Mar-2026 01:43 mi0283qt_dri.so
-       21490  120777 (7)      0      0      14 27-Mar-2026 01:43 mxsfb-drm_dri.so
-       21491  120777 (7)      0      0      14 27-Mar-2026 01:43 nouveau_dri.so
-       21492  120777 (7)      0      0      32 27-Mar-2026 01:43 nouveau_drv_video.so
-       21493  120777 (7)      0      0      14 27-Mar-2026 01:43 panel-mipi-dbi_dri.so
-       21494  120777 (7)      0      0      14 27-Mar-2026 01:43 pl111_dri.so
-       21495  120777 (7)      0      0      14 27-Mar-2026 01:43 r300_dri.so
-       21496  120777 (7)      0      0      14 27-Mar-2026 01:43 r600_dri.so
-       21497  120777 (7)      0      0      32 27-Mar-2026 01:43 r600_drv_video.so
-       21498  120777 (7)      0      0      14 27-Mar-2026 01:43 radeonsi_dri.so
-       21499  120777 (7)      0      0      32 27-Mar-2026 01:43 radeonsi_drv_video.so
-       21500  120777 (7)      0      0      14 27-Mar-2026 01:43 rcar-du_dri.so
-       21501  120777 (7)      0      0      14 27-Mar-2026 01:43 repaper_dri.so
-       21502  120777 (7)      0      0      14 27-Mar-2026 01:43 rockchip_dri.so
-       21503  120777 (7)      0      0      14 27-Mar-2026 01:43 rzg2l-du_dri.so
-       21504  120777 (7)      0      0      14 27-Mar-2026 01:43 ssd130x_dri.so
-       21505  120777 (7)      0      0      14 27-Mar-2026 01:43 st7586_dri.so
-       21506  120777 (7)      0      0      14 27-Mar-2026 01:43 st7735r_dri.so
-       21507  120777 (7)      0      0      14 27-Mar-2026 01:43 sti_dri.so
-       21508  120777 (7)      0      0      14 27-Mar-2026 01:43 stm_dri.so
-       21509  120777 (7)      0      0      14 27-Mar-2026 01:43 sun4i-drm_dri.so
-       21510  120777 (7)      0      0      14 27-Mar-2026 01:43 swrast_dri.so
-       21511  120777 (7)      0      0      14 27-Mar-2026 01:43 udl_dri.so
-       21512  120777 (7)      0      0      14 27-Mar-2026 01:43 virtio_gpu_dri.so
-       21513  120777 (7)      0      0      32 27-Mar-2026 01:43 virtio_gpu_drv_video.so
-       21514  120777 (7)      0      0      14 27-Mar-2026 01:43 vkms_dri.so
-       21515  120777 (7)      0      0      14 27-Mar-2026 01:43 vmwgfx_dri.so
-       21516  120777 (7)      0      0      14 27-Mar-2026 01:43 zink_dri.so
-       21517  120777 (7)      0      0      14 27-Mar-2026 01:43 zynqmp-dpsub_dri.so
-       22625  100644 (1)      0      0   121240 27-Mar-2026 01:43 libdril_dri.so
+       18942   40755 (2)      0      0    4096 29-Nov-2026 19:46 .
+        7025   40755 (2)      0      0   65536 30-Nov-2026 18:27 ..
+       21969  120777 (7)      0      0      14 27-Mar-2026 01:43 apple_dri.so
+       21970  120777 (7)      0      0      14 27-Mar-2026 01:43 armada-drm_dri.so
+       21971  120777 (7)      0      0      14 27-Mar-2026 01:43 asahi_dri.so
+       21972  120777 (7)      0      0      14 27-Mar-2026 01:43 crocus_dri.so
+       21973  120777 (7)      0      0      14 27-Mar-2026 01:43 d3d12_dri.so
+       21974  120777 (7)      0      0      32 27-Mar-2026 01:43 d3d12_drv_video.so
+       21975  120777 (7)      0      0      14 27-Mar-2026 01:43 exynos_dri.so
+       21976  120777 (7)      0      0      14 27-Mar-2026 01:43 gm12u320_dri.so
+       21977  120777 (7)      0      0      14 27-Mar-2026 01:43 hdlcd_dri.so
+       21978  120777 (7)      0      0      14 27-Mar-2026 01:43 hx8357d_dri.so
+       21979  120777 (7)      0      0      14 27-Mar-2026 01:43 i915_dri.so
+       21980  120777 (7)      0      0      14 27-Mar-2026 01:43 ili9163_dri.so
+       21981  120777 (7)      0      0      14 27-Mar-2026 01:43 ili9225_dri.so
+       21982  120777 (7)      0      0      14 27-Mar-2026 01:43 ili9341_dri.so
+       21983  120777 (7)      0      0      14 27-Mar-2026 01:43 ili9486_dri.so
+       21984  120777 (7)      0      0      14 27-Mar-2026 01:43 imx-dcss_dri.so
+       21985  120777 (7)      0      0      14 27-Mar-2026 01:43 imx-drm_dri.so
+       21986  120777 (7)      0      0      14 27-Mar-2026 01:43 imx-lcdif_dri.so
+       21987  120777 (7)      0      0      14 27-Mar-2026 01:43 ingenic-drm_dri.so
+       21988  120777 (7)      0      0      14 27-Mar-2026 01:43 iris_dri.so
+       21989  120777 (7)      0      0      14 27-Mar-2026 01:43 kirin_dri.so
+       21990  120777 (7)      0      0      14 27-Mar-2026 01:43 kms_swrast_dri.so
+       21991  120777 (7)      0      0      14 27-Mar-2026 01:43 komeda_dri.so
+       21992  120777 (7)      0      0      14 27-Mar-2026 01:43 mali-dp_dri.so
+       21993  120777 (7)      0      0      14 27-Mar-2026 01:43 mcde_dri.so
+       21994  120777 (7)      0      0      14 27-Mar-2026 01:43 mediatek_dri.so
+       21995  120777 (7)      0      0      14 27-Mar-2026 01:43 meson_dri.so
+       21996  120777 (7)      0      0      14 27-Mar-2026 01:43 mi0283qt_dri.so
+       21997  120777 (7)      0      0      14 27-Mar-2026 01:43 mxsfb-drm_dri.so
+       21998  120777 (7)      0      0      14 27-Mar-2026 01:43 nouveau_dri.so
+       21999  120777 (7)      0      0      32 27-Mar-2026 01:43 nouveau_drv_video.so
+       22000  120777 (7)      0      0      14 27-Mar-2026 01:43 panel-mipi-dbi_dri.so
+       22001  120777 (7)      0      0      14 27-Mar-2026 01:43 pl111_dri.so
+       22002  120777 (7)      0      0      14 27-Mar-2026 01:43 r300_dri.so
+       22003  120777 (7)      0      0      14 27-Mar-2026 01:43 r600_dri.so
+       22004  120777 (7)      0      0      32 27-Mar-2026 01:43 r600_drv_video.so
+       22005  120777 (7)      0      0      14 27-Mar-2026 01:43 radeonsi_dri.so
+       22006  120777 (7)      0      0      32 27-Mar-2026 01:43 radeonsi_drv_video.so
+       22007  120777 (7)      0      0      14 27-Mar-2026 01:43 rcar-du_dri.so
+       22008  120777 (7)      0      0      14 27-Mar-2026 01:43 repaper_dri.so
+       22009  120777 (7)      0      0      14 27-Mar-2026 01:43 rockchip_dri.so
+       22010  120777 (7)      0      0      14 27-Mar-2026 01:43 rzg2l-du_dri.so
+       22011  120777 (7)      0      0      14 27-Mar-2026 01:43 ssd130x_dri.so
+       22012  120777 (7)      0      0      14 27-Mar-2026 01:43 st7586_dri.so
+       22013  120777 (7)      0      0      14 27-Mar-2026 01:43 st7735r_dri.so
+       22014  120777 (7)      0      0      14 27-Mar-2026 01:43 sti_dri.so
+       22015  120777 (7)      0      0      14 27-Mar-2026 01:43 stm_dri.so
+       22016  120777 (7)      0      0      14 27-Mar-2026 01:43 sun4i-drm_dri.so
+       22017  120777 (7)      0      0      14 27-Mar-2026 01:43 swrast_dri.so
+       22018  120777 (7)      0      0      14 27-Mar-2026 01:43 udl_dri.so
+       22019  120777 (7)      0      0      14 27-Mar-2026 01:43 virtio_gpu_dri.so
+       22020  120777 (7)      0      0      32 27-Mar-2026 01:43 virtio_gpu_drv_video.so
+       22021  120777 (7)      0      0      14 27-Mar-2026 01:43 vkms_dri.so
+       22022  120777 (7)      0      0      14 27-Mar-2026 01:43 vmwgfx_dri.so
+       22023  120777 (7)      0      0      14 27-Mar-2026 01:43 zink_dri.so
+       22024  120777 (7)      0      0      14 27-Mar-2026 01:43 zynqmp-dpsub_dri.so
+       23132  100644 (1)      0      0   121240 27-Mar-2026 01:43 libdril_dri.so
      
 OK   driver DRI virtio_gpu_dri.so
 OK   driver DRI swrast_dri.so
@@ -97,7 +97,7 @@ OK   driver DRI zink_dri.so
 ### 3. bibliotecas EGL / GLES / GBM / DRM del guest
 OK   libEGL.so.1
 OK   libEGL_mesa.so.0
-MISS libGLESv2.so.2 AUSENTE
+OK   libGLESv2.so.2
 OK   libgbm.so.1
 OK   libGLX_mesa.so.0
 MISS libglapi.so.0 AUSENTE
@@ -106,65 +106,80 @@ OK   libwayland-server.so.0
 OK   libepoxy.so.0
 
 ### 4. paquetes graficos declarados en la imagen (dpkg status offline)
-OK   dpkg status extraido a /tmp/orion-virgl.S65lI0/status (764736 B)
+OK   dpkg status extraido a /tmp/orion-virgl.FnhISq/status (799595 B)
 OK   libgl1-mesa-dri = 26.0.3-1ubuntu1
 OK   libegl-mesa0 = 26.0.3-1ubuntu1
 OK   libgbm1 = 26.0.3-1ubuntu1
 OK   libglx-mesa0 = 26.0.3-1ubuntu1
 OK   libegl1 = 1.7.0-3
-MISS libgles2 NO declarado en la imagen
-MISS mesa-utils NO declarado en la imagen
-MISS kwin-common NO declarado en la imagen
+OK   libgles2 = 1.7.0-3
+OK   mesa-utils = 9.0.0-2build1
+OK   kwin-common = 4:6.6.7-0ubuntu0.1
 OK   kwin-wayland = 4:6.6.7-0ubuntu0.1
-MISS breeze NO declarado en la imagen
-MISS breeze-cursor-theme NO declarado en la imagen
+OK   breeze = 4:6.6.5-0ubuntu0.1
+OK   breeze-cursor-theme = 4:6.6.5-0ubuntu0.1
 OK   libkdecorations3-6 = 4:6.6.4-0ubuntu1
-MISS qml6-module-org-kde-kcmutils NO declarado en la imagen
+OK   qml6-module-org-kde-kcmutils = 6.24.0-0ubuntu1
 
 ### 5. plugins y backend de KWin en el guest
      --- /usr/lib/x86_64-linux-gnu/qt6/plugins/kwin
+       24746   40755 (2)      0      0    4096 30-Nov-2026 18:27 .
+       23919   40755 (2)      0      0    4096 30-Nov-2026 18:24 ..
+       24899   40755 (2)      0      0    4096 30-Nov-2026 18:24 effects
+       24900   40755 (2)      0      0    4096 30-Nov-2026 18:27 plugins
+     
      --- /usr/lib/x86_64-linux-gnu/qt6/plugins/kwin/backends
      --- /usr/lib/x86_64-linux-gnu/qt6/plugins/kwin/effects
+       24899   40755 (2)      0      0    4096 30-Nov-2026 18:24 .
+       24746   40755 (2)      0      0    4096 30-Nov-2026 18:27 ..
+       24901   40755 (2)      0      0    4096 30-Nov-2026 18:27 configs
+     
      --- /usr/lib/x86_64-linux-gnu/qt6/plugins
-       23402   40755 (2)      0      0    4096 29-Nov-2026 19:51 .
-       18472   40755 (2)      0      0    4096 29-Nov-2026 19:47 ..
-       24222   40755 (2)      0      0    4096 29-Nov-2026 19:46 designer
-       24223   40755 (2)      0      0    4096 29-Nov-2026 19:46 egldeviceintegrations
-       24224   40755 (2)      0      0    4096 29-Nov-2026 19:47 generic
-       24225   40755 (2)      0      0    4096 29-Nov-2026 19:46 imageformats
-       24226   40755 (2)      0      0    4096 29-Nov-2026 19:47 kf6
-       24227   40755 (2)      0      0    4096 29-Nov-2026 19:47 konsoleplugins
-       24228   40755 (2)      0      0    4096 29-Nov-2026 19:47 multimedia
-       24229   40755 (2)      0      0    4096 29-Nov-2026 19:46 networkinformation
-       24230   40755 (2)      0      0    4096 29-Nov-2026 19:49 org.kde.kglobalacceld.platforms
-       24231   40755 (2)      0      0    4096 29-Nov-2026 19:46 platforminputcontexts
-       24232   40755 (2)      0      0    4096 29-Nov-2026 19:47 platforms
-       24233   40755 (2)      0      0    4096 29-Nov-2026 19:46 printsupport
-       24234   40755 (2)      0      0    4096 29-Nov-2026 19:51 qmllint
-       24235   40755 (2)      0      0    4096 29-Nov-2026 19:51 qmlls
-       24236   40755 (2)      0      0    4096 29-Nov-2026 19:51 qmltooling
-       24237   40755 (2)      0      0    4096 29-Nov-2026 19:46 tls
-       24238   40755 (2)      0      0    4096 29-Nov-2026 19:46 wayland-decoration-client
-       24239   40755 (2)      0      0    4096 29-Nov-2026 19:46 wayland-graphics-integration-client
-       24240   40755 (2)      0      0    4096 29-Nov-2026 19:47 wayland-shell-integration
-       24241   40755 (2)      0      0    4096 29-Nov-2026 19:46 xcbglintegrations
+       23919   40755 (2)      0      0    4096 30-Nov-2026 18:24 .
+       18968   40755 (2)      0      0    4096 29-Nov-2026 19:47 ..
+       24739   40755 (2)      0      0    4096 29-Nov-2026 19:46 designer
+       24740   40755 (2)      0      0    4096 29-Nov-2026 19:46 egldeviceintegrations
+       24741   40755 (2)      0      0    4096 29-Nov-2026 19:47 generic
+       24742   40755 (2)      0      0    4096 29-Nov-2026 19:46 imageformats
+       24743   40755 (2)      0      0    4096 29-Nov-2026 19:47 kf6
+       24744   40755 (2)      0      0    4096 29-Nov-2026 19:47 konsoleplugins
+       24745   40755 (2)      0      0    4096 30-Nov-2026 18:24 kstyle_config
+       24746   40755 (2)      0      0    4096 30-Nov-2026 18:27 kwin
+       24747   40755 (2)      0      0    4096 29-Nov-2026 19:47 multimedia
+       24748   40755 (2)      0      0    4096 29-Nov-2026 19:46 networkinformation
+       24749   40755 (2)      0      0    4096 30-Nov-2026 18:24 org.kde.kdecoration3.kcm
+       24750   40755 (2)      0      0    4096 30-Nov-2026 18:24 org.kde.kdecoration3
+       24751   40755 (2)      0      0    4096 29-Nov-2026 19:49 org.kde.kglobalacceld.platforms
+       24752   40755 (2)      0      0    4096 30-Nov-2026 18:27 plasma
+       24753   40755 (2)      0      0    4096 29-Nov-2026 19:46 platforminputcontexts
+       24754   40755 (2)      0      0    4096 29-Nov-2026 19:47 platforms
+       24755   40755 (2)      0      0    4096 29-Nov-2026 19:46 printsupport
+       24756   40755 (2)      0      0    4096 29-Nov-2026 19:51 qmllint
+       24757   40755 (2)      0      0    4096 29-Nov-2026 19:51 qmlls
+       24758   40755 (2)      0      0    4096 29-Nov-2026 19:51 qmltooling
+       24759   40755 (2)      0      0    4096 30-Nov-2026 18:24 styles
+       24760   40755 (2)      0      0    4096 29-Nov-2026 19:46 tls
+       24761   40755 (2)      0      0    4096 29-Nov-2026 19:46 wayland-decoration-client
+       24762   40755 (2)      0      0    4096 29-Nov-2026 19:46 wayland-graphics-integration-client
+       24763   40755 (2)      0      0    4096 29-Nov-2026 19:47 wayland-shell-integration
+       24764   40755 (2)      0      0    4096 29-Nov-2026 19:46 xcbglintegrations
      
      --- /usr/share/glvnd/egl_vendor.d
-       39091   40755 (2)      0      0    4096 29-Nov-2026 19:46 .
-       25873   40755 (2)      0      0    4096 29-Nov-2026 19:46 ..
-       40022  100644 (1)      0      0     105 27-Mar-2026 01:43 50_mesa.json
+       40559   40755 (2)      0      0    4096 29-Nov-2026 19:46 .
+       26719   40755 (2)      0      0    4096 29-Nov-2026 19:46 ..
+       41636  100644 (1)      0      0     105 27-Mar-2026 01:43 50_mesa.json
      
 OK   /usr/share/glvnd/egl_vendor.d/50_mesa.json presente (glvnd resuelve EGL de Mesa)
      plugin kwin_wayland_drm.so no listado en /usr/lib/x86_64-linux-gnu/qt6/plugins/kwin/backends
      plugin kwin_wayland_virtual.so no listado en /usr/lib/x86_64-linux-gnu/qt6/plugins/kwin/backends
-MISS sin entradas 'kwin' en /usr/lib/x86_64-linux-gnu/qt6/plugins
+OK   hay al menos una entrada 'kwin' en los plugins de Qt6 (ver listado arriba)
 
 ### 6. binarios de la cadena de sesion
 OK   /usr/bin/kwin_wayland
 OK   /usr/bin/orion-session
 OK   /usr/bin/orion-shell
-MISS /usr/bin/orion-session-shell AUSENTE
-MISS /usr/bin/orion-session-fallback AUSENTE
+OK   /usr/bin/orion-session-shell
+OK   /usr/bin/orion-session-fallback
 
 ### 7. nodos DRM: no inspeccionables offline
      /dev/dri/card0 y /dev/dri/renderD128 son nodos de runtime: NO existen en la imagen.

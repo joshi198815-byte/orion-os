@@ -11,7 +11,7 @@ LOGS=$LAB/logs
 PRIS="/mnt/c/ORION OS/build/out-graphical/orion-os-0.1.0-amd64.img"
 LAB2=$RT/orion-os-login.img
 ROOT_OFF=537919488
-EXPECT=b3f85e480ca54b1a6ed314d1fe7dd95aff5b4e1861655f689752d50d16d02469
+EXPECT=7b4a01d1d998676fa797bcfd5eb88cc63b47ed3ac9d8f9d1155fd9e5dab6d2f3
 MNT=$RT/root-rw
 PLOG=$LOGS/prepare-login.log
 
