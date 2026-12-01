@@ -98,6 +98,13 @@ evidencia del guest (journal, `debugfs`, `session.log`, QMP):
 | `DRM_IOCTL_MODE_CREATE_DUMB failed: Permission denied` | el nodo se abre y el compositor crea su escena, pero el kernel niega los buffers GEM: el backend DRM no es viable en virtualización con GPU paravirtualizada | fallback al backend `--virtual` con motivo explícito en `session.log`, y `ORION_FORCE_VIRTUAL=1` para omitir el intento DRM en laboratorio/CI |
 | evidencia perdida al matar QEMU | copia con `cache=writeback` (página sucia en el host) + corrupción ext4 derivada | `lab-boot-c.sh`: `cache=none` (default), reparación con `e2fsck` |
 
+Nota: la sonda `orion-drm-probe.service` de una corrida anterior aparecia como
+`FAILED` en la consola serie (`Syntax error: ")" unexpected`). La causa era del
+instrumento, no del sistema: `.jarvis/scripts/lab-seat-probe.sh` arrancaba un
+cuerpo bash con `/bin/sh` (dash). Ahora usa `/bin/bash`, y
+`.jarvis/scripts/lab-stage-drm-probe2.sh` retira esa unidad de la copia de
+trabajo para no ensuciar la evidencia de los arranques siguientes.
+
 Estado alcanzado en el guest: `orion-session@orion.service` arranca, KWin crea el
 socket `wayland-0` y su escena OpenGL a 1024x768, y el fallo se produce al pedir
 buffers de memoria — punto exacto donde el backend DRM queda descartado y la

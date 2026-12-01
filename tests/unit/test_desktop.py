@@ -21,6 +21,7 @@ import re
 import stat
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -67,7 +68,37 @@ def sh_available() -> str | None:
     return None
 
 
-def run_sh(script: Path, *args: str, flags: tuple = (), env: dict | None = None) -> subprocess.CompletedProcess:
+def to_shell_path(value: str) -> str:
+    """Traduce una ruta absoluta de Windows a su forma POSIX.
+
+    En el host de desarrollo el shell disponible es el ``bash.exe`` de WSL. WSL
+    NO hereda variables de entorno con valores estilo ``C:\\...``: la variable
+    llega vacia y el script cae a su valor por defecto (que en WSL existe), con
+    lo cual un test de "rootfs inexistente" pasaba en verde midiendo otro rootfs.
+    Se traduce ``C:\\x`` -> ``/mnt/c/x`` para que la ruta viaje de verdad.
+    """
+    if os.name != "nt" or not value or len(value) < 3:
+        return value
+    if not (value[1] == ":" and value[2] in ("\\", "/")):
+        return value
+    drive = value[0].lower()
+    rest = value[3:].replace("\\", "/")
+    return f"/mnt/{drive}/{rest}"
+
+
+def wsl_infra_error(proc: subprocess.CompletedProcess) -> bool:
+    """True si el fallo lo produjo el transporte de WSL, no el script.
+
+    ``bash.exe`` de WSL aborta de forma intermitente al spawneárselo con
+    ``RPC_S_SYSTEM_HANDLE_TYPE_MISMATCH`` (UTF-16 en stdout). Eso no es un
+    veredicto sobre el script y no debe contar ni como PASS ni como FAIL.
+    """
+    blob = f"{proc.stdout or ''}{proc.stderr or ''}".replace("\x00", "").replace(" ", "")
+    return "Wsl/Service/" in blob or "RPC_S_" in blob
+
+
+def run_sh(script: Path, *args: str, flags: tuple = (), env: dict | None = None,
+           attempts: int = 4) -> subprocess.CompletedProcess:
     """Ejecuta un script con bash resolviendo rutas POSIX.
 
     En el host de desarrollo (Windows) bash no entiende rutas estilo
@@ -78,10 +109,50 @@ def run_sh(script: Path, *args: str, flags: tuple = (), env: dict | None = None)
     sh = sh_available()
     if not sh:
         raise unittest.SkipTest("sin shell disponible")
-    return subprocess.run(
-        [sh, *flags, script.name, *args],
-        cwd=str(script.parent), capture_output=True, text=True,
-        env=env, timeout=60,
+    if env is not None:
+        # WSL aborta (RPC_S_SYSTEM_HANDLE_TYPE_MISMATCH) si bash.exe arranca con
+        # un bloque de entorno armado a mano: necesita el entorno completo del
+        # host. Se parte de os.environ y se superponen sólo las claves pedidas.
+        # Ojo: sólo se traduce el valor de las claves que NO vienen de os.environ.
+        # Traducir todo (SystemRoot, PATH, TEMP -> /mnt/c/...) deja a bash.exe un
+        # entorno inválido para el host y aborta con el mismo RPC_S_...; el
+        # síntoma parecía intermitente y en realidad era determinista.
+        overrides = {
+            k: (to_shell_path(v) if k not in os.environ else v)
+            for k, v in env.items()
+        }
+        env = {**os.environ, **overrides}
+        if os.name == "nt":
+            # `bash.exe` NO hereda el entorno del proceso padre: WSL sólo copia
+            # las variables listadas en WSLENV. Sin esto el script nunca ve R ni
+            # ORION_SHELL_BIN, cae a su valor por defecto (que en el guest
+            # existe) y un test de "rootfs inexistente" medía otro rootfs.
+            # WSLENV va sin flag `/p` porque el valor ya está traducido a POSIX:
+            # con `/p` WSL intenta convertirlo de nuevo y descarta la variable.
+            compartidas = {
+                e.split("/")[0]
+                for e in env.get("WSLENV", "").split(":")
+                if e
+            }
+            claves = sorted(k for k in overrides if k not in compartidas)
+            env["WSLENV"] = ":".join(
+                [e for e in (env.get("WSLENV", ""), *claves) if e]
+            )
+    for intento in range(attempts):
+        proc = subprocess.run(
+            [sh, *flags, script.name, *args],
+            cwd=str(script.parent), capture_output=True, text=True,
+            env=env, timeout=60,
+        )
+        if not wsl_infra_error(proc):
+            return proc
+        # El fallo de transporte es una ventana transitoria del servicio WSL:
+        # reintentar en el mismo instante cae dentro de ella. Backoff lineal.
+        if intento + 1 < attempts:
+            time.sleep(0.75 * (intento + 1))
+    raise unittest.SkipTest(
+        f"WSL no pudo ejecutar {script.name} tras {attempts} intentos "
+        "(RPC_S_SYSTEM_HANDLE_TYPE_MISMATCH); no es un veredicto del script"
     )
 
 
@@ -280,6 +351,17 @@ class SessionTests(unittest.TestCase):
         self.assertIn("/dev/dri/card*", text)
         unit = read(SESSION / "units" / "orion-session@.service")
         self.assertIn("PrivateDevices=no", unit)
+        # Regresion: declarar DevicePolicy/DeviceAllow en una sesion de logind
+        # pasa el cgroup de dispositivos a modo closed y produce EPERM en
+        # /dev/dri/card0 aunque el nodo sea root:video 0660.
+        self.assertNotRegex(unit, r"(?m)^(DeviceAllow|DevicePolicy)=")
+        # card0 es root:video 0660 y la sesion arranca antes de que logind
+        # aplique ACLs al seat: sin el grupo, el open() da EPERM.
+        self.assertIn("SupplementaryGroups=video", unit)
+        # Sin VT/seat no hay master DRM: KWin no enumera el dispositivo.
+        self.assertIn("StandardInput=tty", unit)
+        self.assertIn("TTYPath=/dev/tty1", unit)
+        self.assertIn("XDG_SEAT=seat0", unit)
 
     def test_sesion_diagnostica_negativa_de_buffers_gem(self):
         # En virtualizacion con GPU paravirtualizada el nodo DRM se abre pero el
@@ -372,6 +454,24 @@ class PackagesTests(unittest.TestCase):
                          "qt6-base-dev", "libqt6quick6", "libqt6waylandclient6",
                          "qml6-module-qtquick"):
             self.assertIn(required, pkgs, f"falta {required} en packages-graphical.txt")
+
+    def test_integracion_kwin_declarada(self):
+        """El compositor no puede cargar decoraciones/overview/cursor sin estos.
+
+        PHASE4-ROOT-CAUSE-REPORT.md §7.2 demuestra que `--no-install-recommends`
+        los deja fuera; §8 exige declararlos explicitamente. Se usan los nombres
+        reales del indice de Ubuntu 26.04: `kcmutils` NO es paquete (lo es
+        `qml6-module-org-kde-kcmutils`) y no existe `qml6-module-org-kde-milou`.
+        """
+        pkgs = parse_packages()
+        for required in ("breeze", "breeze-cursor-theme", "milou", "kwin-addons",
+                         "qml6-module-org-kde-kcmutils"):
+            self.assertIn(required, pkgs, f"falta {required} en packages-graphical.txt")
+        # Nombres inexistentes en apt: declararlos rompe la instalacion del chroot.
+        for fantasma in ("kcmutils", "qml6-module-org-kde-milou",
+                         "breeze-cursor", "kwin-decorations"):
+            self.assertNotIn(fantasma, pkgs,
+                             f"{fantasma} no existe en apt; usá el nombre real")
 
     def test_sin_duplicados(self):
         pkgs = parse_packages()

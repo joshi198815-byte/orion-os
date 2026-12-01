@@ -122,8 +122,23 @@ install_session_files() {
     install -m 0644 "$SESSION_SRC/units/orion-graphical.target" "$R/usr/lib/systemd/system/orion-graphical.target"
     # La sesion grafica solo se habilita si el usuario la activa explicitamente:
     # el arranque por defecto sigue siendo consola (multi-user.target).
-    chroot "$R" systemctl enable orion-session@orion.service >/dev/null 2>&1 || \
-        log "aviso: no se pudo pre-habilitar orion-session@orion.service (se puede hacer en el primer arranque)"
+    # `systemctl enable` dentro del chroot falla cuando no hay systemd corriendo
+    # (caso del build en contenedor/WSL), asi que el enable se hace de forma
+    # determinista creando el symlink de wants que systemctl generaria.
+    enable_session_unit() {
+        local wants="$R/etc/systemd/system/multi-user.target.wants"
+        local link="$wants/orion-session@orion.service"
+        local target=/usr/lib/systemd/system/orion-session@.service
+        install -d -m 0755 "$wants"
+        if [ -e "$link" ] && [ ! -L "$link" ]; then
+            log "aviso: $link existe y no es symlink; se deja intacto"
+            return 0
+        fi
+        ln -sfn "$target" "$link"
+        [ -L "$link" ] || die "no se pudo habilitar orion-session@orion.service"
+        log "orion-session@orion.service habilitado ($link -> $target)"
+    }
+    enable_session_unit
 
     [ -f "$SESSION_SRC/wayland-sessions/orion.desktop" ] || die "falta orion.desktop"
     install -m 0644 "$SESSION_SRC/wayland-sessions/orion.desktop" "$R/usr/share/wayland-sessions/orion.desktop"
@@ -133,6 +148,17 @@ install_session_files() {
         install -d -m 0755 "$R/etc/xdg"
         install -m 0644 "$COMPOSITOR_SRC/kwinrc" "$R/etc/xdg/kwinrc"
         install -m 0644 "$COMPOSITOR_SRC/kwinrulesrc" "$R/etc/xdg/kwinrulesrc"
+        # Tema de cursor `default`: KWin pide "default" al arrancar y sin
+        # /usr/share/icons/default/index.theme aborta con "Failed to load cursor
+        # theme default" (breeze-cursor-theme solo instala breeze_cursors).
+        if [ -f "$REPO_ROOT/platform/system-base/config/icons/default/index.theme" ]; then
+            install -d -m 0755 "$R/usr/share/icons/default"
+            install -m 0644 "$REPO_ROOT/platform/system-base/config/icons/default/index.theme" \
+                "$R/usr/share/icons/default/index.theme" \
+                || return 1
+        else
+            log "aviso: falta platform/system-base/config/icons/default/index.theme"
+        fi
         if [ -f "$COMPOSITOR_SRC/scripts/orion-shell.js" ]; then
             install -d -m 0755 "$R/usr/share/kwin/scripts/orion-shell/contents/code"
             install -m 0644 "$COMPOSITOR_SRC/scripts/orion-shell.js" \

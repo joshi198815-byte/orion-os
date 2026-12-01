@@ -24,15 +24,45 @@ PAMName=orion-session
 WorkingDirectory=/home/%i
 Environment=XDG_SESSION_TYPE=wayland
 Environment=XDG_CURRENT_DESKTOP=ORION
+# Una sesion grafica necesita una VT y un seat: pam_systemd registra la sesion
+# en seat0 solo si el stdin es una tty. Sin seat, KWin no puede tomar el master
+# DRM y kwin_wayland_drm aborta con "No suitable DRM devices have been found"
+# aunque /dev/dri/card0 exista y sea accesible (el nodo se abre y aun asi no se
+# enumera como dispositivo de escaneo utilizable).
+Environment=XDG_SEAT=seat0
+Environment=XDG_VTNR=1
+StandardInput=tty
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+UtmpIdentifier=tty1
+UtmpMode=user
 ExecStart=/usr/bin/orion-session
 Restart=no
 # Un fallo controlado (125) deja la consola disponible en lugar de reintentar en bucle.
 SuccessExitStatus=0
 TimeoutStopSec=15
 KillMode=mixed
-# La sesion necesita el nodo DRM vivo (/dev/dri/card*). systemd no lo aislaba,
-# pero se deja explicito para que un PrivateDevices=yes global no deje a KWin
-# sin dispositivo y el sintoma no vuelva como "no suitable DRM devices".
+# La sesion necesita el nodo DRM vivo (/dev/dri/card*). La unidad NO declara
+# politica de dispositivos propia: en un sistema con logind el acceso a
+# /dev/dri/* lo gobiernan (a) el contrato de permisos del nodo, root:video 0660,
+# y (b) el filtro BPF que logind adjunta al cgroup de la sesion cuando la marca
+# activa en seat0. Una lista DeviceAllow/DevicePolicy propia se AND-ea con la de
+# logind: si cualquiera de las dos no resuelve la clase (o falla al aplicarse),
+# el open() del nodo devuelve EPERM aunque los permisos de archivo sean
+# correctos. Ese era el sintoma exacto: "Failed to open /dev/dri/card0 device
+# (Operation not permitted)" con el nodo crw-rw---- root:video.
+# En particular: NO declarar DevicePolicy/DeviceAllow. Cualquier DeviceAllow
+# cambia DevicePolicy=auto a *closed*, y una whitelist cerrada nunca es
+# exhaustiva (olvida char-tty, /dev/uinput, /dev/hidraw de la tarjeta, etc.): el
+# resultado es EPERM en nodos que el nodo tiene en 0660 y que logind ya permitia.
+# Sin directiva propia, manda el BPF de logind para el seat, que es lo que
+# corresponde a una sesion de usuario.
+# El acceso al nodo lo resuelve la pertenencia a video/render
+# (SupplementaryGroups); PrivateDevices=no evita que un PrivateDevices=yes
+# global del manager deje a KWin sin dispositivo.
+SupplementaryGroups=video render
 PrivateDevices=no
 # KWin sobre KMS pide buffers de escaneo con DRM_IOCTL_MODE_CREATE_DUMB, que el
 # kernel gatea por capacidad efectiva. Sin CAP_SYS_ADMIN la sesion abre el nodo

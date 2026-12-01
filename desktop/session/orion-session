@@ -29,6 +29,12 @@ log() {
     printf '%s orion-session: %s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$*"
 }
 
+# Instrumentacion: el fallo historico dejo session.log truncado justo despues
+# de "DRM disponible" y systemd solo mostraba status=2, sin la linea culpable.
+# El trap ERR registra el comando y la linea exactos sin abortar la sesion
+# (no hay `set -e`: la sesion debe seguir y caer al backend virtual).
+trap 'log "comando fallo (rc=$?) en la linea $LINENO"' ERR
+
 if [ "$(id -u)" -eq 0 ]; then
     log "ERROR: la sesion grafica no puede ejecutarse como root"
     printf 'orion-session: la sesion grafica no puede ejecutarse como root\n' >&2
@@ -86,6 +92,23 @@ else
         drv=$(sed -n 's/^DRIVER=//p' "/sys/class/drm/$(basename "$card")/device/uevent" 2>/dev/null | head -1)
         log "DRM $(stat -c '%n %A %U:%G (%t:%T)' "$card" 2>/dev/null) driver=${drv:-desconocido}"
     done
+    # Prueba de apertura real del nodo, antes de KWin: distingue permisos de
+    # archivo (EACCES) de un filtro de cgroup/seccomp (EPERM) sin depender de
+    # que el compositor loguee bien el motivo. Se registra el errno exacto.
+    for card in /dev/dri/card*; do
+        [ -e "$card" ] || continue
+        if command -v python3 >/dev/null 2>&1; then
+            probe=$(python3 -c 'import errno,sys
+try:
+    open(sys.argv[1], "rb+").close()
+    print("open=OK")
+except OSError as e:
+    print("open=ERR errno=%d (%s)" % (e.errno, errno.errorcode.get(e.errno, "?")))' "$card" 2>&1)
+        else
+            probe="open=SKIP sin python3"
+        fi
+        log "DRM probe $card: $probe"
+    done
     # KWin enumera el DRM por udev (ID_PATH/id-framebuffer); en QEMU/virtio-gpu
     # ese camino falla ("No suitable DRM devices have been found") aunque el
     # nodo exista y el usuario este en video/render. KWIN_DRM_DEVICES es la
@@ -108,6 +131,11 @@ fi
 # arranca el shell para no dejar al usuario en consola, y queda registrado.
 # ORION_ALLOW_VIRTUAL=0 lo desactiva en equipos con GPU real.
 ORION_ALLOW_VIRTUAL="${ORION_ALLOW_VIRTUAL:-1}"
+
+# Punto de control del log: si aparece esta linea y no la de "intento 1", el
+# corte esta entre la deteccion DRM y el arranque del compositor; el trap ERR
+# de arriba ya habria registrado la linea exacta.
+log "deteccion DRM finalizada (KWIN_DRM_DEVICES=${KWIN_DRM_DEVICES:-<vacio>})"
 
 # ORION_FORCE_VIRTUAL=1 salta el backend DRM: util en laboratorio/CI sobre
 # virtualizacion sin GPU real, donde el backend DRM no puede funcionar y solo
@@ -154,6 +182,14 @@ if [ "$ORION_ALLOW_VIRTUAL" = "1" ]; then
     else
         log "se intenta el backend virtual como ultimo recurso"
     fi
+    # Backend virtual = sin render node real: sin Mesa software explicito KWin
+    # aborta con "No render nodes have been found" (verificado en el chroot de
+    # laboratorio: con LIBGL_ALWAYS_SOFTWARE=1 + llvmpipe crea el socket y
+    # compone). Se fija aqui para que no dependa del entorno de la unidad.
+    export LIBGL_ALWAYS_SOFTWARE=1
+    export GALLIUM_DRIVER=llvmpipe
+    export QT_QUICK_BACKEND=software
+    log "backend elegido: virtual (software/llvmpipe), flag XWayland='${ORION_XWAYLAND_FLAG:-<ninguno>}'"
     # shellcheck disable=SC2086
     kwin_wayland --virtual $ORION_XWAYLAND_FLAG \
         --exit-with-session=/usr/bin/orion-session-shell \

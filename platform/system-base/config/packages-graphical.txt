@@ -6,6 +6,40 @@
 
 # Compositor y protocolo Wayland
 kwin-wayland
+# Dependencias de integracion de KWin que `--no-install-recommends` excluye.
+# Sin ellas el compositor arranca pero aborta al cargar decoraciones, overview
+# y cursor (ver docs/roadmap/PHASE4-ROOT-CAUSE-REPORT.md §7.2):
+#   Failed to load plugin org.kde.breeze / Failed to load overview /
+#   Failed to load cursor theme
+# Nombres verificados con `apt-cache policy` en Ubuntu 26.04 (resolute):
+#   breeze 4:6.6.5, milou 4:6.6.4, breeze-cursor-theme 4:6.6.5, kwin-addons
+#   4:6.6.7, qml6-module-org-kde-kcmutils 6.24.0.
+# OJO: `kcmutils` NO existe como paquete; el modulo QML lo provee
+# `qml6-module-org-kde-kcmutils`. Tampoco existe `qml6-module-org-kde-milou`:
+# el overview lo aporta `milou`. Ambos quedan declarados por su nombre real.
+breeze
+breeze-cursor-theme
+milou
+kwin-addons
+# `kwin-common` trae los modulos QML de KWin
+# (/usr/lib/x86_64-linux-gnu/qt6/qml/org/kde/kwin/**, incluido
+# org.kde.kwin.private.effects). Sin el, el efecto overview no carga:
+#   Failed to load overview: module "org.kde.kwin.private.effects" is not installed
+# No viene como dependencia de kwin-wayland con --no-install-recommends, y
+# kwin-wayland no trae ningun archivo .qml (verificado con dpkg -L).
+kwin-common
+qml6-module-org-kde-kcmutils
+# Decoraciones de ventana: `kwin-wayland` no las trae y sin el plugin el
+# compositor aborta con "Failed to load plugin org.kde.breeze/decoration".
+# `libkdecorations3private2` viene como dependencia, pero la libreria publica
+# (la que expone KDecoration3/Decoration) va aparte.
+# OJO: el nombre real en Ubuntu 26.04 (resolute) es `libkdecorations3-6`;
+# `libkdecorations3-3` no existe y hace abortar el `apt-get install` completo
+# con rc=100 (verificado con apt-cache en el rootfs del laboratorio).
+libkdecorations3-6
+# Diagnostico de composicion por software en el guest: `glxinfo`/`eglinfo`
+# son la evidencia de que hay GL real detras de swrast sin render node.
+mesa-utils
 libwayland-server0
 libwayland-client0
 wayland-protocols
@@ -13,7 +47,15 @@ xwayland
 
 # Qt 6 base y QML
 qt6-base-dev
-libqt6core6
+# Engine QML en runtime: los `-dev` traen cabeceras y `qml6-module-*` traen
+# modulos sueltos; el engine real (QQmlEngine) lo aporta `libqt6qml6` junto con
+# `qml6-module-qtqml`/`-workerscript`. `qt6-declarative` NO es un paquete en
+# Ubuntu 26.04 (solo existe el metapaquete de desarrollo `qt6-declarative-dev`)
+# y declararlo hacia fallar el install completo con rc=100.
+# Ubuntu 26.04 (resolute) aplico la transicion 64-bit time_t: el paquete real
+# es `libqt6core6t64` (dpkg-query -W libqt6core6 falla; `libqt6core6` solo
+# resuelve como nombre virtual de apt). Se declara el nombre dpkg real.
+libqt6core6t64
 libqt6gui6
 libqt6qml6
 libqt6quick6

@@ -63,8 +63,20 @@ systemd.unit=orion-graphical.target systemd.show_status=1 \
 systemd.log_level=info loglevel=7 panic=10"
 
 echo "== arranque $(date -Is) =="
+# GPU del invitado. virtio-vga en QEMU/TCG entrega el nodo /dev/dri/card0
+# pero el kernel niega los dumb buffers GEM que KWin pide
+# (DRM_IOCTL_MODE_CREATE_DUMB: Permission denied), asi que kwin_wayland_drm
+# no puede componer y la sesion cae al backend virtual. VGA std (bochs-drm)
+# si soporta dumb buffers bajo TCG: es la unica forma de ejercitar el camino
+# DRM real de la sesion en el laboratorio.
+GPU_ARGS=(-vga std)
+case "${ORION_GPU:-std}" in
+  virtio) GPU_ARGS=(-device virtio-vga,id=gpu0) ;;
+  std|stdvga|*) GPU_ARGS=(-vga "${ORION_GPU:-std}") ;;
+esac
+
 echo "append: $APPEND"
-echo "display: $DISP ; gpu: virtio-vga ; accel: tcg"
+echo "display: $DISP ; gpu: ${ORION_GPU:-std} ; accel: tcg"
 
 setsid nohup qemu-system-x86_64 \
   -name orion-c \
@@ -73,7 +85,7 @@ setsid nohup qemu-system-x86_64 \
   -kernel "$RT/vmlinuz" -initrd "$RT/initrd.img" -append "$APPEND" \
   -drive file="$IMG",format=raw,if=none,id=d0,cache=${ORION_CACHE:-none} \
   -device virtio-blk-pci,drive=d0 \
-  -device virtio-vga,id=gpu0 \
+  "${GPU_ARGS[@]}" \
   -display "$DISP" \
   -device qemu-xhci -device usb-tablet -device usb-kbd \
   -serial file:"$SER" \

@@ -1,0 +1,4 @@
+[Icon Theme]
+Name=default
+Comment=ORION OS — cursor por defecto (Breeze)
+Inherits=breeze_cursors
