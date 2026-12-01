@@ -22,8 +22,17 @@ Rectangle {
     border.width: 1
     border.color: Theme.divider
     opacity: revealed ? 1.0 : 0.0
-    y: revealed ? y : y + Theme.spacingL
     visible: opacity > 0.01
+
+    // El desplazamiento del auto-ocultado va por transform, no por `y`:
+    // `y: revealed ? y : y + Theme.spacingL` es una referencia a si mismo y Qt
+    // lo reporta como "Binding loop detected for property y" (kwin.log de
+    // docs/evidence/phase4-virgl/VIRGL-20261201T045845Z). Asi el dock conserva
+    // el `y` que le fija el contenedor y solo se traslada al ocultarse.
+    transform: Translate {
+        y: dock.revealed ? 0 : Theme.spacingL
+        Behavior on y { NumberAnimation { duration: Theme.animationBase } }
+    }
 
     Behavior on opacity { NumberAnimation { duration: Theme.animationBase } }
 

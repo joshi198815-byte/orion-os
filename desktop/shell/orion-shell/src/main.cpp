@@ -15,6 +15,7 @@
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QSurfaceFormat>
+#include <QtQml/qqml.h>
 
 #include <cstdio>
 #include <cstring>
@@ -98,6 +99,18 @@ int main(int argc, char *argv[])
     ShellBridge bridge;
     OrionLayerShell layerShell;
     bridge.listen();
+
+    // Registro del enum de roles layer-shell antes de crear el engine. El tipo
+    // NO es instanciable desde QML: la instancia real se inyecta por contexto
+    // como `LayerShell`. Sin este registro, Main.qml abortaba con
+    //   ReferenceError: OrionLayerShell is not defined
+    // (docs/evidence/phase4-virgl/VIRGL-20261201T045845Z/guest-kwin.log) y el
+    // escritorio nunca se dibujaba. Se registra desde C++ y no con QML_ELEMENT
+    // porque el registro generado por qt_add_qml_module no compilaba para un
+    // tipo que vive en el mismo target que la ejecutable.
+    qmlRegisterUncreatableType<OrionLayerShell>(
+        kShellUri, 1, 0, "OrionLayerShell",
+        QStringLiteral("OrionLayerShell se inyecta como `LayerShell`; no se instancia en QML"));
 
     QQmlApplicationEngine engine;
     QQmlContext *context = engine.rootContext();

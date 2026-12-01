@@ -48,6 +48,12 @@ moc_*
 qrc_*.cpp
 *.qm
 
+# Evidencia de sondas VirGL: se versionan los resúmenes fijos
+# (host-virgl.txt, guest-virgl.txt, preflight-virgl.txt, inspect-new.txt),
+# NO los volcados por corrida VIRGL-<timestamp>/ (logs qemu, capturas, dumps
+# de sesión que sólo sirven para diagnosticar esa ejecución puntual).
+docs/evidence/phase4-virgl/VIRGL-*/
+
 # IDE / SO
 .vscode/
 .idea/

@@ -79,6 +79,16 @@ libqt6qml6
 libqt6quick6
 libqt6waylandclient6
 libqt6svg6
+# Plugin de imagenes SVG en RUNTIME. `libqt6svg6` aporta la libreria Qt6Svg,
+# pero NO el imageformat plugin que QQuickImage usa para decodificar .svg.
+# Sin el, el shell loguea:
+#   QML QQuickImage: Error decoding: .../ORION_Simbolo.svg: Unsupported image format
+#   QML QQuickImage: Error decoding: .../ORION_OS_Wallpaper_Base.svg: Unsupported image format
+# (docs/evidence/phase4-virgl/VIRGL-20261201T045845Z/guest-kwin.log) y el
+# escritorio queda sin logo ni fondo. Verificado en el host Ubuntu 26.04:
+# /usr/lib/x86_64-linux-gnu/qt6/plugins/imageformats/libqsvg.so existe y el
+# paquete que lo provee es qt6-svg-plugins.
+qt6-svg-plugins
 qml6-module-qtquick
 qml6-module-qtquick-controls
 qml6-module-qtquick-layouts
