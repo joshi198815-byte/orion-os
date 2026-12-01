@@ -63,6 +63,7 @@ componga GL en vivo; sólo que las piezas de enlace están.
 | `virtio_gpu_dri.so` (Mesa VirGL guest) | PRESENTE | §2 |
 | `zink_dri.so` (Vulkan-on-GL) | PRESENTE | §2 |
 | `libEGL.so.1`, `libgbm.so.1` | PRESENTES | §4 |
+| `libGLESv2.so.2` | **AUSENTE** (runtime GLES de Mesa) | §4 |
 | `glvnd/egl_vendor.d/50_mesa.json` | PRESENTE | §5 |
 | `/usr/bin/kwin_wayland`, `orion-session`, `orion-shell` | PRESENTES | §6 |
 | `/usr/bin/orion-session-shell` | **AUSENTE** | §6 |
@@ -96,6 +97,7 @@ Consolidación de las dos fases. Nada de esta lista se instaló.
 | --- | --- | --- |
 | `/usr/bin/orion-session-shell` | es el runner de la cadena de sesión que `orion-session` invoca | `tools/graphical/install-graphical.sh`, `tools/graphical/verify-graphical.sh`, `tests/unit/test_desktop.py` |
 | `/usr/bin/orion-session-fallback` | consola de recuperación cuando la sesión gráfica falla | ídem |
+| `libGLESv2.so.2` (runtime Mesa GLES) | el backend VirGL de KWin enlaza GLES; sin runtime queda swrast | **corregido en el layer**: `platform/system-base/config/packages-graphical.txt` declara ahora `libgl1`, `libegl1`, `libgles2`, `libglx-mesa0`, `libegl-mesa0`, `libgl1-mesa-dri` y `mesa-vulkan-drivers` |
 | plugins `kwin_wayland_{drm,virtual}.so` no listados en `qt6/plugins` | si de verdad faltan, KWin no puede elegir backend | **a confirmar**: `kwin_wayland` existe y en el boot previo llegó a ejecutarse, así que es probable que la ruta del listado no sea la real (`plugins/kf6/kwin/...`) |
 
 Ninguna de estas ausencias explica por sí sola el fallo de render; la causa raíz

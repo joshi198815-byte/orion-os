@@ -40,6 +40,24 @@ libkdecorations3-6
 # Diagnostico de composicion por software en el guest: `glxinfo`/`eglinfo`
 # son la evidencia de que hay GL real detras de swrast sin render node.
 mesa-utils
+# Runtime GL/EGL/GLES de Mesa. El layer declara `libgl-dev` (cadena de
+# compilacion), pero los paquetes -dev NO arrastran con --no-install-recommends
+# las libs que Mesa carga por dlopen. La inspeccion offline de la imagen
+# (docs/evidence/phase4-virgl/guest-virgl.txt §4) registro `MISS libGLESv2.so.2`:
+# sin ese runtime el backend VirGL no se puede usar aunque el host tenga
+# virglrenderer. Se declaran por nombre dpkg real, no por nombre virtual.
+libgl1
+libegl1
+libgles2
+libglx-mesa0
+libegl-mesa0
+# Nombres verificados con `apt-cache policy` en Ubuntu 26.04 (resolute),
+# 2026-12-01: los siete resuelven como paquete real (no virtual), asi que
+# declararlos no puede hacer abortar el apt-get con rc=100.
+# Drivers Mesa DRI del guest: aporta virtio_gpu_dri.so, zink_dri.so y
+# swrast_dri.so (los tres verificados presentes en la imagen).
+libgl1-mesa-dri
+mesa-vulkan-drivers
 libwayland-server0
 libwayland-client0
 wayland-protocols
