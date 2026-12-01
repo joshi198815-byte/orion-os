@@ -1,0 +1,70 @@
+IMG=/var/tmp/orion-lab/runtime/orion-os-test.img
+LOOP=/dev/loop0
+PART=/dev/loop0p2
+ROOTFS=montado ro en /var/tmp/orion-lab/inspect-new
+
+== 1. binario del shell ==
+-rwxr-xr-x 1 root root 1569848 Nov 30 22:37 /var/tmp/orion-lab/inspect-new/usr/bin/orion-shell
+mtime=2026-12-01T04:37:08Z
+PASS  SHELL_BIN  presente
+
+== 2. qmldir y prefijo de recursos ==
+QMLDIR=/var/tmp/orion-lab/inspect-new/usr/src/orion-shell/build/Orion/Shell/qmldir
+module Orion.Shell
+typeinfo orion-shell.qmltypes
+prefer :/qt/qml/Orion/Shell/
+Main 1.0 Main.qml
+singleton Theme 1.0 Theme.qml
+TopBar 1.0 TopBar.qml
+Dock 1.0 Dock.qml
+Launcher 1.0 Launcher.qml
+OrionPanel 1.0 OrionPanel.qml
+SessionMenu 1.0 SessionMenu.qml
+depends QtQuick
+
+PREFER=prefer :/qt/qml/Orion/Shell/
+PASS  QML_PREFIX  apunta a :/qt/qml (resoluble por QQmlEngine)
+
+== 3. modulos QML instalados ==
+QML
+QmlTime
+Qt
+Qt5Compat
+QtCore
+QtNetwork
+QtQml
+QtQuick
+QtQuick3D
+QtTest
+QtWayland
+builtins.qmltypes
+jsroot.qmltypes
+org
+PASS  QML_TREE  /var/tmp/orion-lab/inspect-new/usr/lib/x86_64-linux-gnu/qt6/qml existe
+
+== 4. dependencias graficas del guest ==
+PASS  LIB_libGLESv2.so.2
+PASS  LIB_libEGL.so.1
+FAIL  LIB_libvirglrenderer.so.1  ausente
+PASS  LIB_libgbm.so.1
+PASS  LIB_libepoxy.so.0
+
+== 5. unidades y modo por defecto ==
+/var/tmp/orion-lab/inspect-new/etc/systemd/system/emergency.target.wants:
+grub-initrd-fallback.service
+
+/var/tmp/orion-lab/inspect-new/etc/systemd/system/getty.target.wants:
+getty@tty1.service
+
+/var/tmp/orion-lab/inspect-new/etc/systemd/system/hibernate.target.wants:
+grub2-common.service
+
+/var/tmp/orion-lab/inspect-new/etc/systemd/system/hybrid-sleep.target.wants:
+DEFAULT_TARGET=<no es symlink>
+
+== 6. archivos de sesion ==
+PASS  FILE_/usr/bin/orion-session
+PASS  FILE_/usr/bin/orion-session-shell
+PASS  FILE_/usr/lib/systemd/system/orion-session@.service
+
+INSPECT=FAIL

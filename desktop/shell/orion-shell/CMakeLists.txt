@@ -42,6 +42,16 @@ qt_add_executable(orion-shell
 qt_add_qml_module(orion-shell
     URI Orion.Shell
     VERSION 1.0
+    # RESOURCE_PREFIX es el prefijo estandar de Qt 6: el QQmlEngine busca los
+    # modulos embebidos en ":/qt/qml". Sin el, los recursos se compilan en
+    # ":/Orion/Shell" (el qmldir generado lo delata: `prefer :/Orion/Shell/`),
+    # que NO esta en importPathList, y en runtime main.cpp falla con
+    #   QQmlApplicationEngine failed to load component
+    #   Module "Orion.Shell" contains no type named "Main"
+    # Evidencia del fallo real: docs/evidence/phase4-virgl/
+    #   VIRGL-20261201T042959Z/guest-kwin.log; el shell salia con estado 3 y
+    # arrastraba la sesion completa al fallback de consola.
+    RESOURCE_PREFIX "/qt/qml"
     QML_FILES
         Main.qml
         Theme.qml

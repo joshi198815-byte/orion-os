@@ -1,0 +1,118 @@
+=== VIRGL_RUN begin 2026-11-30T22:29:59-06:00 ===
+EXEC_ID=VIRGL-20261201T042959Z
+commit=94eed42
+imagen=/var/tmp/orion-lab/runtime/orion-os-test.img
+
+== Etapa 0: preflight ==
+  PASS  IMAGEN             sha256 coincide con el sidecar
+  PASS  IMAGEN_ESCRITURA   copia escribible (cache=none lo exige)
+  PASS  GIT                árbol limpio en 94eed42 (docs/evidence/ se ignora: es salida de sondas)
+  PASS  DOC                /mnt/c/ORION OS/docs/building/GPU-VIRGL-LAB.md (136 líneas no vacías)
+  PASS  DEVICE             virtio-vga-gl existe (56 propiedades)
+  PASS  DEVICE_GL          virtio-vga-gl NO expone gl=<bool> (correcto en QEMU 10: el GL lo crea el backend de display)
+  PASS  DEVICE_BACKEND     backend GL enlazado:   virtio-backend=<child<virtio-gpu-gl-device>>
+  PASS  DISPLAY            gtk,gl=on aceptado por el parser y el backend inicializó
+  PASS  X11SOCK            socket presente: /mnt/wslg/.X11-unix/X0
+  PASS  GLLIB              módulo presente: /usr/lib/x86_64-linux-gnu/qemu/hw-display-virtio-gpu-gl.so
+  PASS  GLLIB_DEPS         dependencias resueltas
+  PASS  LIB_libvirglrenderer.so.1 enlazada por el módulo GL
+  PASS  LIB_libepoxy.so.0  enlazada por el módulo GL
+  PASS  LIB_libgbm.so.1    enlazada por el módulo GL
+  PASS  VIRGLCORE          runtime libvirglrenderer.so.1 en ldconfig
+  PASS  MOD_ui-gtk.so      presente
+  PASS  MOD_ui-opengl.so   presente
+  PASS  MOD_ui-egl-headless.so presente
+  PASS  HOST_RENDER        host expone /dev/dri/renderD128
+  PASS  DXG                host expone /dev/dxg (D3D12 de WSL)
+  PASS  MEMORIA            11274 MiB disponibles >= 3840 MiB
+  PREFLIGHT=PASS
+  AUTORIZADO_EJECUTAR=si (una sola corrida)
+  PREFLIGHT_RC=0
+  ETAPA 0 (preflight) = PASS
+
+== Etapa 1: arranque QEMU con VirGL (una sola vez) ==
+OK: copia de trabajo verificada contra sha 7b4a01d1d998676fa797bcfd5eb88cc63b47ed3ac9d8f9d1155fd9e5dab6d2f3
+kernel/initrd: reutilizados de /var/tmp/orion-lab/runtime
+kernel:  /var/tmp/orion-lab/runtime/vmlinuz (17275272 B)
+initrd:  /var/tmp/orion-lab/runtime/initrd.img (44231601 B)
+== arranque 2026-11-30T22:30:56-06:00 ==
+append: root=LABEL=ORIONROOT ro console=tty0 console=ttyS0,115200 systemd.unit=orion-graphical.target systemd.show_status=1 systemd.log_level=info loglevel=7 panic=10
+display: gtk,gl=on ; gpu: virtio-gl ; accel: tcg
+comando: qemu-system-x86_64 -name orion-c -machine q35,accel=tcg -cpu max -smp 2 -m 3072 -kernel /var/tmp/orion-lab/runtime/vmlinuz -initrd /var/tmp/orion-lab/runtime/initrd.img -append root=LABEL=ORIONROOT ro console=tty0 console=ttyS0,115200 systemd.unit=orion-graphical.target systemd.show_status=1 systemd.log_level=info loglevel=7 panic=10 -drive file=/var/tmp/orion-lab/runtime/orion-os-test.img,format=raw,if=none,id=d0,cache=none -device virtio-blk-pci,drive=d0 -device virtio-vga-gl,id=gpu0 -display gtk,gl=on -device qemu-xhci -device usb-tablet -device usb-kbd -serial file:/var/tmp/orion-lab/logs/serial-c.log -qmp unix:/var/tmp/orion-lab/runtime/qmp.sock,server=on,wait=off -monitor none 
+QMP listo: /var/tmp/orion-lab/runtime/qmp.sock
+pid: 73688
+== fin arranque ==
+  LAUNCH_RC=0 HORA_INICIO=2026-11-30T22:30:35-06:00
+  ETAPA 1 (arranque) = PASS (qemu vivo: 73688)
+
+== Etapa 2: espera de login prompt (boot completo) ==
+  BOOT_MARKER=login prompt tras 101s
+  PASS  boot llegó al prompt del guest
+
+== Etapa 3: asentamiento del compositor (45s) ==
+
+== Etapa 4: capturas QMP correlacionadas con este arranque ==
+  shot1 screendump FALLÓ: {"error": {"class": "GenericError", "desc": "no surface"}}
+  shot2 screendump FALLÓ: {"error": {"class": "GenericError", "desc": "no surface"}}
+  shot3 screendump FALLÓ: {"error": {"class": "GenericError", "desc": "no surface"}}
+  shot4 screendump FALLÓ: {"error": {"class": "GenericError", "desc": "no surface"}}
+  shot5 screendump FALLÓ: {"error": {"class": "GenericError", "desc": "no surface"}}
+  shot6 screendump FALLÓ: {"error": {"class": "GenericError", "desc": "no surface"}}
+  QMP_CAPTURE_RC=1
+
+== Etapa 5: estado del guest (debugfs read-only) ==
+  SESSION_LOG_BYTES=10033 KWIN_LOG_BYTES=70381
+-- session.log (últimas 25) --
+  2026-12-01T04:33:04Z orion-session: [kwin] kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" ""
+  2026-12-01T04:33:04Z orion-session: [kwin] kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-scale"
+  2026-12-01T04:33:04Z orion-session: [kwin] kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-scale"
+  2026-12-01T04:33:04Z orion-session: [kwin] kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-scale"
+  2026-12-01T04:33:04Z orion-session: [kwin] kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-scale"
+  2026-12-01T04:33:04Z orion-session: [kwin] kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-scale"
+  2026-12-01T04:33:05Z orion-session: [kwin] kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-scale"
+  2026-12-01T04:33:05Z orion-session: [kwin] kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-scale"
+  2026-12-01T04:33:05Z orion-session: [kwin] kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-scale"
+  2026-12-01T04:33:05Z orion-session: [kwin] kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-scale"
+  2026-12-01T04:33:05Z orion-session: [kwin] QQmlApplicationEngine failed to load component
+  2026-12-01T04:33:05Z orion-session: [kwin] <Unknown File>: Module "Orion.Shell" contains no type named "Main"
+  2026-12-01T04:33:05Z orion-session: [kwin] 2026-12-01T04:33:02Z orion-session-shell: el shell termino con estado 3
+  2026-12-01T04:33:05Z orion-session: [kwin] Session process exited with code 3
+  2026-12-01T04:33:05Z orion-session: [kwin] kwin_output_config: Couldn't open output config file /home/orion/.config/kwinoutputconfig.json
+  2026-12-01T04:33:05Z orion-session: se agotaron los intentos: se vuelve a consola (ver /home/orion/.local/state/orion/session.log)
+  fallo de sesion grafica: 2026-12-01T04:33:05Z
+  log: /home/orion/.local/state/orion/session.log
+  recuperacion:
+    1. sudo systemctl set-default multi-user.target   (arrancar en consola)
+    2. sudo systemctl set-default orion-graphical.target  (volver a modo grafico)
+    3. ORION_NO_XWAYLAND=1 orion-session   (reintentar sin XWayland)
+  ORION OS: la sesion grafica no pudo iniciarse.
+  Se abre una consola de recuperacion. El sistema base sigue operativo.
+  2026-12-01T04:33:05Z orion-session: comando fallo (rc=1) en la linea 214
+-- kwin.log (últimas 20) --
+  kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-login"
+  kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-login"
+  2026-12-01T04:33:01Z orion-session-shell: WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/1000
+  2026-12-01T04:33:01Z orion-session-shell: lanzando /usr/bin/orion-shell
+  kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-scale"
+  kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" ""
+  kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-scale"
+  kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-scale"
+  kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-scale"
+  kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-scale"
+  kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-scale"
+  kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-scale"
+  kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-scale"
+  kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-scale"
+  kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-scale"
+  QQmlApplicationEngine failed to load component
+  <Unknown File>: Module "Orion.Shell" contains no type named "Main"
+  2026-12-01T04:33:02Z orion-session-shell: el shell termino con estado 3
+  Session process exited with code 3
+  kwin_output_config: Couldn't open output config file /home/orion/.config/kwinoutputconfig.json
+
+== Etapa 6: archivo de log serial y de QEMU ==
+  serial: serial-c.log (66662 B)
+  qemu:   qemu-c.log (265 B)
+
+== Veredicto por etapa (§4) ==
+  PASS  1. QEMU inicializa el dispositivo GL (sin errores GL en qemu-c.log)
