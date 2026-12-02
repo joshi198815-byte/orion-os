@@ -1,0 +1,28 @@
+# ORION OS — normalizacion de finales de linea.
+#
+# Los scripts que corren en el guest Linux (orion-session, orion-session-shell,
+# *.sh) fallan con `/bin/bash: syntax error near unexpected token` si se guardan
+# con CRLF. El repo se edita en Windows, asi que se fuerza LF por tipo.
+* text=auto eol=lf
+
+*.sh    text eol=lf
+*.bash  text eol=lf
+*.nft   text eol=lf
+*.py    text eol=lf
+*.md    text eol=lf
+*.yml   text eol=lf
+*.yaml  text eol=lf
+
+# Sin extension pero ejecutables en el guest.
+orion-session          text eol=lf
+orion-session-shell    text eol=lf
+orion-session-fallback text eol=lf
+
+# Windows nativo: se respeta CRLF si la herramienta lo pide.
+*.cmd   text eol=crlf
+*.bat   text eol=crlf
+
+# Binarios.
+*.png binary
+*.jpg binary
+*.svg text eol=lf
