@@ -22,12 +22,18 @@ public:
 
     enum LayerRole {
         Background = 0,
+        // Panel es el rol historico: una sola superficie para barra + dock
+        // cubria la pantalla entera y tapaba el escritorio, por eso ahora cada
+        // banda tiene su propia superficie con reserva de su propio alto.
         Panel = 1,
+        TopPanel = 1,
         Overlay = 2,
+        DockPanel = 3,
     };
     Q_ENUM(LayerRole)
 
     // Debe llamarse antes de mostrar la ventana (Component.onCompleted con
-    // visible: false). role: Background (escritorio) o Panel (barra, dock).
+    // visible: false). role: Background (escritorio), TopPanel (barra superior),
+    // DockPanel (dock inferior) u Overlay (launcher/paneles modales).
     Q_INVOKABLE void configure(QObject *window, int role) const;
 };

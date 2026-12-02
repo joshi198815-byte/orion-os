@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.16)
 project(orion-shell
     VERSION 0.1.0
     DESCRIPTION "ORION OS graphical shell (Qt 6 / QML over Wayland)"
-    LANGUAGES CXX
+    LANGUAGES CXX C
 )
 
 set(CMAKE_CXX_STANDARD 17)
@@ -14,7 +14,8 @@ set(CMAKE_AUTOMOC ON)
 # traves de los paquetes de runtime (qml6-module-qtquick-controls). Enlazar la
 # libreria C++ obligaria a las cabeceras de QuickControls2 en el rootfs sin
 # aportar nada al shell.
-find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Qml Quick WaylandClient)
+# Qt6::DBus lo usa el servidor de notificaciones (org.freedesktop.Notifications).
+find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Qml Quick WaylandClient DBus)
 
 # LayerShellQt es opcional: si esta presente, la barra superior y el dock toman
 # el rol wlr-layer-shell y el compositor los mantiene sobre las ventanas. Sin el,
@@ -31,6 +32,12 @@ qt_add_executable(orion-shell
     src/applauncher.cpp
     src/sessionmanager.h
     src/sessionmanager.cpp
+    src/systemstatus.h
+    src/systemstatus.cpp
+    src/notifications.h
+    src/notifications.cpp
+    src/lockmanager.h
+    src/lockmanager.cpp
     src/shellbridge.h
     src/shellbridge.cpp
     src/layershell.h
@@ -60,6 +67,9 @@ qt_add_qml_module(orion-shell
         Launcher.qml
         OrionPanel.qml
         SessionMenu.qml
+        QuickSettings.qml
+        NotificationCenter.qml
+        LockScreen.qml
 )
 
 target_link_libraries(orion-shell PRIVATE
@@ -68,6 +78,7 @@ target_link_libraries(orion-shell PRIVATE
     Qt6::Qml
     Qt6::Quick
     Qt6::WaylandClient
+    Qt6::DBus
 )
 
 if(LayerShellQt_FOUND)
@@ -79,3 +90,28 @@ else()
 endif()
 
 install(TARGETS orion-shell RUNTIME DESTINATION bin)
+
+# --- Helper de autenticacion del bloqueo de pantalla -------------------------
+# Se compila SOLO si libpam esta disponible. Sin el, el shell arranca igual y
+# LockManager reporta `available=false` con el motivo exacto (no se finge un
+# desbloqueo). El bit SUID lo aplica el instalador:
+#   install -m 4755 -o root -g root orion-lock /usr/bin/orion-lock
+#   install -m 0644 pam/orion-lock /etc/pam.d/orion-lock
+find_path(PAM_INCLUDE_DIR security/pam_appl.h)
+find_library(PAM_LIBRARY pam)
+set(ORION_LOCK_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/lock/orion-lock.c")
+if(NOT EXISTS "${ORION_LOCK_SOURCE}")
+    # Layout del monorepo: el fuente vive en desktop/lock y el script de build lo
+    # copia a ./lock antes de configurar.
+    set(ORION_LOCK_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../../lock/orion-lock.c")
+endif()
+if(PAM_INCLUDE_DIR AND PAM_LIBRARY AND EXISTS "${ORION_LOCK_SOURCE}")
+    add_executable(orion-lock ${ORION_LOCK_SOURCE})
+    set_target_properties(orion-lock PROPERTIES AUTOMOC OFF)
+    target_include_directories(orion-lock PRIVATE ${PAM_INCLUDE_DIR})
+    target_link_libraries(orion-lock PRIVATE ${PAM_LIBRARY})
+    install(TARGETS orion-lock RUNTIME DESTINATION bin)
+    message(STATUS "orion-shell: helper PAM orion-lock habilitado")
+else()
+    message(WARNING "orion-shell: libpam ausente, el bloqueo de pantalla no se compila")
+endif()

@@ -3,11 +3,45 @@
 #include "layershell.h"
 
 #include <QQuickWindow>
+#include <QGuiApplication>
+#include <QScreen>
 
 OrionLayerShell::OrionLayerShell(QObject *parent)
     : QObject(parent)
 {
 }
+
+namespace {
+
+// Alto de reserva de cada banda cuando el QWindow todavia no fue dimensionado
+// por QML. Reservar 0 con los cuatro bordes anclados hacia que la superficie
+// cubriera la pantalla entera y tapara el escritorio.
+constexpr int kDefaultTopBarHeight = 34;
+constexpr int kDefaultDockHeight = 64;
+
+// Un panel con los cuatro bordes anclados ocupa toda la pantalla. La barra usa
+// top+left+right y el dock bottom+left+right: los lados opuestos anclados son
+// lo que le da ancho completo sin altura completa.
+constexpr int kAnchorsTop = static_cast<int>(orion::layershell::AnchorTop)
+    | static_cast<int>(orion::layershell::AnchorLeft)
+    | static_cast<int>(orion::layershell::AnchorRight);
+constexpr int kAnchorsDock = static_cast<int>(orion::layershell::AnchorBottom)
+    | static_cast<int>(orion::layershell::AnchorLeft)
+    | static_cast<int>(orion::layershell::AnchorRight);
+
+// Tamano del output que aloja la ventana. Ultimo recurso 1920x1080 para no
+// anunciar nunca un eje en 0 al compositor.
+QSize outputSize(const QQuickWindow *window)
+{
+    const QScreen *screen = window ? window->screen() : nullptr;
+    if (!screen)
+        screen = QGuiApplication::primaryScreen();
+    if (screen && !screen->geometry().isEmpty())
+        return screen->geometry().size();
+    return QSize(1920, 1080);
+}
+
+} // namespace
 
 void OrionLayerShell::configure(QObject *window, int role) const
 {
@@ -15,17 +49,58 @@ void OrionLayerShell::configure(QObject *window, int role) const
     if (!quickWindow)
         return;
 
+    // REGLA DURA del protocolo wlr-layer-shell: nunca se anuncia un tamano 0.
+    // KWin responde a una superficie de ancho 0 con
+    //   `error 1: the layer surface has a width of 0 but its anchor doesn't
+    //    include the left and the right screen edge`
+    // y cierra la conexion Wayland COMPLETA del cliente: el shell sale con 255
+    // y la sesion entera cae a consola (evidencia: ctx del 14:56 en
+    // docs/evidence/phase4-virgl/guest-session-report.txt). Antes se dejaba el
+    // ancho en 0 a proposito "para que lo fije el compositor"; eso es
+    // precisamente lo que mataba la sesion.
+    const QSize out = outputSize(quickWindow);
+    const int fallbackHeight = (role == DockPanel) ? kDefaultDockHeight : kDefaultTopBarHeight;
+    // El ancho lo manda el output SIEMPRE, no solo cuando la ventana nace sin
+    // tamano. KWin crea la salida en el modo del firmware (640x480) y despues
+    // aplica el EDID (1280x800): si el ancho se queda en el valor del primer
+    // configure, la barra y el dock ocupan media pantalla. Medido en
+    // docs/evidence/desktop-mvp/dock-favs-1280/guest-probe.txt (geo=640x28 y
+    // 640x56 sobre una pantalla de 1280x800).
+    const bool fullSurface = (role == Background || role == Overlay);
+    const int targetWidth = out.width();
+    int targetHeight = quickWindow->height() > 0 ? quickWindow->height() : fallbackHeight;
+    if (fullSurface)
+        targetHeight = out.height();
+    if (quickWindow->width() != targetWidth)
+        quickWindow->setWidth(targetWidth);
+    if (quickWindow->height() != targetHeight)
+        quickWindow->setHeight(targetHeight > 0 ? targetHeight : fallbackHeight);
+
     switch (role) {
     case Background:
-        // Cubre todo el escritorio y no reserva espacio.
+        // Cubre todo el escritorio y no reserva espacio (exclusiveZone < 0).
         orion::layershell::configure(quickWindow, 0, -1, false);
         break;
     case Overlay:
-        orion::layershell::configure(quickWindow, 0, 0, true);
+        // Capa superior a pantalla completa, sin reserva, con foco on-demand.
+        orion::layershell::configure(quickWindow, 0, -1, true);
         break;
-    case Panel:
-    default:
-        orion::layershell::configure(quickWindow, 0, 0, false);
+    case TopPanel:
+    default: {
+        // Banda superior: anclada a top+left+right y reservando su propio alto.
+        // Nunca los cuatro bordes: eso convierte el panel en pantalla completa.
+        const int height = quickWindow->height() > 0 ? quickWindow->height()
+                                                     : kDefaultTopBarHeight;
+        orion::layershell::configure(quickWindow, kAnchorsTop, height, false);
         break;
+    }
+    case DockPanel: {
+        // Dock inferior: anclado a bottom+left+right, reserva su alto y queda
+        // fuera del area util como una banda mas del escritorio.
+        const int height = quickWindow->height() > 0 ? quickWindow->height()
+                                                     : kDefaultDockHeight;
+        orion::layershell::configure(quickWindow, kAnchorsDock, height, false);
+        break;
+    }
     }
 }

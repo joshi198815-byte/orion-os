@@ -61,6 +61,26 @@ export MOZ_ENABLE_WAYLAND=1
 export GDK_BACKEND=wayland,x11
 export ELECTRON_OZONE_PLATFORM_HINT=wayland
 
+# Bus de sesion. Sin el, kglobalaccel y el servidor de notificaciones del shell
+# no pueden registrarse (evidencia: docs/evidence/desktop-mvp/1280x800, V8:
+# "Failed to connect to socket /run/user/1000/bus"; kwin.log: "Couldn't start
+# kglobalaccel ... Not connected to D-Bus server"). Se activa el socket del user
+# manager y, si no esta, se lanza dbus-daemon en el socket estandar.
+if [ ! -S "${XDG_RUNTIME_DIR}/bus" ] && command -v systemctl >/dev/null 2>&1; then
+    systemctl --user start dbus.socket >/dev/null 2>&1 \
+        || systemctl --user start dbus.service >/dev/null 2>&1 || true
+fi
+if [ ! -S "${XDG_RUNTIME_DIR}/bus" ] && command -v dbus-daemon >/dev/null 2>&1; then
+    dbus-daemon --session --fork --nopidfile \
+        --address="unix:path=${XDG_RUNTIME_DIR}/bus" >/dev/null 2>&1 || true
+fi
+if [ -S "${XDG_RUNTIME_DIR}/bus" ]; then
+    export DBUS_SESSION_BUS_ADDRESS="unix:path=${XDG_RUNTIME_DIR}/bus"
+    log "bus de sesion disponible: $DBUS_SESSION_BUS_ADDRESS"
+else
+    log "sin bus de sesion: notificaciones y kglobalaccel quedan deshabilitados"
+fi
+
 ORION_XWAYLAND_FLAG="--xwayland"
 if [ "${ORION_NO_XWAYLAND:-0}" = "1" ]; then
     ORION_XWAYLAND_FLAG=""
@@ -137,10 +157,56 @@ ORION_ALLOW_VIRTUAL="${ORION_ALLOW_VIRTUAL:-1}"
 # de arriba ya habria registrado la linea exacta.
 log "deteccion DRM finalizada (KWIN_DRM_DEVICES=${KWIN_DRM_DEVICES:-<vacio>})"
 
+# Un backend DRM sin render node no puede componer: KWin abre /dev/dri/card0
+# (los ioctls basicos pasan, y por eso el probe de open da OK) y muere mas
+# tarde al crear el contexto GBM, dejando la sesion en consola sin traza util.
+# Se exige /dev/dri/renderD* para intentar DRM; si no existe, el backend
+# virtual (software/llvmpipe) es el unico capaz de componer en ese guest.
+ORION_DRM_RENDER_OK=0
+for node in /dev/dri/renderD*; do
+    [ -e "$node" ] || continue
+    ORION_DRM_RENDER_OK=1
+    log "render node presente: $node"
+done
+if [ "$ORION_DRM_RENDER_OK" != "1" ]; then
+    log "sin render node (/dev/dri/renderD*): el backend DRM no puede crear contexto GBM"
+fi
+
 # ORION_FORCE_VIRTUAL=1 salta el backend DRM: util en laboratorio/CI sobre
 # virtualizacion sin GPU real, donde el backend DRM no puede funcionar y solo
 # agrega tiempo de arranque antes del fallback.
 ORION_FORCE_VIRTUAL="${ORION_FORCE_VIRTUAL:-0}"
+if [ "$ORION_FORCE_VIRTUAL" != "1" ] && [ "$ORION_DRM_RENDER_OK" != "1" ]; then
+    ORION_FORCE_VIRTUAL=1
+    log "ORION_FORCE_VIRTUAL=1 implicito: sin render node no se intenta DRM"
+fi
+
+# --- RAÍZ DEL FALLO HISTÓRICO (no un parche) -------------------------------
+# KWin pide el contexto GBM/EGL a Mesa. Mesa elige el driver DRI por el PCI ID
+# de la GPU; si el guest usa una GPU virtual sin driver DRI asociado
+# (bochs-drm de `-vga std`, cirrus, VGA genérico) no hay driver y GBM devuelve
+# EGL_BAD_PARAMETER: KWin DRM muere aunque /dev/dri/card0 exista y se abra bien.
+# El driver correcto para ese caso existe en Mesa y se llama kms_swrast
+# (KMS + llvmpipe por software, sin render node). Se selecciona de forma
+# explícita según el driver del kernel, no por prueba y error: con una GPU
+# acelerada (virtio-gpu-gl, i915, amdgpu, nouveau, xe) no se toca nada.
+ORION_DRM_DRIVER=""
+for card in /dev/dri/card[0-9]*; do
+    [ -e "$card" ] || continue
+    ORION_DRM_DRIVER=$(sed -n 's/^DRIVER=//p' "/sys/class/drm/$(basename "$card")/device/uevent" 2>/dev/null | head -1)
+    break
+done
+case "$ORION_DRM_DRIVER" in
+    virtio_gpu|virtio-gpu|i915|xe|amdgpu|radeon|nouveau|nvidia*|vmwgfx)
+        log "Mesa: driver DRI nativo para '${ORION_DRM_DRIVER}'"
+        ;;
+    *)
+        log "Mesa: '${ORION_DRM_DRIVER:-sin-driver}' no tiene driver DRI; se fija kms_swrast (KMS + llvmpipe)"
+        export MESA_LOADER_DRIVER_OVERRIDE=kms_swrast
+        export LIBGL_ALWAYS_SOFTWARE=1
+        export GALLIUM_DRIVER=llvmpipe
+        ;;
+esac
 
 drm_attempt=1
 if [ "$ORION_FORCE_VIRTUAL" = "1" ]; then
@@ -150,7 +216,13 @@ fi
 while [ "$drm_attempt" -le "$ORION_MAX_ATTEMPTS" ]; do
     log "intento $drm_attempt de $ORION_MAX_ATTEMPTS: kwin_wayland $ORION_XWAYLAND_FLAG"
     # shellcheck disable=SC2086 # el flag debe expandirse sin comillas
-    kwin_wayland $ORION_XWAYLAND_FLAG --exit-with-session=/usr/bin/orion-session-shell \
+    # --no-lockscreen: la sesion es de kiosco y arranca desbloqueada. Si el
+    # usuario instala kscreenlocker mas adelante, KWin no debe presentar el
+    # greeter encima del escritorio antes de que el shell dibuje (verificado:
+    # el greeter necesita PAM/seat y sin el deja un frame de texto a pantalla
+    # completa que se confunde con una sesion rota).
+    kwin_wayland $ORION_XWAYLAND_FLAG --no-lockscreen \
+        --exit-with-session=/usr/bin/orion-session-shell \
         >"$ORION_SESSION_LOG_DIR/kwin.log" 2>&1
     status=$?
     log "kwin_wayland termino con estado $status ($(stat -c %s "$ORION_SESSION_LOG_DIR/kwin.log" 2>/dev/null || echo '?')B en kwin.log)"

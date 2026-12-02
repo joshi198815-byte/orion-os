@@ -17,6 +17,12 @@
 #include <QSurfaceFormat>
 #include <QtQml/qqml.h>
 
+#include <QDir>
+#include <QScreen>
+#include <QTimer>
+#include <QWindow>
+
+#include <cstdarg>
 #include <cstdio>
 #include <cstring>
 
@@ -26,12 +32,87 @@
 
 #include "applauncher.h"
 #include "layershell_qml.h"
+#include "lockmanager.h"
+#include "notifications.h"
 #include "sessionmanager.h"
 #include "shellbridge.h"
+#include "systemstatus.h"
 
 namespace {
 
 constexpr const char *kShellUri = "Orion.Shell";
+
+// El diagnostico se escribe ademas en un archivo propio del shell. En la
+// corrida 2026-12-01T16:17 el stderr del shell no llego a ningun log del guest
+// (orion-session lo descartaba) y el fallo quedo sin rastro. Un archivo propio
+// garantiza evidencia aunque el lanzador redirija o cierre stderr.
+FILE *diagFile()
+{
+    static FILE *file = []() -> FILE * {
+        const QByteArray stateHome = qgetenv("XDG_STATE_HOME");
+        const QByteArray home = qgetenv("HOME");
+        QByteArray dir = stateHome.isEmpty()
+            ? (home.isEmpty() ? QByteArray("/tmp") : home + "/.local/state")
+            : stateHome;
+        dir += "/orion";
+        QDir().mkpath(QString::fromLocal8Bit(dir));
+        const QByteArray path = dir + "/shell-diag.log";
+        FILE *opened = std::fopen(path.constData(), "a");
+        return opened;
+    }();
+    return file;
+}
+
+void diag(const char *format, ...)
+{
+    std::fputs("orion-shell: ", stderr);
+    va_list args;
+    va_start(args, format);
+    std::vfprintf(stderr, format, args);
+    va_end(args);
+    std::fflush(stderr);
+
+    if (FILE *file = diagFile()) {
+        std::fputs("orion-shell: ", file);
+        va_start(args, format);
+        std::vfprintf(file, format, args);
+        va_end(args);
+        std::fflush(file);
+    }
+}
+
+// Vuelca el estado real de las superficies de nivel superior. Se usa desde main
+// para distinguir "QML no cargo" de "QML cargo pero la ventana no se mapea"
+// (geometria 0x0, no visible, o sin pantalla asignada).
+void dumpWindows(const char *when)
+{
+    const QList<QWindow *> windows = QGuiApplication::topLevelWindows();
+    diag("%s: %d ventana(s) de nivel superior\n", when,
+         static_cast<int>(windows.size()));
+    for (QWindow *w : windows) {
+        // Los QByteArray DEBEN sobrevivir al fprintf: `b.constData()` como
+        // argumento de una funcion variadica deja el puntero sin dueno.
+        const QByteArray screenName =
+            w->screen() ? w->screen()->name().toLocal8Bit() : QByteArray("<sin pantalla>");
+        const QByteArray title = w->title().toLocal8Bit();
+        diag("  win=%p tipo=%d visible=%d expuesta=%d geo=%dx%d+%d+%d pantalla=%s titulo=%s\n",
+             static_cast<void *>(w), static_cast<int>(w->type()),
+             w->isVisible() ? 1 : 0, w->isExposed() ? 1 : 0, w->width(), w->height(), w->x(),
+             w->y(), screenName.constData(), title.constData());
+    }
+    const QScreen *primary = QGuiApplication::primaryScreen();
+    if (primary) {
+        const QRect g = primary->geometry();
+        const qreal dpr = primary->devicePixelRatio();
+        const QByteArray primaryName = primary->name().toLocal8Bit();
+        diag("  pantalla primaria=%s geo=%dx%d dpr=%.2f\n",
+             primaryName.constData(), g.width(), g.height(),
+             static_cast<double>(dpr));
+    } else {
+        diag("  sin pantalla primaria\n");
+    }
+}
+
 
 bool isWaylandSession()
 {
@@ -96,9 +177,15 @@ int main(int argc, char *argv[])
 
     AppLauncher launcher;
     SessionManager session;
+    SystemStatus status;
+    NotificationServer notifications;
+    LockManager lockManager;
     ShellBridge bridge;
     OrionLayerShell layerShell;
     bridge.listen();
+    // Servicio org.freedesktop.Notifications: si el bus de sesion no esta, queda
+    // `available=false` y el QML lo declara; el shell no se cae por eso.
+    notifications.listen();
 
     // Registro del enum de roles layer-shell antes de crear el engine. El tipo
     // NO es instanciable desde QML: la instancia real se inyecta por contexto
@@ -116,6 +203,9 @@ int main(int argc, char *argv[])
     QQmlContext *context = engine.rootContext();
     context->setContextProperty(QStringLiteral("AppLauncherModel"), &launcher);
     context->setContextProperty(QStringLiteral("SessionManager"), &session);
+    context->setContextProperty(QStringLiteral("SystemStatus"), &status);
+    context->setContextProperty(QStringLiteral("Notifications"), &notifications);
+    context->setContextProperty(QStringLiteral("LockManager"), &lockManager);
     context->setContextProperty(QStringLiteral("ShellBridge"), &bridge);
     context->setContextProperty(QStringLiteral("LayerShell"), &layerShell);
     context->setContextProperty(QStringLiteral("OrionVersion"), app.applicationVersion());
@@ -131,6 +221,26 @@ int main(int argc, char *argv[])
     engine.loadFromModule(kShellUri, QStringLiteral("Main"));
     if (engine.rootObjects().isEmpty())
         return 3;
+
+    // Diagnostico de superficie: en la corrida 2026-12-01T16:17 el proceso del
+    // shell sobrevivio los 5 minutos de la sesion y la captura del guest salio
+    // uniforme (#081828), sin una sola linea de error en kwin.log ni en
+    // session.log. Un shell vivo pero invisible no deja rastro si no se vuelca
+    // el estado de las ventanas: tipo, visibilidad, geometria y pantalla.
+    dumpWindows("tras cargar QML");
+    QTimer::singleShot(3000, &app, []() { dumpWindows("a los 3s"); });
+
+    // Notificacion real del propio shell: pasa por el mismo camino D-Bus que
+    // una externa y deja evidencia en la captura de que el servicio funciona.
+    QTimer::singleShot(4000, &notifications, [&notifications, &status, &lockManager]() {
+        notifications.post(QStringLiteral("ORION OS"),
+                           QStringLiteral("Sesion ORION iniciada"),
+                           QStringLiteral("Servidor de notificaciones activo · red: %1 · bloqueo: %2")
+                               .arg(status.networkSummary(),
+                                    lockManager.available() ? QStringLiteral("disponible")
+                                                            : QStringLiteral("sin helper PAM")),
+                           1, 15000);
+    });
 
     return app.exec();
 }
