@@ -12,7 +12,7 @@ Rectangle {
 
     signal closeRequested()
 
-    width: 240
+    width: Math.min(Theme.scale(240), Theme.outputWidth - Theme.spacingL * 2)
     height: column.height + Theme.spacingL * 2
     radius: Theme.panelRadius
     color: Theme.panelBackground
@@ -44,6 +44,20 @@ Rectangle {
         }
 
         Item { width: 1; height: Theme.spacingS }
+
+        // Bloqueo real: LockManager valida la contraseña con el helper PAM
+        // setuid. Si no esta instalado, la accion queda deshabilitada con el
+        // motivo real en el subtitulo (no se finge un bloqueo).
+        MenuAction {
+            label: LockManager.available ? qsTr("Bloquear pantalla")
+                                         : qsTr("Bloquear pantalla (no disponible)")
+            enabledAction: LockManager.available
+            detail: LockManager.available ? "" : LockManager.status
+            onActivated: {
+                LockManager.lock();
+                sessionMenu.closeRequested();
+            }
+        }
 
         MenuAction {
             label: qsTr("Cerrar sesion")
@@ -91,28 +105,48 @@ Rectangle {
     component MenuAction: Rectangle {
         id: action
         property string label: ""
+        property string detail: ""
+        property bool enabledAction: true
         signal activated()
 
         width: column.width
-        height: 32
+        height: detail !== "" ? Theme.scale(46) : Theme.scale(32)
         radius: Theme.cornerRadius
-        color: actionHover.containsMouse ? Theme.hoverFill : "transparent"
+        opacity: enabledAction ? 1.0 : 0.5
+        color: actionHover.containsMouse && enabledAction ? Theme.hoverFill : "transparent"
 
         Text {
             anchors.left: parent.left
             anchors.leftMargin: Theme.spacingS
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.top: action.detail !== "" ? parent.top : undefined
+            anchors.topMargin: action.detail !== "" ? Theme.spacingXs : 0
+            anchors.verticalCenter: action.detail === "" ? parent.verticalCenter : undefined
             text: action.label
             color: Theme.text
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeS
         }
 
+        Text {
+            anchors.left: parent.left
+            anchors.leftMargin: Theme.spacingS
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: Theme.spacingXs
+            visible: action.detail !== ""
+            text: action.detail
+            color: Theme.muted
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSizeXs
+        }
+
         MouseArea {
             id: actionHover
             anchors.fill: parent
             hoverEnabled: true
-            onClicked: action.activated()
+            onClicked: {
+                if (action.enabledAction)
+                    action.activated();
+            }
         }
     }
 }

@@ -4,17 +4,21 @@ import QtQuick.Layouts
 import Orion.Shell
 
 // ORION OS — barra superior.
-// Distribucion aprobada: espacios de trabajo al centro; estado del sistema y
-// reloj a la derecha; boton simbolico del sistema a la izquierda.
-// Los indicadores de red/Bluetooth/audio/bateria existen en el sistema pero el
-// shell todavia NO los consulta: se muestran atenuados y el tooltip lo declara.
-
+// Distribucion aprobada: simbolo y navegacion a la izquierda; espacios de
+// trabajo al centro; estado del sistema, notificaciones, controles rapidos y
+// reloj a la derecha.
+//
+// P2: los indicadores leen SystemStatus (sysfs//proc/wpctl/nmcli). Si el backend
+// no existe el indicador queda atenuado y el tooltip dice exactamente que falta;
+// no se inventa un estado.
 Rectangle {
     id: topBar
 
     signal launcherRequested()
     signal sessionRequested()
     signal railToggled()
+    signal quickSettingsRequested()
+    signal notificationsRequested()
 
     implicitHeight: Theme.topBarHeight
     color: Theme.panelBackground
@@ -59,10 +63,40 @@ Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         spacing: Theme.spacingXs
 
-        StatusPill { glyph: "\u25B2"; label: qsTr("Red") }
-        StatusPill { glyph: "\u25C6"; label: qsTr("Bluetooth") }
-        StatusPill { glyph: "\u25B6"; label: qsTr("Audio") }
-        StatusPill { glyph: "\u25A0"; label: qsTr("Bateria") }
+        // Red: ruta por defecto real (/proc/net/route).
+        StatusPill {
+            glyph: "\u25B2"
+            active: SystemStatus.networkOnline
+            tooltip: SystemStatus.networkSummary()
+        }
+
+        // Audio: solo si hay wpctl o pactl.
+        StatusPill {
+            glyph: SystemStatus.muted ? "\u2715" : "\u25B6"
+            active: SystemStatus.audioAvailable && !SystemStatus.muted
+            tooltip: SystemStatus.audioSummary()
+            onClicked: topBar.quickSettingsRequested()
+        }
+
+        // Bateria: solo si existe /sys/class/power_supply/BAT*.
+        StatusPill {
+            visible: SystemStatus.batteryPresent
+            glyph: SystemStatus.batteryCharging ? "\u26A1" : "\u25A0"
+            active: SystemStatus.batteryCharging || SystemStatus.batteryPercent > 20
+            tooltip: SystemStatus.batterySummary()
+        }
+
+        // Campana con contador real del servidor de notificaciones.
+        IconButton {
+            glyph: "\u25CF"
+            badge: Notifications.count
+            badgeWarning: !Notifications.available
+            tooltip: Notifications.available
+                     ? qsTr("%1 notificacion(es) · Meta+N").arg(Notifications.count)
+                     : qsTr("Servicio de notificaciones no registrado: %1")
+                           .arg(Notifications.lastError)
+            onActivated: topBar.notificationsRequested()
+        }
 
         Rectangle {
             width: clockLabel.implicitWidth + Theme.spacingM
@@ -76,6 +110,12 @@ Rectangle {
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeS
                 text: Qt.formatDateTime(clockTick.now, "ddd d MMM  HH:mm")
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                hoverEnabled: true
+                onClicked: topBar.quickSettingsRequested()
             }
 
             QtObject {
@@ -107,9 +147,11 @@ Rectangle {
         property string glyph: ""
         property string tooltip: ""
         property bool symbol: false
+        property int badge: 0
+        property bool badgeWarning: false
         signal activated()
 
-        width: 28
+        width: Math.max(Theme.scale(28), Theme.iconSize + Theme.spacingM)
         height: topBar.height - Theme.spacingXs
         radius: Theme.cornerRadius
         color: hover.containsMouse ? Theme.hoverFill : "transparent"
@@ -117,8 +159,8 @@ Rectangle {
         Image {
             id: symbolImage
             anchors.centerIn: parent
-            width: 16
-            height: 16
+            width: Theme.iconSize
+            height: Theme.iconSize
             source: Theme.symbol
             fillMode: Image.PreserveAspectFit
             visible: button.symbol && status === Image.Ready
@@ -133,6 +175,27 @@ Rectangle {
             font.pixelSize: Theme.fontSizeM
         }
 
+        Rectangle {
+            visible: button.badge > 0 || button.badgeWarning
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.rightMargin: 2
+            width: Math.max(Theme.scale(14), badgeLabel.implicitWidth + 4)
+            height: Math.max(Theme.scale(14), badgeLabel.implicitHeight + 2)
+            radius: height / 2
+            color: button.badgeWarning ? Theme.danger : Theme.electricBlue
+
+            Text {
+                id: badgeLabel
+                anchors.centerIn: parent
+                text: button.badge > 0 ? (button.badge > 9 ? "9+" : button.badge) : "!"
+                color: Theme.midnight
+                font.family: Theme.fontFamily
+                font.pixelSize: Math.max(8, Theme.fontSizeXs - 2)
+                font.bold: true
+            }
+        }
+
         MouseArea {
             id: hover
             anchors.fill: parent
@@ -145,19 +208,24 @@ Rectangle {
         ToolTip.delay: 600
     }
 
+    // Indicador de estado. `active` refleja el valor real; cuando es false el
+    // glifo se atenua (no se oculta, para que el usuario vea que el indicador
+    // existe y su tooltip explique por que).
     component StatusPill: Item {
         id: pill
         property string glyph
-        property string label
+        property bool active: false
+        property string tooltip: ""
+        signal clicked()
 
-        width: 22
+        width: Math.max(Theme.scale(22), Theme.iconSize + Theme.spacingXs)
         height: topBar.height
 
         Text {
             anchors.centerIn: parent
             text: pill.glyph
-            color: Theme.muted
-            opacity: 0.55
+            color: pill.active ? Theme.iceCyan : Theme.muted
+            opacity: pill.active ? 1.0 : 0.55
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeXs
         }
@@ -166,12 +234,11 @@ Rectangle {
             id: pillHover
             anchors.fill: parent
             hoverEnabled: true
+            onClicked: pill.clicked()
         }
 
-        // Fase 4: indicador sin servicio conectado. No se muestra un estado
-        // falso: el tooltip dice exactamente que no esta implementado.
-        ToolTip.visible: pillHover.containsMouse
-        ToolTip.text: qsTr("%1 — indicador no conectado en Fase 4").arg(pill.label)
+        ToolTip.visible: pillHover.containsMouse && pill.tooltip !== ""
+        ToolTip.text: pill.tooltip
         ToolTip.delay: 500
     }
 

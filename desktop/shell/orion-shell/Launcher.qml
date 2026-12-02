@@ -13,8 +13,10 @@ Rectangle {
 
     property var results: []
 
-    width: 520
-    height: Math.min(460, header.height + list.height + Theme.spacingL * 2)
+    // P1: ancho/alto derivados del output (Theme.launcherWidth / MaxHeight).
+    width: Theme.launcherWidth
+    height: Math.min(Theme.launcherMaxHeight,
+                     header.height + list.height + Theme.spacingL * 2)
     radius: Theme.panelRadius
     color: Theme.panelBackground
     border.width: 1
@@ -61,9 +63,23 @@ Rectangle {
                 }
                 onTextChanged: launcher.refresh()
                 onAccepted: {
+                    const row = list.currentIndex >= 0 && list.currentIndex < launcher.results.length
+                                ? list.currentIndex : 0;
                     if (launcher.results.length > 0)
-                        AppLauncherModel.launch(launcher.results[0].index);
+                        AppLauncherModel.launch(launcher.results[row].index);
                     launcher.closeRequested();
+                }
+                Keys.onDownPressed: {
+                    if (list.count > 0) {
+                        list.currentIndex = Math.min(list.count - 1, list.currentIndex + 1);
+                        list.positionViewAtIndex(list.currentIndex, ListView.Contain);
+                    }
+                }
+                Keys.onUpPressed: {
+                    if (list.count > 0) {
+                        list.currentIndex = Math.max(0, list.currentIndex - 1);
+                        list.positionViewAtIndex(list.currentIndex, ListView.Contain);
+                    }
                 }
                 Keys.onEscapePressed: launcher.closeRequested()
             }
@@ -108,9 +124,16 @@ Rectangle {
                     id: itemHover
                     anchors.fill: parent
                     hoverEnabled: true
-                    onClicked: {
-                        AppLauncherModel.launch(parent.modelData.index);
-                        launcher.closeRequested();
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    onClicked: (mouse) => {
+                        // Clic derecho fija la entrada al dock (favoritos
+                        // persistidos en AppLauncher::pinToDock).
+                        if (mouse.button === Qt.RightButton)
+                            AppLauncherModel.pinToDock(parent.modelData.id);
+                        else {
+                            AppLauncherModel.launch(parent.modelData.index);
+                            launcher.closeRequested();
+                        }
                     }
                 }
             }
@@ -124,6 +147,15 @@ Rectangle {
             wrapMode: Text.WordWrap
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeXs
+        }
+
+        Text {
+            width: parent.width
+            text: qsTr("Enter abre · clic derecho fija al dock")
+            color: Theme.muted
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSizeXs
+            opacity: 0.7
         }
     }
 }

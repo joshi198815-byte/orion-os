@@ -5,7 +5,33 @@ import QtQuick
 // Fuente: ORION_OS_Brand_Kit/04_Guia/GUIA_IDENTIDAD_ORION_OS.md y
 //         ORION_OS_Desktop_Visual_Final/ESPECIFICACION_VISUAL.md
 // No cambiar los valores sin crear una variante documentada (regla 3 del kit).
+//
+// Resolucion (P1): los tamaños base estan especificados para 1280x800. Main.qml
+// llama a applyOutput() con el tamaño real del output y todos los tokens de
+// geometria se derivan de `uiScale`, de modo que la barra y el dock mantienen
+// proporciones en 640x480, 1024x768, 1280x800, 1920x1080 y 2560x1440. Ningun
+// componente debe fijar pixeles absolutos: usa Theme.scale() o los tokens.
 QtObject {
+    // --- Salida real (la fija Main.qml; nunca 0) -----------------------------
+    property int outputWidth: 1280
+    property int outputHeight: 800
+
+    // Escala acotada: por debajo de 0.75 los textos de 10 px dejan de ser
+    // legibles y por encima de 1.6 el dock se come el escritorio.
+    readonly property real uiScale: Math.max(0.75, Math.min(1.6,
+        Math.min(outputWidth / 1280.0, outputHeight / 800.0)))
+
+    function scale(px) {
+        return Math.round(px * uiScale);
+    }
+
+    function applyOutput(width, height) {
+        if (width > 0 && width !== outputWidth)
+            outputWidth = width;
+        if (height > 0 && height !== outputHeight)
+            outputHeight = height;
+    }
+
     // Paleta del escritorio (Desktop Visual Final 1.0).
     readonly property color midnight: "#050A18"
     readonly property color deepSpace: "#07142E"
@@ -15,6 +41,7 @@ QtObject {
     readonly property color orionViolet: "#8D73FF"
     readonly property color text: "#EDF3FF"
     readonly property color muted: "#91A3C4"
+    readonly property color danger: "#FF8080"
 
     // Paleta de marca (Brand Kit 1.0) para acentos sobre fondo opaco.
     readonly property color brandMidnightNavy: "#050A1B"
@@ -28,24 +55,34 @@ QtObject {
     readonly property color activeFill: Qt.rgba(57 / 255, 169 / 255, 255 / 255, 0.26)
     readonly property color divider: Qt.rgba(233 / 255, 241 / 255, 255 / 255, 0.14)
 
-    // Geometría.
-    readonly property int spacingXs: 4
-    readonly property int spacingS: 8
-    readonly property int spacingM: 12
-    readonly property int spacingL: 20
-    readonly property int topBarHeight: 34
-    readonly property int dockHeight: 56
-    readonly property int cornerRadius: 10
-    readonly property int panelRadius: 14
+    // Geometria (derivada de uiScale; topes para que no se degrade).
+    readonly property int spacingXs: Math.max(3, scale(4))
+    readonly property int spacingS: Math.max(5, scale(8))
+    readonly property int spacingM: Math.max(8, scale(12))
+    readonly property int spacingL: Math.max(12, scale(20))
+    readonly property int topBarHeight: Math.max(28, scale(34))
+    readonly property int dockHeight: Math.max(44, scale(56))
+    readonly property int cornerRadius: Math.max(6, scale(10))
+    readonly property int panelRadius: Math.max(9, scale(14))
+    readonly property int iconSize: Math.max(14, scale(18))
+    readonly property int dockItemSize: Math.max(30, scale(42))
+    readonly property int dockMaxItems: outputWidth >= 1800 ? 10 : (outputWidth >= 1280 ? 8 : 6)
 
-    // Tipografía (pila sans-serif del sistema, como indica el brand kit).
+    // Paneles flotantes: nunca mas anchos que el output menos margenes.
+    readonly property int launcherWidth: Math.min(scale(560), Math.max(320, outputWidth - spacingL * 2))
+    readonly property int launcherMaxHeight: Math.min(scale(460), Math.max(220, Math.round(outputHeight * 0.66)))
+    readonly property int sidePanelWidth: Math.min(scale(360), Math.max(260, outputWidth - spacingL * 2))
+    readonly property int sidePanelMaxHeight: Math.round(outputHeight * 0.72)
+
+    // Tipografia (pila sans-serif del sistema, como indica el brand kit).
     readonly property string fontFamily: "Inter, Noto Sans, DejaVu Sans, sans-serif"
-    readonly property int fontSizeXs: 10
-    readonly property int fontSizeS: 12
-    readonly property int fontSizeM: 13
-    readonly property int fontSizeL: 18
+    readonly property int fontSizeXs: Math.max(10, scale(10))
+    readonly property int fontSizeS: Math.max(11, scale(12))
+    readonly property int fontSizeM: Math.max(12, scale(13))
+    readonly property int fontSizeL: Math.max(15, scale(18))
+    readonly property int fontSizeXl: Math.max(28, scale(44))
 
-    // Movimiento: moderado, sin decoración que cueste rendimiento.
+    // Movimiento: moderado, sin decoracion que cueste rendimiento.
     readonly property int animationFast: 120
     readonly property int animationBase: 180
 

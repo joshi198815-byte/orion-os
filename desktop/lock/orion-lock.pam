@@ -1,0 +1,6 @@
+# ORION OS — servicio PAM del bloqueo de pantalla.
+#
+# Lo instala tools/graphical (o el inject del laboratorio) en /etc/pam.d/orion-lock
+# con permisos 0644 root:root. Solo autenticacion de la cuenta real del usuario.
+auth     required   pam_unix.so
+account  required   pam_unix.so

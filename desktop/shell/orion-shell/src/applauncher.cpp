@@ -2,13 +2,19 @@
 
 #include <QDir>
 #include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QProcess>
+#include <QSaveFile>
 #include <QStandardPaths>
 #include <QTextStream>
 
 namespace {
 constexpr int kMaxEntries = 512;
 constexpr int kMaxExecLength = 512;
+constexpr int kMaxPinned = 12;
+constexpr int kMaxIdLength = 128;
 } // namespace
 
 AppLauncher::AppLauncher(QObject *parent)
@@ -24,6 +30,7 @@ AppLauncher::AppLauncher(QObject *parent)
             m_searchPath << clean;
     }
     refresh();
+    loadPinned();
 }
 
 int AppLauncher::rowCount(const QModelIndex &parent) const
@@ -86,6 +93,9 @@ void AppLauncher::refresh()
 
     endResetModel();
     setScanning(false);
+    // Los favoritos se resuelven contra las entradas cargadas: si cambia el
+    // conjunto de .desktop instalados, el dock tambien cambia.
+    emit dockEntriesChanged();
 }
 
 void AppLauncher::scanDirectory(const QString &path)
@@ -212,12 +222,140 @@ QVariantList AppLauncher::searchEntries(const QString &query, int limit) const
             continue;
         result.append(QVariantMap{
             {QStringLiteral("index"), row},
+            {QStringLiteral("id"), entry.id},
             {QStringLiteral("name"), entry.name},
             {QStringLiteral("comment"), entry.comment},
             {QStringLiteral("icon"), entry.icon},
         });
     }
     return result;
+}
+
+// --- Dock: favoritos fijados ------------------------------------------------
+
+QString AppLauncher::dockConfigPath()
+{
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+    if (dir.isEmpty())
+        return {};
+    QDir().mkpath(dir);
+    return dir + QStringLiteral("/dock.json");
+}
+
+int AppLauncher::rowForId(const QString &id) const
+{
+    if (id.isEmpty() || id.size() > kMaxIdLength)
+        return -1;
+    for (int row = 0; row < m_entries.size(); ++row) {
+        if (m_entries.at(row).id.compare(id, Qt::CaseInsensitive) == 0)
+            return row;
+    }
+    return -1;
+}
+
+void AppLauncher::loadPinned()
+{
+    m_pinned.clear();
+
+    const QString path = dockConfigPath();
+    QFile file(path);
+    if (path.isEmpty() || !file.open(QIODevice::ReadOnly)) {
+        // Sin configuracion: se fija un conjunto de referencia que exista en el
+        // sistema. Nunca se vuelca el catalogo entero al dock.
+        const QStringList candidates{
+            QStringLiteral("org.kde.konsole"), QStringLiteral("konsole"),
+            QStringLiteral("org.gnome.Terminal"), QStringLiteral("xterm"),
+            QStringLiteral("org.kde.dolphin"), QStringLiteral("dolphin"),
+            QStringLiteral("org.gnome.Nautilus"), QStringLiteral("systemsettings"),
+            QStringLiteral("org.kde.systemsettings"), QStringLiteral("kate"),
+            QStringLiteral("org.gnome.TextEditor"), QStringLiteral("firefox"),
+        };
+        for (const QString &candidate : candidates) {
+            if (m_pinned.size() >= kMaxPinned)
+                break;
+            if (rowForId(candidate) >= 0)
+                m_pinned << candidate;
+        }
+        return;
+    }
+
+    const QJsonObject root = QJsonDocument::fromJson(file.readAll()).object();
+    const QJsonArray pinned = root.value(QStringLiteral("pinned")).toArray();
+    for (const QJsonValue &value : pinned) {
+        const QString id = value.toString().trimmed();
+        if (id.isEmpty() || id.size() > kMaxIdLength || m_pinned.size() >= kMaxPinned)
+            continue;
+        if (!m_pinned.contains(id, Qt::CaseInsensitive))
+            m_pinned << id;
+    }
+}
+
+bool AppLauncher::savePinned() const
+{
+    const QString path = dockConfigPath();
+    if (path.isEmpty())
+        return false;
+
+    QJsonArray pinned;
+    for (const QString &id : m_pinned)
+        pinned.append(id);
+    const QJsonObject root{{QStringLiteral("version"), 1},
+                           {QStringLiteral("pinned"), pinned}};
+
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly))
+        return false;
+    file.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
+    return file.commit();
+}
+
+QVariantList AppLauncher::dockEntries() const
+{
+    QVariantList result;
+    for (const QString &id : m_pinned) {
+        const int row = rowForId(id);
+        if (row < 0)
+            continue; // fijado pero ya no instalado: no se inventa el item
+        const Entry &entry = m_entries.at(row);
+        result.append(QVariantMap{
+            {QStringLiteral("index"), row},
+            {QStringLiteral("id"), entry.id},
+            {QStringLiteral("name"), entry.name},
+            {QStringLiteral("icon"), entry.icon},
+            {QStringLiteral("exec"), entry.exec},
+        });
+    }
+    return result;
+}
+
+bool AppLauncher::pinToDock(const QString &id)
+{
+    if (rowForId(id) < 0)
+        return false; // solo entradas reales del sistema
+    if (m_pinned.contains(id, Qt::CaseInsensitive) || m_pinned.size() >= kMaxPinned)
+        return false;
+    m_pinned << m_entries.at(rowForId(id)).id;
+    savePinned();
+    emit dockEntriesChanged();
+    return true;
+}
+
+bool AppLauncher::unpinFromDock(const QString &id)
+{
+    for (int i = 0; i < m_pinned.size(); ++i) {
+        if (m_pinned.at(i).compare(id, Qt::CaseInsensitive) == 0) {
+            m_pinned.removeAt(i);
+            savePinned();
+            emit dockEntriesChanged();
+            return true;
+        }
+    }
+    return false;
+}
+
+bool AppLauncher::isPinned(const QString &id) const
+{
+    return m_pinned.contains(id, Qt::CaseInsensitive);
 }
 
 bool AppLauncher::launch(int row)
