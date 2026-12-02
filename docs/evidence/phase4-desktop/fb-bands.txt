@@ -1,0 +1,37 @@
+frame=/var/tmp/orion-lab/logs/shots/desk-3.ppm
+size=1280x800
+bg_center=#000000
+band_count=29
+  BG y=   0-   3 h=   4 mean=#030303
+  FG y=   4-   4 h=   1 mean=#0a0a0a
+  BG y=   5-   5 h=   1 mean=#060606
+  FG y=   6-  13 h=   8 mean=#2a2a2a
+  BG y=  14-  19 h=   6 mean=#010101
+  FG y=  20-  29 h=  10 mean=#2d2d2d
+  BG y=  30-  35 h=   6 mean=#020202
+  FG y=  36-  45 h=  10 mean=#212121
+  BG y=  46-  51 h=   6 mean=#030303
+  FG y=  52-  61 h=  10 mean=#292929
+  BG y=  62-  67 h=   6 mean=#010101
+  FG y=  68-  77 h=  10 mean=#1f1f1f
+  BG y=  78-  83 h=   6 mean=#020202
+  FG y=  84-  93 h=  10 mean=#282828
+  BG y=  94-  99 h=   6 mean=#030303
+  FG y= 100- 109 h=  10 mean=#2d2d2d
+  BG y= 110- 115 h=   6 mean=#030303
+  FG y= 116- 125 h=  10 mean=#323232
+  BG y= 126- 131 h=   6 mean=#020202
+  FG y= 132- 141 h=  10 mean=#2f2f2f
+  BG y= 142- 147 h=   6 mean=#010101
+  FG y= 148- 157 h=  10 mean=#272727
+  BG y= 158- 163 h=   6 mean=#020202
+  FG y= 164- 164 h=   1 mean=#0a0a0a
+  BG y= 165- 165 h=   1 mean=#060606
+  FG y= 166- 173 h=   8 mean=#292929
+  BG y= 174- 179 h=   6 mean=#050505
+  FG y= 180- 189 h=  10 mean=#323232
+  BG y= 190- 799 h= 610 mean=#000000
+TOPBAR_BAND=PASS
+first_fg_band=y4-4 h=1 mean=#0a0a0a
+DOCK_BAND=FAIL
+TOP_COLORS=#080808:19716,#c8c8c8:363

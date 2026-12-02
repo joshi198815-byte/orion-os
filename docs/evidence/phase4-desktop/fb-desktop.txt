@@ -1,0 +1,8 @@
+PPM=/var/tmp/orion-lab/logs/shots/desk-3.ppm
+SIZE=1280x800
+NOISE=0.000%
+TOPBAR=0y..72y peak=31.92%(y23) xnoise=0.0
+DOCK=696y..800y peak=0.00%(y696) xnoise=0.0
+MID=240y..496y peak=0.00% vs TOP=0%
+FAIL=DOCK_AUSENTE(peak=0.00% ruido=0.00%: sin iconos en el 13% inferior)
+DESKTOP=FAIL

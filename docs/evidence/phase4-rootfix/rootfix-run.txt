@@ -1,0 +1,20 @@
+== ROOTFIX RUN 2026-12-01T12:27:05-06:00 ==
+GPU_MODE=virtio-gl
+--- host /dev/dri ---
+total 0
+crw-rw---- 1 root video  226,   0 Nov 29 20:59 card0
+crw-rw---- 1 root render 226, 128 Nov 29 20:59 renderD128
+--- host GL vendor (D3D12/WSLg) ---
+d3d12_dri.so
+d3d12_drv_video.so
+kms_swrast_dri.so
+swrast_dri.so
+virtio_gpu_dri.so
+virtio_gpu_drv_video.so
+zink_dri.so
+--- QEMU display backends ---
+Available display backend types: none gtk sdl egl-headless curses dbus  Some display backends support suboptions, which can be set with    -display backend,option=value,option=value... For a short list of the suboptions for each display, see the top-level -help output; more detail is in the documentation. 
+FATAL: la copia no coincide con el sha esperado (528bd1faec09e622d55df217c01b9b05b9a178c487caf18739f8d4f9f75b0cf8 != bbe27cb6aa4e9435d4fd47a5192f46f66f97dc2781fe42d74a2de9e55788ef01)
+RC_LABBOOT=3
+QEMU_PID=131554
+ROOTFIX_RUN=DONE

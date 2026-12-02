@@ -1,19 +1,18 @@
-=== VIRGL_PREFLIGHT begin 2026-12-01T00:40:50-06:00 ===
-      EXEC_ID            VIRGL-20261201T064050Z
-      commit             fdf495f
+=== VIRGL_PREFLIGHT begin 2026-12-01T07:50:45-06:00 ===
+      EXEC_ID            VIRGL-20261201T135045Z
+      commit             337212b
       host               Ubuntu 26.04.1 LTS / 6.18.58.1-microsoft-standard-WSL2
       mem/smp            -m 3072 -smp 2
 
 --- 1. la imagen conserva su SHA-256
       imagen             /var/tmp/orion-lab/runtime/orion-os-test.img
-      sha256             07ed172fa4d120b2f3f03f8b3a08e307f7e9348d5f02f3a2a99dda71a19aa3f9
-      sidecar            07ed172fa4d120b2f3f03f8b3a08e307f7e9348d5f02f3a2a99dda71a19aa3f9
+      sha256             a63cd0c5a76a45b52a2ee4254c43859a05ad77c1a95d6b788d58ff1ec5986fa8
+      sidecar            a63cd0c5a76a45b52a2ee4254c43859a05ad77c1a95d6b788d58ff1ec5986fa8
 PASS  IMAGEN             sha256 coincide con el sidecar
 PASS  IMAGEN_ESCRITURA   copia escribible (cache=none lo exige)
 
 --- 2. árbol Git limpio
-      ?? $LOG
-FAIL  GIT                árbol con cambios sin commitear
+PASS  GIT                árbol limpio en 337212b (docs/evidence/ se ignora: es salida de sondas)
 
 --- 3. documentación de laboratorio leída
 PASS  DOC                /mnt/c/ORION OS/docs/building/GPU-VIRGL-LAB.md (136 líneas no vacías)
@@ -29,7 +28,7 @@ PASS  DEVICE_BACKEND     backend GL enlazado:   virtio-backend=<child<virtio-gpu
 
 --- 5. sintaxis de -display gtk,gl=on
       rc                 124
-      qemu| qemu: terminating on signal 15 from pid 87828 (timeout)
+      qemu| qemu: terminating on signal 15 from pid 100482 (timeout)
 PASS  DISPLAY            gtk,gl=on aceptado por el parser y el backend inicializó
       DISPLAY            :0
       WAYLAND            wayland-0
@@ -38,9 +37,9 @@ PASS  X11SOCK            socket presente: /mnt/wslg/.X11-unix/X0
 --- 6. QEMU puede cargar el módulo GL y sus dependencias
 PASS  GLLIB              módulo presente: /usr/lib/x86_64-linux-gnu/qemu/hw-display-virtio-gpu-gl.so
 PASS  GLLIB_DEPS         dependencias resueltas
-      	libvirglrenderer.so.1 => /usr/lib/x86_64-linux-gnu/libvirglrenderer.so.1 (0x0000749b725ee000)
-      	libepoxy.so.0 => /usr/lib/x86_64-linux-gnu/libepoxy.so.0 (0x0000749b720df000)
-      	libgbm.so.1 => /usr/lib/x86_64-linux-gnu/libgbm.so.1 (0x0000749b724a8000)
+      	libvirglrenderer.so.1 => /usr/lib/x86_64-linux-gnu/libvirglrenderer.so.1 (0x00007c9abe31e000)
+      	libepoxy.so.0 => /usr/lib/x86_64-linux-gnu/libepoxy.so.0 (0x00007c9abddb9000)
+      	libgbm.so.1 => /usr/lib/x86_64-linux-gnu/libgbm.so.1 (0x00007c9abe2fe000)
 PASS  LIB_libvirglrenderer.so.1 enlazada por el módulo GL
 PASS  LIB_libepoxy.so.0  enlazada por el módulo GL
 PASS  LIB_libgbm.so.1    enlazada por el módulo GL
@@ -53,15 +52,14 @@ PASS  DXG                host expone /dev/dxg (D3D12 de WSL)
 
 --- 7. memoria disponible (WSLg comparte el VM de WSL2)
       MemTotal           11917 MiB
-      MemAvailable       11195 MiB
+      MemAvailable       11174 MiB
       requerido          -m 3072 + 768 de margen = 3840 MiB
-PASS  MEMORIA            11195 MiB disponibles >= 3840 MiB
+PASS  MEMORIA            11174 MiB disponibles >= 3840 MiB
                      total        used        free      shared  buff/cache   available
-      Mem:           11917         721        6744          22        4757       11196
+      Mem:           11917         742        6853          21        4628       11175
       Swap:           3072           1        3070
 
 --- veredicto
-PREFLIGHT=BLOCKED
-ETAPAS_BLOQUEADAS: GIT
-AUTORIZADO_EJECUTAR=no
-=== VIRGL_PREFLIGHT end 2026-12-01T00:41:26-06:00 ===
+PREFLIGHT=PASS
+AUTORIZADO_EJECUTAR=si (una sola corrida)
+=== VIRGL_PREFLIGHT end 2026-12-01T07:51:21-06:00 ===

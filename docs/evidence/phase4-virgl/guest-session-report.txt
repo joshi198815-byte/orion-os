@@ -1,0 +1,182 @@
+# ORION OS — evidencia de sesion grafica (arranque visible con fix layer-shell)
+# generado: 2026-12-01T15:49:48Z
+
+== systemctl: unidades graficas ==
+Dec 01 09:46:26.008582 orion kernel: Command line: root=LABEL=ORIONROOT ro console=tty0 console=ttyS0,115200 systemd.unit=orion-graphical.target systemd.show_status=1 loglevel=7 panic=10
+Dec 01 09:46:26.129371 orion kernel: Kernel command line: root=LABEL=ORIONROOT ro console=tty0 console=ttyS0,115200 systemd.unit=orion-graphical.target systemd.show_status=1 loglevel=7 panic=10
+Dec 01 09:46:27.717378 orion systemd[1]: Queued start job for default target orion-graphical.target.
+Dec 01 09:46:27.718131 orion systemd[1]: Created slice system-orion\x2dsession.slice - Slice /system/orion-session.
+Dec 01 09:46:27.730900 orion systemd[1]: Reached target imports.target - Image Downloads.
+Dec 01 09:46:27.731836 orion systemd[1]: Reached target paths.target - Path Units.
+Dec 01 09:46:27.732109 orion systemd[1]: Reached target remote-fs.target - Remote File Systems.
+Dec 01 09:46:27.732331 orion systemd[1]: Reached target slices.target - Slice Units.
+Dec 01 09:46:27.732786 orion systemd[1]: Reached target swap.target - Swaps.
+Dec 01 09:46:30.042697 orion systemd[1]: Reached target local-fs-pre.target - Preparation for Local File Systems.
+Dec 01 09:46:31.362388 orion systemd[1]: Reached target time-set.target - System Time Set.
+Dec 01 09:46:33.342094 orion udevadm[252]: systemd-udev-settle.service is deprecated. Please fix orion-session@orion.service not to pull it in.
+Dec 01 09:46:42.674171 orion systemd[1]: Reached target local-fs.target - Local File Systems.
+Dec 01 09:46:59.634139 orion systemd[1]: Reached target sysinit.target - System Initialization.
+Dec 01 09:46:59.700745 orion systemd[1]: Reached target boot-complete.target - Boot Completion Check.
+Dec 01 09:46:59.703037 orion systemd[1]: Reached target timers.target - Timer Units.
+Dec 01 09:46:59.743894 orion systemd[1]: Reached target sockets.target - Socket Units.
+Dec 01 09:46:59.748265 orion systemd[1]: Reached target basic.target - Basic System.
+Dec 01 09:47:05.186369 orion systemd[1]: Reached target network.target - Network.
+Dec 01 09:47:05.574023 orion systemd[1]: Started orion-session@orion.service - ORION OS graphical session (Wayland + KWin).
+Dec 01 09:47:05.655039 orion systemd[1]: Reached target getty.target - Login Prompts.
+Dec 01 09:47:05.679751 orion systemd[1]: Reached target multi-user.target - Multi-User System.
+Dec 01 09:47:05.697827 orion systemd[1]: Reached target orion-graphical.target - ORION OS graphical target.
+Dec 01 09:47:06.064689 orion (orion-session)[574]: pam_unix(orion-session:session): session opened for user orion(uid=1000) by (uid=0)
+Dec 01 09:47:09.127944 orion systemd[582]: Reached target paths.target - Paths.
+Dec 01 09:47:09.132220 orion systemd[582]: Reached target timers.target - Timers.
+Dec 01 09:47:09.618663 orion systemd[582]: Reached target sockets.target - Sockets.
+Dec 01 09:47:09.624127 orion systemd[582]: Reached target basic.target - Basic System.
+Dec 01 09:47:09.625845 orion systemd[582]: Reached target default.target - Main User Target.
+
+== kwin / wayland / drm / layer-shell ==
+Dec 01 09:46:27.131368 orion kernel: ACPI: bus type drm_connector registered
+Dec 01 09:46:27.763197 orion systemd[1]: modprobe@drm.service - Load Kernel Module drm skipped, unmet condition check ConditionKernelModuleLoaded=!drm
+Dec 01 09:46:48.221751 orion kernel: bochs-drm 0000:00:01.0: vgaarb: deactivate vga console
+Dec 01 09:46:48.320751 orion kernel: [drm] Found bochs VGA, ID 0xb0c5.
+Dec 01 09:46:48.321959 orion kernel: [drm] Framebuffer size 16384 kB @ 0xfd000000, mmio @ 0xfebd8000.
+Dec 01 09:46:48.650314 orion kernel: bochs-drm 0000:00:01.0: [drm] Registered 1 planes with drm panic
+Dec 01 09:46:48.670756 orion kernel: [drm] Initialized bochs-drm 1.0.0 for 0000:00:01.0 on minor 0
+Dec 01 09:46:49.701737 orion kernel: fbcon: bochs-drmdrmfb (fb0) is primary device
+Dec 01 09:46:50.517931 orion kernel: bochs-drm 0000:00:01.0: [drm] fb0: bochs-drmdrmfb frame buffer device
+Dec 01 09:46:58.343153 orion kernel: workqueue: drm_fb_helper_damage_work hogged CPU for >10000us 4 times, consider switching to WQ_UNBOUND
+Dec 01 09:46:59.424006 orion kernel: workqueue: drm_fb_helper_damage_work hogged CPU for >10000us 5 times, consider switching to WQ_UNBOUND
+Dec 01 09:47:05.574023 orion systemd[1]: Started orion-session@orion.service - ORION OS graphical session (Wayland + KWin).
+Dec 01 09:47:05.826939 orion kernel: workqueue: drm_fb_helper_damage_work hogged CPU for >10000us 7 times, consider switching to WQ_UNBOUND
+Dec 01 09:47:06.523901 orion systemd-logind[522]: New session 'c1' of user 'orion' with class 'user' and type 'wayland'.
+Dec 01 09:47:20.101066 orion kwin_wayland[626]: pw.conf: can't load config client.conf: No such file or directory
+Dec 01 09:47:20.102092 orion kwin_wayland[626]: pw.conf: can't load config client.conf: No such file or directory
+
+== session.log del usuario orion ==
+--- /var/tmp/orion-lab/guest-evidence/state/orion/kwin.log
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-zoom"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-zoom"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-zoom"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-zoom"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-zoom"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-zoom"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-zoom"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-zoom"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-zoom"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-zoom"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-zoom"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-zoom"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-zoom"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-zoom"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-zoom"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-zoom"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-zoom"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-zoom"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-zoom"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-zoom"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-zoom"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-zoom"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Shortcuts"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Shortcuts"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Shortcuts"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-zoom"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-zoom"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-zoom"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-zoom"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-zoom"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-zoom"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-zoom"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-zoom"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-zoom"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Effect-zoom"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Wayland"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "TabBox"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "TabBox"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "TabBoxAlternative"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Plugins"
+2026-12-01T15:47:20Z orion-session-shell: WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/1000
+2026-12-01T15:47:20Z orion-session-shell: lanzando /usr/bin/orion-shell
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Plugins"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Plugins"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Plugins"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Plugins"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Plugins"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Plugins"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Plugins"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Plugins"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Plugins"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Plugins"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Plugins"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Plugins"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Plugins"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Plugins"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Plugins"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Plugins"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Plugins"
+kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Tiling"
+--- /var/tmp/orion-lab/guest-evidence/state/orion/last-graphical-failure
+fallo de sesion grafica: 2026-12-01T14:56:01Z
+log: /home/orion/.local/state/orion/session.log
+recuperacion:
+  1. sudo systemctl set-default multi-user.target   (arrancar en consola)
+  2. sudo systemctl set-default orion-graphical.target  (volver a modo grafico)
+  3. ORION_NO_XWAYLAND=1 orion-session   (reintentar sin XWayland)
+--- /var/tmp/orion-lab/guest-evidence/state/orion/session.log
+2026-12-01T14:56:00Z orion-session: [kwin] 2026-12-01T14:55:56Z orion-session-shell: lanzando /usr/bin/orion-shell
+2026-12-01T14:56:00Z orion-session: [kwin] kf.config.core: Created a KConfigGroup on an inaccessible config location "kwinrc" "Tiling"
+2026-12-01T14:56:00Z orion-session: [kwin] requestActivate() called for  QQuickWindowQmlImpl(0x59b64f726750)  which has Qt::WindowDoesNotAcceptFocus set.
+2026-12-01T14:56:00Z orion-session: [kwin] error in client communication (pid 751)
+2026-12-01T14:56:00Z orion-session: [kwin] zwlr_layer_surface_v1#40: error 1: the layer surface has a width of 0 but its anchor doesn't include the left and the right screen edge
+2026-12-01T14:56:00Z orion-session: [kwin] The Wayland connection experienced a fatal error: Protocol error
+2026-12-01T14:56:00Z orion-session: [kwin] 2026-12-01T14:55:58Z orion-session-shell: el shell termino con estado 255
+2026-12-01T14:56:00Z orion-session: [kwin] Session process exited with code 255
+2026-12-01T14:56:01Z orion-session: [kwin] kwin_output_config: Couldn't open output config file /home/orion/.config/kwinoutputconfig.json
+2026-12-01T14:56:01Z orion-session: se agotaron los intentos: se vuelve a consola (ver /home/orion/.local/state/orion/session.log)
+fallo de sesion grafica: 2026-12-01T14:56:01Z
+log: /home/orion/.local/state/orion/session.log
+recuperacion:
+  1. sudo systemctl set-default multi-user.target   (arrancar en consola)
+  2. sudo systemctl set-default orion-graphical.target  (volver a modo grafico)
+  3. ORION_NO_XWAYLAND=1 orion-session   (reintentar sin XWayland)
+
+ORION OS: la sesion grafica no pudo iniciarse.
+Se abre una consola de recuperacion. El sistema base sigue operativo.
+2026-12-01T14:56:01Z orion-session: comando fallo (rc=1) en la linea 214
+2026-12-01T15:02:21Z orion-session: inicio de sesion grafica (usuario=orion, host=orion)
+2026-12-01T15:02:21Z orion-session: entorno: HOME=/home/orion XDG_RUNTIME_DIR=/run/user/1000 sesion=c1
+2026-12-01T15:02:21Z orion-session: DRM disponible tras 0s: by-path card0 
+2026-12-01T15:02:21Z orion-session: DRM /dev/dri/card0 crw-rw---- root:video (e2:0) driver=bochs-drm
+2026-12-01T15:02:22Z orion-session: DRM probe /dev/dri/card0: open=OK
+2026-12-01T15:02:22Z orion-session: DRM fijado para KWin: KWIN_DRM_DEVICES=/dev/dri/card0
+2026-12-01T15:02:22Z orion-session: deteccion DRM finalizada (KWIN_DRM_DEVICES=/dev/dri/card0)
+2026-12-01T15:02:22Z orion-session: intento 1 de 2: kwin_wayland --xwayland
+2026-12-01T15:08:04Z orion-session: inicio de sesion grafica (usuario=orion, host=orion)
+2026-12-01T15:08:04Z orion-session: entorno: HOME=/home/orion XDG_RUNTIME_DIR=/run/user/1000 sesion=c1
+2026-12-01T15:08:04Z orion-session: DRM disponible tras 0s: by-path card0 
+2026-12-01T15:08:04Z orion-session: DRM /dev/dri/card0 crw-rw---- root:video (e2:0) driver=bochs-drm
+2026-12-01T15:08:05Z orion-session: DRM probe /dev/dri/card0: open=OK
+2026-12-01T15:08:05Z orion-session: DRM fijado para KWin: KWIN_DRM_DEVICES=/dev/dri/card0
+2026-12-01T15:08:05Z orion-session: deteccion DRM finalizada (KWIN_DRM_DEVICES=/dev/dri/card0)
+2026-12-01T15:08:05Z orion-session: intento 1 de 2: kwin_wayland --xwayland
+2026-12-01T15:23:21Z orion-session: inicio de sesion grafica (usuario=orion, host=orion)
+2026-12-01T15:23:21Z orion-session: entorno: HOME=/home/orion XDG_RUNTIME_DIR=/run/user/1000 sesion=c1
+2026-12-01T15:23:22Z orion-session: DRM disponible tras 0s: by-path card0 
+2026-12-01T15:23:22Z orion-session: DRM /dev/dri/card0 crw-rw---- root:video (e2:0) driver=bochs-drm
+2026-12-01T15:23:23Z orion-session: DRM probe /dev/dri/card0: open=OK
+2026-12-01T15:23:23Z orion-session: DRM fijado para KWin: KWIN_DRM_DEVICES=/dev/dri/card0
+2026-12-01T15:23:23Z orion-session: deteccion DRM finalizada (KWIN_DRM_DEVICES=/dev/dri/card0)
+2026-12-01T15:23:23Z orion-session: intento 1 de 2: kwin_wayland --xwayland
+2026-12-01T15:35:31Z orion-session: inicio de sesion grafica (usuario=orion, host=orion)
+2026-12-01T15:35:32Z orion-session: entorno: HOME=/home/orion XDG_RUNTIME_DIR=/run/user/1000 sesion=c1
+2026-12-01T15:35:32Z orion-session: DRM disponible tras 0s: by-path card0 
+2026-12-01T15:35:32Z orion-session: DRM /dev/dri/card0 crw-rw---- root:video (e2:0) driver=bochs-drm
+2026-12-01T15:35:33Z orion-session: DRM probe /dev/dri/card0: open=OK
+2026-12-01T15:35:33Z orion-session: DRM fijado para KWin: KWIN_DRM_DEVICES=/dev/dri/card0
+2026-12-01T15:35:33Z orion-session: deteccion DRM finalizada (KWIN_DRM_DEVICES=/dev/dri/card0)
+2026-12-01T15:35:33Z orion-session: intento 1 de 2: kwin_wayland --xwayland
+2026-12-01T15:47:10Z orion-session: inicio de sesion grafica (usuario=orion, host=orion)
+2026-12-01T15:47:10Z orion-session: entorno: HOME=/home/orion XDG_RUNTIME_DIR=/run/user/1000 sesion=c1
+2026-12-01T15:47:10Z orion-session: DRM disponible tras 0s: by-path card0 
+2026-12-01T15:47:10Z orion-session: DRM /dev/dri/card0 crw-rw---- root:video (e2:0) driver=bochs-drm
+2026-12-01T15:47:11Z orion-session: DRM probe /dev/dri/card0: open=OK
+2026-12-01T15:47:11Z orion-session: DRM fijado para KWin: KWIN_DRM_DEVICES=/dev/dri/card0
+2026-12-01T15:47:11Z orion-session: deteccion DRM finalizada (KWIN_DRM_DEVICES=/dev/dri/card0)
+2026-12-01T15:47:11Z orion-session: intento 1 de 2: kwin_wayland --xwayland

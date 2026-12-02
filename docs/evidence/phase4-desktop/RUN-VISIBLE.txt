@@ -1,0 +1,82 @@
+18:15:39Z run: === RUN VISIBLE 2026-12-01T12:15:39-06:00 ===
+18:15:39Z run: == 1/4 build orion-shell ==
+== configure ==
+== build ==
+== ok ==
+binario: /tmp/orion-shell-build/build/orion-shell
+sha256:  6b496e4b28ca0e242faec96237b7ef22bde0652c7c059c45f7206e9d86f27bb0
+tamano:  1633128 bytes
+warn:    1 lineas de LayerShellQt
+-- orion-shell: LayerShellQt habilitado
+18:15:51Z run:    binario sha=6b496e4b28ca0e24
+18:15:51Z run: == 2/4 stage en rootfs del laboratorio ==
+18:15:51Z run:    rootfs sha=6b496e4b28ca0e24
+18:15:51Z run: == 3/4 inject en la imagen de trabajo ==
+18:15:51Z img-inject: == 0. artefactos origen en el rootfs ==
+18:15:51Z img-inject:    binario  1633128 B  sha=6b496e4b28ca0e24
+18:15:51Z img-inject:    pluginSVG 27320 B
+18:15:51Z img-inject:    deps resueltas: 3 (libQt6Core.so.6 libQt6Gui.so.6 libc.so.6)
+18:16:17Z img-inject: == 1. montando la copia de trabajo en rw ==
+18:16:17Z img-inject:    sha antes: a95de100e07bfa0f012afd41401f248088d02ce11d7c6290c72a2210ae5880b7
+18:16:17Z img-inject:    OK montado (/var/tmp/orion-lab/runtime/inject-root)
+18:16:17Z img-inject: == 2. inyectando artefactos ==
+18:16:17Z img-inject:    OK libqsvg.so -> /var/tmp/orion-lab/rootfs/usr/lib/x86_64-linux-gnu/qt6/plugins/imageformats/
+18:16:17Z img-inject:    OK orion-shell reemplazado (c8295621d270c6a4 -> 6b496e4b28ca0e24)
+18:16:17Z img-inject: == 3. desmontando ==
+18:16:17Z img-inject: == 4. verificacion post-escritura (debugfs, lectura pura) ==
+18:16:17Z img-inject:    OK binario en imagen == rootfs (6b496e4b28ca0e242faec96237b7ef22bde0652c7c059c45f7206e9d86f27bb0)
+18:16:17Z img-inject:    OK libqsvg.so presente en la imagen
+18:16:39Z img-inject: == 5. sidecar actualizado ==
+18:16:39Z img-inject:    sha antes: a95de100e07bfa0f012afd41401f248088d02ce11d7c6290c72a2210ae5880b7
+18:16:39Z img-inject:    sha ahora: bbe27cb6aa4e9435d4fd47a5192f46f66f97dc2781fe42d74a2de9e55788ef01
+18:16:39Z img-inject:    sidecar  : /var/tmp/orion-lab/runtime/orion-os-test.img.sha256
+INJECT_SHA=bbe27cb6aa4e9435d4fd47a5192f46f66f97dc2781fe42d74a2de9e55788ef01
+INJECT=PASS
+18:16:39Z run: == 4/4 desktop-prove (QEMU visible) ==
+18:16:39Z run:    desktop-prove pid=131475 (QEMU queda VIVO al final)
+18:22:18Z run:    veredicto a los 342s
+18:22:18Z run: == resumen ==
+binario_sha=6b496e4b28ca0e24
+qemu_pid=131554
+frame=/var/tmp/orion-lab/logs/shots/desk-3.ppm
+--- marcas del guest ---
+--- veredicto del frame ---
+PPM=/var/tmp/orion-lab/logs/shots/desk-3.ppm
+SIZE=1280x800
+NOISE=0.000%
+TOPBAR=0y..72y peak=31.92%(y23) xnoise=0.0
+DOCK=696y..800y peak=0.00%(y696) xnoise=0.0
+MID=240y..496y peak=0.00% vs TOP=0%
+FAIL=DOCK_AUSENTE(peak=0.00% ruido=0.00%: sin iconos en el 13% inferior)
+DESKTOP=FAIL
+--- bandas del ultimo frame ---
+  FG y=  84-  93 h=  10 mean=#282828
+  BG y=  94-  99 h=   6 mean=#030303
+  FG y= 100- 109 h=  10 mean=#2d2d2d
+  BG y= 110- 115 h=   6 mean=#030303
+  FG y= 116- 125 h=  10 mean=#323232
+  BG y= 126- 131 h=   6 mean=#020202
+  FG y= 132- 141 h=  10 mean=#2f2f2f
+  BG y= 142- 147 h=   6 mean=#010101
+  FG y= 148- 157 h=  10 mean=#272727
+  BG y= 158- 163 h=   6 mean=#020202
+  FG y= 164- 164 h=   1 mean=#0a0a0a
+  BG y= 165- 165 h=   1 mean=#060606
+  FG y= 166- 173 h=   8 mean=#292929
+  BG y= 174- 179 h=   6 mean=#050505
+  FG y= 180- 189 h=  10 mean=#323232
+  BG y= 190- 799 h= 610 mean=#000000
+TOPBAR_BAND=PASS
+first_fg_band=y4-4 h=1 mean=#0a0a0a
+DOCK_BAND=FAIL
+TOP_COLORS=#080808:19716,#c8c8c8:363
+--- senales de colapso de sesion ---
+[    0.000000] Command line: root=LABEL=ORIONROOT ro console=tty0 console=ttyS0,115200 systemd.unit=orion-graphical.target systemd.show_status=1 systemd.log_level=info loglevel=7 panic=10
+[    0.000000] Kernel command line: root=LABEL=ORIONROOT ro console=tty0 console=ttyS0,115200 systemd.unit=orion-graphical.target systemd.show_status=1 systemd.log_level=info loglevel=7 panic=10
+[   21.200885] systemd[1]: Queued start job for default target orion-graphical.target.
+[[0;32m  OK  [0m] Reached target [0;1;39mmulti-user.target[0m - Multi-User System.
+[[0;32m  OK  [0m] Reached target [0;1;39morion-graphical.target[0m - ORION OS graphical target.
+orion login: 
+RUN=DONE
+prove: DESKTOP_PROVE=DONE desktop=FAIL session=DOWN
+RUN=FAILED step=escritorio (DESKTOP_PROVE=DONE desktop=FAIL session=DOWN)

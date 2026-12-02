@@ -1,0 +1,234 @@
+== probe kwin/lockscreen 2026-12-01T11:22:14-06:00 ==
+-- 1. flags reales de kwin_wayland --
+binario: /var/tmp/orion-lab/rootfs/usr/bin/kwin_wayland
+  kwin| Usage: /usr/bin/kwin_wayland [options] [/path/to/application...]
+  kwin| KDE window manager
+  kwin| 
+  kwin| Options:
+  kwin|   --lock                                       Disable configuration options
+  kwin|   --crashes <n>                                Indicate that KWin has recently
+  kwin|                                                crashed n times
+  kwin|   -h, --help                                   Displays help on commandline
+  kwin|                                                options.
+  kwin|   --help-all                                   Displays help, including generic
+  kwin|                                                Qt options.
+  kwin|   -v, --version                                Displays version information.
+  kwin|   --author                                     Show author information.
+  kwin|   --license                                    Show license information.
+  kwin|   --desktopfile <file name>                    The base file name of the
+  kwin|                                                desktop entry for this
+  kwin|                                                application.
+  kwin|   --xwayland                                   Start a rootless Xwayland
+  kwin|                                                server.
+  kwin|   -s, --socket <socket>                        Name of the Wayland socket to
+  kwin|                                                listen on. If not set "wayland-0"
+  kwin|                                                is used.
+  kwin|   --wayland-fd <wayland-fd>                    Wayland socket to use for
+  kwin|                                                incoming connections. This can be
+  kwin|                                                combined with --socket to name
+  kwin|                                                the socket
+  kwin|   --xwayland-fd <xwayland-fds>                 XWayland socket to use for
+  kwin|                                                Xwayland's incoming connections.
+  kwin|                                                This can be set multiple times
+  kwin|   --xwayland-display <xwayland-display>        Name of the xwayland display
+  kwin|                                                that has been pre-set up
+  kwin|   --xwayland-xauthority <xwayland-xauthority>  Name of the xauthority file 
+  kwin|   --replace                                    Exits this instance so it can be
+  kwin|                                                restarted by
+  kwin|                                                kwin_wayland_wrapper.
+  kwin|   --x11-display <display>                      The X11 Display to use in
+  kwin|                                                windowed mode on platform X11.
+  kwin|   --wayland-display <display>                  The Wayland Display to use in
+  kwin|                                                windowed mode on platform
+  kwin|                                                Wayland.
+  kwin|   --virtual                                    Render to a virtual framebuffer.
+  kwin|   --width <width>                              The width for windowed mode.
+  kwin|                                                Default width is 1024.
+  kwin|   --height <height>                            The height for windowed mode.
+  kwin|                                                Default height is 768.
+  kwin|   --scale <scale>                              The scale for windowed mode.
+  kwin|                                                Default value is 1.
+  kwin|   --output-count <count>                       The number of windows to open as
+  kwin|                                                outputs in windowed mode. Default
+  kwin|                                                value is 1
+  kwin|   --drm                                        Render through drm node.
+  kwin|   --locale1                                    Extract locale information from
+  kwin|                                                locale1 rather than the user's
+  kwin|                                                configuration
+  kwin|   --fullscreen <fullscreen>                    Whether or not to make windowed
+  kwin|                                                mode fullscreen
+  kwin|   --inputmethod <path/to/imserver>             Input method that KWin starts.
+  kwin|   --lockscreen                                 Starts the session in locked
+  kwin|                                                mode.
+  kwin|   --no-lockscreen                              Starts the sQThreadStorage: entry 1 destroyed before end of thread 0x5d4a13428dc0
+  kwin| QThreadStorage: entry 0 destroyed before end of thread 0x5d4a13428dc0
+  kwin| ession without lock
+  kwin|                                                screen support.
+  kwin|   --no-global-shortcuts                        Starts the session without
+  kwin|                                                global shortcuts support.
+  kwin|   --no-kactivities                             Disable KActivities integration.
+  kwin|   --exit-with-session </path/to/session>       Exit after the session
+  kwin|                                                application, which is started by
+  kwin|                                                KWin, closed.
+  kwin| 
+  kwin| Arguments:
+  kwin|   applications                                 Applications to start once
+  kwin|                                                Wayland and Xwayland server are
+  kwin|                                                started
+rc_help=0
+-- 2. paquetes de lockscreen presentes --
+  kscreenlocker => NO_INSTALADO
+  kscreenlocker-dev => NO_INSTALADO
+  libkscreenlocker6 => install ok installed 6.6.5-0ubuntu0.1
+  layer-shell-qt => unknown ok not-installed 
+-- 3. ficheros del locker --
+  OK   /usr/lib/x86_64-linux-gnu/libKScreenLocker.so.6
+  MISS /usr/lib/x86_64-linux-gnu/libkscreenlocker.so.6
+  MISS /usr/lib/x86_64-linux-gnu/qt6/plugins/plasma/kcms/systemsettings/kcm_screenlocker.so
+  lib| libKScreenLocker.so.6
+  lib| libKScreenLocker.so.6.6.5
+-- 4. config del locker (kscreenlockerrc) --
+  (ausente) /etc/xdg/kscreenlockerrc
+  (ausente) /etc/xdg/kwinrc
+  (ausente) /var/tmp/orion-lab/rootfs/etc/xdg/kscreenlockerrc
+--- /var/tmp/orion-lab/rootfs/etc/xdg/kwinrc
+  cfg| # ORION OS — escritorios virtuales y comportamiento de ventanas (KWin 6).
+  cfg| # El compositor es el duenio de la gestion de ventanas: el shell no la duplica.
+  cfg| # Generado por tools/graphical/install-graphical.sh en
+  cfg| #   /etc/xdg/kwinrc        (defaults de sistema, sobreescribibles por el usuario)
+  cfg| #   ~/.config/kwinrc       (copia inicial para el usuario configurado)
+  cfg| [Compositing]
+  cfg| Enabled=true
+  cfg| Backend=OpenGL
+  cfg| OpenGLIsUnsafe=false
+  cfg| LatencyPolicy=Low
+  cfg| # Sin backend GL disponible (QEMU/LLVMpipe) KWin cae a software automaticamente.
+  cfg| AllowTearing=false
+  cfg| 
+  cfg| [Windows]
+  cfg| # Esquinas moderadas y sombras discretas (ORION_OS_Desktop_Visual_Final §7).
+  cfg| ActiveOpacity=1.0
+  cfg| InactiveOpacity=0.94
+  cfg| SnapMode=1
+  cfg| # Doble clic en la barra de titulo: maximizar (comportamiento de escritorio).
+  cfg| TitlebarDoubleClickCommand=Maximize
+  cfg| BorderlessMaximizedWindows=true
+  cfg| 
+  cfg| [Desktops]
+  cfg| Number=4
+  cfg| Rows=1
+  cfg| Name_1=Escritorio 1
+  cfg| Name_2=Escritorio 2
+  cfg| Name_3=Escritorio 3
+  cfg| Name_4=Escritorio 4
+  cfg| 
+  cfg| [Plugins]
+  cfg| blurEnabled=false
+  cfg| contrastEnabled=false
+  cfg| slideEnabled=true
+  cfg| wobblywindowsEnabled=false
+-- 5. la unidad de sesion fuerza algo de lock? --
+--- /var/tmp/orion-lab/rootfs/usr/lib/systemd/system/orion-session@.service
+  unit| [Unit]
+  unit| Description=ORION OS graphical session (Wayland + KWin)
+  unit| Documentation=file:///usr/share/doc/orion/GRAPHICAL-ARCHITECTURE.md
+  unit| # La sesion grafica depende del sistema base, no al reves: si falla, el sistema
+  unit| # sigue arrancando en consola.
+  unit| After=systemd-user-sessions.service systemd-logind.service systemd-udev-settle.service
+  unit| # systemd-udev-settle garantiza /dev/dri/card* antes de ExecStart: en QEMU el
+  unit| # nodo DRM aparece tarde y kwin aborta si no existe. orion-session ademas espera
+  unit| # el nodo por su cuenta (ORION_DRM_WAIT), asi que un settle omitido no rompe.
+  unit| Wants=systemd-logind.service systemd-udev-settle.service
+  unit| Conflicts=getty@tty1.service
+  unit| ConditionPathExists=/usr/bin/kwin_wayland
+  unit| ConditionPathExists=/usr/bin/orion-session
+  unit| 
+  unit| [Service]
+  unit| Type=simple
+  unit| # Usuario de sesion real, nunca privilegiado: systemd rechaza esa configuracion.
+  unit| User=%i
+  unit| PAMName=orion-session
+  unit| # %h en una unidad de SISTEMA resuelve al home del service manager (/root,
+  unit| # 0700 root), no al del usuario de la instancia. systemd hace chdir antes de
+  unit| # ExecStart y con User=%i falla con status=200/CHDIR. Se usa la ruta explicita
+  unit| # del usuario instanciado, que es el contrato de esta unidad (@<usuario>).
+  unit| WorkingDirectory=/home/%i
+  unit| Environment=XDG_SESSION_TYPE=wayland
+  unit| Environment=XDG_CURRENT_DESKTOP=ORION
+  unit| # Una sesion grafica necesita una VT y un seat: pam_systemd registra la sesion
+  unit| # en seat0 solo si el stdin es una tty. Sin seat, KWin no puede tomar el master
+  unit| # DRM y kwin_wayland_drm aborta con "No suitable DRM devices have been found"
+  unit| # aunque /dev/dri/card0 exista y sea accesible (el nodo se abre y aun asi no se
+  unit| # enumera como dispositivo de escaneo utilizable).
+  unit| Environment=XDG_SEAT=seat0
+  unit| Environment=XDG_VTNR=1
+  unit| StandardInput=tty
+  unit| TTYPath=/dev/tty1
+  unit| TTYReset=yes
+  unit| TTYVHangup=yes
+  unit| TTYVTDisallocate=yes
+  unit| UtmpIdentifier=tty1
+  unit| UtmpMode=user
+  unit| ExecStart=/usr/bin/orion-session
+  unit| Restart=no
+  unit| # Un fallo controlado (125) deja la consola disponible en lugar de reintentar en bucle.
+  unit| SuccessExitStatus=0
+  unit| TimeoutStopSec=15
+  unit| KillMode=mixed
+  unit| # La sesion necesita el nodo DRM vivo (/dev/dri/card*). La unidad NO declara
+  unit| # politica de dispositivos propia: en un sistema con logind el acceso a
+  unit| # /dev/dri/* lo gobiernan (a) el contrato de permisos del nodo, root:video 0660,
+  unit| # y (b) el filtro BPF que logind adjunta al cgroup de la sesion cuando la marca
+  unit| # activa en seat0. Una lista DeviceAllow/DevicePolicy propia se AND-ea con la de
+  unit| # logind: si cualquiera de las dos no resuelve la clase (o falla al aplicarse),
+  unit| # el open() del nodo devuelve EPERM aunque los permisos de archivo sean
+  unit| # correctos. Ese era el sintoma exacto: "Failed to open /dev/dri/card0 device
+  unit| # (Operation not permitted)" con el nodo crw-rw---- root:video.
+  unit| # En particular: NO declarar DevicePolicy/DeviceAllow. Cualquier DeviceAllow
+  unit| # cambia DevicePolicy=auto a *closed*, y una whitelist cerrada nunca es
+  unit| # exhaustiva (olvida char-tty, /dev/uinput, /dev/hidraw de la tarjeta, etc.): el
+  unit| # resultado es EPERM en nodos que el nodo tiene en 0660 y que logind ya permitia.
+  unit| # Sin directiva propia, manda el BPF de logind para el seat, que es lo que
+  unit| # corresponde a una sesion de usuario.
+  unit| # El acceso al nodo lo resuelve la pertenencia a video/render
+  unit| # (SupplementaryGroups); PrivateDevices=no evita que un PrivateDevices=yes
+  unit| # global del manager deje a KWin sin dispositivo.
+  unit| SupplementaryGroups=video render
+  unit| PrivateDevices=no
+  unit| # KWin sobre KMS pide buffers de escaneo con DRM_IOCTL_MODE_CREATE_DUMB, que el
+  unit| # kernel gatea por capacidad efectiva. Sin CAP_SYS_ADMIN la sesion abre el nodo
+  unit| # DRM, monta la escena y aborta con "CREATE_DUMB failed: Permission denied"
+  unit| # dejando el framebuffer en negro. CAP_SYS_TTY_CONFIG habilita el cambio de VT y
+  unit| # CAP_SYS_NICE la prioridad de hilo de render/composicion.
+  unit| AmbientCapabilities=CAP_SYS_ADMIN CAP_SYS_TTY_CONFIG CAP_SYS_NICE
+  unit| # Bounding set acotado: lo anterior mas lo minimo que necesita una sesion de
+  unit| # usuario (login, PAM, D-Bus, sockets locales). Nada de red privilegiada.
+  unit| CapabilityBoundingSet=CAP_SYS_ADMIN CAP_SYS_TTY_CONFIG CAP_SYS_NICE CAP_CHOWN CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH CAP_FOWNER CAP_FSETID CAP_KILL CAP_SETGID CAP_SETUID CAP_SETPCAP CAP_MKNOD CAP_AUDIT_WRITE CAP_SYS_RESOURCE CAP_SYS_CHROOT CAP_IPC_OWNER
+  unit| 
+  unit| [Install]
+  unit| WantedBy=orion-graphical.target
+--- /var/tmp/orion-lab/rootfs/usr/lib/systemd/system/orion-graphical.target
+  unit| [Unit]
+  unit| Description=ORION OS graphical target
+  unit| Documentation=file:///usr/share/doc/orion/GRAPHICAL-ARCHITECTURE.md
+  unit| Requires=multi-user.target
+  unit| After=multi-user.target
+  unit| AllowIsolate=yes
+  unit| 
+  unit| [Install]
+  unit| Alias=graphical.target
+-- 5b. binarios del locker y su servicio --
+  MISS /usr/bin/kscreenlocker_greet
+  MISS /usr/bin/kscreenlocker_greeter
+  MISS /usr/bin/kscreenlocker
+  MISS /usr/share/dbus-1/services/org.kde.screensaver.service
+  MISS /usr/share/dbus-1/services/org.kde.kscreenlocker.service
+  --- plugins kwin (buscando lockscreen)
+  --- qml del lockscreen
+    (sin /usr/share/kscreenlocker)
+-- 6. logind: configuracion de bloqueo/inactividad --
+  logind| [Login]
+  (ausente) /var/tmp/orion-lab/rootfs/etc/systemd/logind.conf.d
+-- 7. orion-session: lineas de lock en el lanzador instalado --
+  sess| 47:    # Sin XDG_RUNTIME_DIR KWin no puede crear su socket Wayland ni su lockfile:
+FIN_PROBE

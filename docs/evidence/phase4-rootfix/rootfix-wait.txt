@@ -1,0 +1,14 @@
+== ROOTFIX WAIT 2026-12-01T12:29:35-06:00 ==
+EVENTO=login_prompt (69s, serial=62209B)
+QEMU_PID=133535
+--- GPU / DRM en el guest (kernel) ---
+--- render node segun orion-session ---
+--- KWin: compositing / errores de escena ---
+--- shell ---
+--- protocolo / sesion ---
+orion login: 
+--- screendump QMP ---
+screendump: {'error': {'class': 'GenericError', 'desc': 'no surface'}}
+--- analisis del frame ---
+FRAME=AUSENTE
+ROOTFIX_WAIT=DONE

@@ -1,0 +1,25 @@
+== ROOTFIX RUN2 2026-12-01T12:27:37-06:00 ==
+--- 1. liberar la imagen ---
+qemu previo: senal enviada
+OK: ningun QEMU vivo
+--- 2. sha actual de la imagen ---
+sha=da3f4e0f661cf9f15ab16687e0b980b118465b692d5117adf6073ebac08dcde7
+sidecar actualizado
+--- 3. limpieza de sockets ---
+OK
+--- 4. arranque con VirGL ---
+OK: copia de trabajo verificada contra sha da3f4e0f661cf9f15ab16687e0b980b118465b692d5117adf6073ebac08dcde7
+kernel/initrd: reutilizados de /var/tmp/orion-lab/runtime
+kernel:  /var/tmp/orion-lab/runtime/vmlinuz (17275272 B)
+initrd:  /var/tmp/orion-lab/runtime/initrd.img (44231601 B)
+== arranque 2026-12-01T12:28:21-06:00 ==
+append: root=LABEL=ORIONROOT ro console=tty0 console=ttyS0,115200 systemd.unit=orion-graphical.target systemd.show_status=1 systemd.log_level=info loglevel=7 panic=10
+display: gtk,gl=on ; gpu: virtio-gl ; accel: tcg
+comando: qemu-system-x86_64 -name orion-c -machine q35,accel=tcg -cpu max -smp 2 -m 3072 -kernel /var/tmp/orion-lab/runtime/vmlinuz -initrd /var/tmp/orion-lab/runtime/initrd.img -append root=LABEL=ORIONROOT ro console=tty0 console=ttyS0,115200 systemd.unit=orion-graphical.target systemd.show_status=1 systemd.log_level=info loglevel=7 panic=10 -drive file=/var/tmp/orion-lab/runtime/orion-os-test.img,format=raw,if=none,id=d0,cache=none -device virtio-blk-pci,drive=d0 -device virtio-vga-gl,id=gpu0 -display gtk,gl=on -device qemu-xhci -device usb-tablet -device usb-kbd -serial file:/var/tmp/orion-lab/logs/serial-c.log -qmp unix:/var/tmp/orion-lab/runtime/qmp.sock,server=on,wait=off -monitor none 
+QMP listo: /var/tmp/orion-lab/runtime/qmp.sock
+pid: 133535
+== fin arranque ==
+RC_LABBOOT=0
+QEMU_PID=133535
+--- cola de qemu-c.log (errores GL/EGL) ---
+ROOTFIX_RUN2=DONE rc=0
