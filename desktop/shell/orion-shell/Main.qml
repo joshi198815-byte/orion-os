@@ -101,6 +101,11 @@ Item {
         function onToggleLauncher() { root.launcherOpen = !root.launcherOpen }
         function onToggleSession() { root.sessionMenuOpen = !root.sessionMenuOpen }
         function onToggleOrion() { root.orionOpen = !root.orionOpen }
+        function onToggleDesktops() {
+            const wasOpen = root.desktopSwitcherOpen;
+            root.closeOverlays();
+            root.desktopSwitcherOpen = !wasOpen;
+        }
     }
 
     // --- 1. Escritorio -------------------------------------------------------

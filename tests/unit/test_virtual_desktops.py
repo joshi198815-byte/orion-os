@@ -41,6 +41,8 @@ TOP_BAR = SHELL / "TopBar.qml"
 SWITCHER = SHELL / "DesktopSwitcher.qml"
 SHELL_MAIN = SHELL / "Main.qml"
 EVIDENCE = REPO / "docs" / "evidence" / "desktop-mvp" / "p5-escritorios"
+VISUAL = EVIDENCE / "fake-kwin"
+BRIDGE = SRC / "shellbridge.cpp"
 
 
 def read(path: Path) -> str:
@@ -204,6 +206,45 @@ class EvidenceTest(unittest.TestCase):
         m = re.search(r"kwin_pkg=(\S+)", text)
         self.assertIsNotNone(m, "la sonda debe registrar la version de KWin medida")
         self.assertTrue(m.group(1).startswith("4:6."), m.group(1))
+
+
+class VisualEvidenceTest(unittest.TestCase):
+    """El selector se puede abrir desde fuera de QML y hay captura del binario.
+
+    El brief pide "preparar una interaccion visual para cambiar entre
+    escritorios": el canal de control del shell (`ShellBridge`) acepta la palabra
+    `desktops`, y la corrida con un KWin con la firma medida deja tres hechos
+    comprobables: una sola lectura, una escritura real y el estado movido por
+    senal.
+    """
+
+    def test_canal_de_control_abre_el_selector(self):
+        bridge = read(BRIDGE)
+        self.assertIn('QStringLiteral("desktops")', bridge,
+                      "ShellBridge debe aceptar la palabra 'desktops'")
+        self.assertIn("toggleDesktops", bridge)
+        self.assertIn("--toggle-desktops", read(MAIN),
+                      "el binario debe poder dispararlo: orion-shell --toggle-desktops")
+        self.assertIn("onToggleDesktops", read(SHELL_MAIN),
+                      "Main.qml debe reaccionar al disparador del bridge")
+
+    def test_captura_del_selector_con_el_binario(self):
+        for name in ("05-bar-escritorios.png", "05-selector-escritorios.png"):
+            path = VISUAL / name
+            self.assertTrue(path.is_file(), f"falta {path.relative_to(REPO)}")
+            self.assertGreater(path.stat().st_size, 2000,
+                               f"{name} no puede ser una captura vacia")
+
+    def test_kwin_simulado_respeta_la_firma_medida(self):
+        log = read(VISUAL / "fake-kwin.log")
+        # Una sola lectura al arrancar: si el modulo sondease habria mas GetAll.
+        self.assertEqual(log.count("GetAll("), 1, log)
+        # El cambio lo pidio el shell con Properties.Set sobre `current`.
+        self.assertIn("Set(org.kde.KWin.VirtualDesktopManager, current, ", log)
+        # Y el estado nuevo llego por senal (2: la del arranque y la del cambio).
+        self.assertEqual(log.count("emit currentChanged("), 2, log)
+        # Nunca se intento la API que esta version no publica.
+        self.assertNotIn("setCurrent", log)
 
 
 if __name__ == "__main__":

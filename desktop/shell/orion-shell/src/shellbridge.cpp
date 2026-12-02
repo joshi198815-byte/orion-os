@@ -10,7 +10,7 @@ constexpr const char *kSocketName = "orion-shell";
 const QStringList &allowedWords()
 {
     static const QStringList words{QStringLiteral("launcher"), QStringLiteral("session"),
-                                   QStringLiteral("orion")};
+                                   QStringLiteral("orion"), QStringLiteral("desktops")};
     return words;
 }
 } // namespace
@@ -66,6 +66,8 @@ void ShellBridge::handleWord(const QString &word)
         emit toggleSession();
     else if (word == QStringLiteral("orion"))
         emit toggleOrion();
+    else if (word == QStringLiteral("desktops"))
+        emit toggleDesktops();
 }
 
 void ShellBridge::publishSessionState(const QString &state)

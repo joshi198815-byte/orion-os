@@ -18,7 +18,7 @@ exista un archivo QML o un botón.** Se exige camino real hasta el sistema
 | 4 | Buscador de aplicaciones | IMPLEMENTADO |
 | 5 | Lanzamiento de aplicaciones | IMPLEMENTADO |
 | 6 | Gestión de ventanas | BLOQUEADO |
-| 7 | Escritorios virtuales | IMPLEMENTADO (deuda: captura in-guest) |
+| 7 | Escritorios virtuales | IMPLEMENTADO (deuda: captura in-guest con compositor vivo) |
 | 8 | Notificaciones | IMPLEMENTADO |
 | 9 | Controles rápidos | PARCIAL |
 | 10 | Configuración del sistema | PENDIENTE |
@@ -139,12 +139,21 @@ P5-ESCRITORIOS-VIRTUALES.md`.
 **Evidencia de pruebas.** `test-virtualdesktops` (política) y
 `test-virtualdesktops-dbus` (28 comprobaciones contra un KWin simulado con la
 firma medida) → `EXIT=0`; `python3 -m unittest tests.unit.test_virtual_desktops`
-→ `Ran 19 tests, OK`; `bash .jarvis/scripts/orion-shell-build.sh` →
-`BUILD_EXIT=0`, `SMOKE=PASS`.
+→ `Ran 22 tests, OK`; `bash .jarvis/scripts/orion-shell-build.sh` →
+`BUILD_EXIT=0`, `SMOKE=PASS`; `bash .jarvis/scripts/p5-visual-fake.sh` → captura
+del selector con el binario real y un compositor con la firma medida, con
+`GetAll=1 Set=1 signal_currentChanged=2 intentos_setCurrent=0` (una lectura, una
+escritura, cero sondeo y cero `setCurrent`). Imágenes en
+`docs/evidence/desktop-mvp/p5-escritorios/fake-kwin/`. El selector también se
+abre desde fuera de QML: `orion-shell --toggle-desktops` (ShellBridge).
 
-**Deuda.** Falta la captura del framebuffer en el guest con el selector abierto
-(el binario nuevo ya compila y arranca: `SMOKE=PASS`), y administrar
-alta/baja de escritorios desde ORION no se expone a propósito.
+**Deuda.** La captura del framebuffer en el guest con el selector abierto sigue
+pendiente: la corrida del pipeline terminó con el guest en fbcon
+(`desktop=FAIL session=DOWN`, frames de consola) pese a que el diagnóstico del
+shell muestra sus cinco superficies expuestas. La sonda visual ya está instalada
+en la imagen (`orion-p5-visual.service` en `orion-graphical.target.wants`), así
+que falta sólo una corrida con la sesión viva. Administrar alta/baja de
+escritorios desde ORION no se expone a propósito.
 
 ## 8. Notificaciones — IMPLEMENTADO
 

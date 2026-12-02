@@ -97,8 +97,27 @@ con un tipo registrado en QtDBus y `qdbus_cast` (`KWinDesktopData` /
 | Política sin D-Bus | `.jarvis/scripts/p5-verify.sh tests` → `test-virtualdesktops` | `EXIT=0`, `PASS: 0 fallo(s)` |
 | Backend contra un KWin simulado en un bus privado | idem → `test-virtualdesktops-dbus` | `EXIT=0`, `PASS: 0 fallo(s)` (28 comprobaciones) |
 | Lanzador (no regresión) | idem → `test-applauncher` | `EXIT=0`, `RESULTADO: OK (0 fallo(s))` |
-| Contrato P5 (QML + C++ + evidencia) | `python3 -m unittest tests.unit.test_virtual_desktops` | `Ran 19 tests ... OK` |
+| Contrato P5 (QML + C++ + evidencia) | `python3 -m unittest tests.unit.test_virtual_desktops` | `Ran 22 tests ... OK` |
 | Build del shell + smoke | `bash .jarvis/scripts/orion-shell-build.sh` | `BUILD_EXIT=0`, `SMOKE=PASS (vivo y con superficies)` |
+| **Visual real** con el binario de producción y KWin con la firma medida | `bash .jarvis/scripts/p5-visual-fake.sh` | `RESULT=DONE`, `GetAll=1 Set=1 signal_currentChanged=2 intentos_setCurrent=0`, `sondeo (GetAll > 3): NO` |
+
+La corrida visual (`p5-visual-fake.sh`) levanta un bus privado, publica
+`org.kde.KWin` con la firma exacta medida (`count` u, `current` s rw, `desktops`
+a(iss), `navigationWrappingAround` b, señales, **sin `setCurrent`**) y ejecuta el
+`orion-shell` real en modo captura. Deja tres hechos en
+`docs/evidence/desktop-mvp/p5-escritorios/fake-kwin/fake-kwin.log`:
+
+1. `GetAll` **una sola vez** al arrancar (no hay sondeo).
+2. El simulado emite `currentChanged` y la barra se vuelve a pintar sin volver a
+   consultar (`05-bar-escritorios.png` ≠ `01-...-top-bar.png`).
+3. `next()` del shell produce
+   `Set(org.kde.KWin.VirtualDesktopManager, current, <uuid del 3.>)` y el estado
+   queda en `3 / 4` (`diag`: `captura: escritorio siguiente ok=1 estado=3 / 4`).
+
+El selector abierto está en `05-selector-escritorios.png` y la barra con el
+escritorio siguiente en `06-bar-tras-siguiente.png`. Además el disparador es
+real, no un truco de la prueba: `orion-shell --toggle-desktops` habla con
+`ShellBridge` (`QLocalSocket`) y es el mismo camino que el clic en la Top Bar.
 
 El backend simulado publica exactamente la firma medida (`count` u, `current`
 uuid, `desktops` a(iss), `navigationWrappingAround` b) y **rechaza**
@@ -117,8 +136,19 @@ versión de KWin.
 - Verificado: compilación, contrato, comportamiento del backend contra un
   compositor simulado con la firma real, y la API in-guest.
 - **Deuda declarada**: la corrida visual dentro del guest con el binario nuevo
-  (sesión completa → barra mostrando 4 escritorios y cambio efectivo) no se
-  ejecutó en esta pasada; la sonda `guest-p5.txt` prueba la API y las pruebas
-  C++ el consumo, pero la captura del framebuffer con el selector abierto queda
-  pendiente en el pipeline `desktop-visible-run.sh`.
+  se intentó en esta pasada (`desktop-visible-run.sh`, 2026-12-01T19:38Z) y el
+  guest volvió a fbcon antes de las capturas: los tres frames (`desk-1..3.ppm`)
+  son consola (`FB_PALETA_VGA`), con `DESKTOP_PROVE=DONE desktop=FAIL
+  session=DOWN` y sin una sola línea de parada de `orion-session` en el serial;
+  el diagnóstico del propio shell, en ese mismo arranque
+  (`/home/orion/.local/state/orion/shell-diag.log`), sí muestra las cinco
+  superficies expuestas a 1024x768. Es el colapso de sesión ya conocido del
+  laboratorio (VT/fbcon), no un fallo del módulo de escritorios.
+  Se compensó con la corrida `p5-visual-fake.sh`: binario real, QtDBus real,
+  compositor simulado con la firma medida y captura del selector.
+  Queda pendiente: captura del framebuffer del guest con el compositor vivo.
+  Para eso la sonda visual ya está inyectada en la imagen
+  (`.jarvis/scripts/img-inject-p5-visual.sh` → `orion-p5-visual.service`,
+  habilitado en `orion-graphical.target.wants`) y sólo falta una corrida en la
+  que la sesión sobreviva a las capturas.
 - Crear/quitar escritorios desde ORION: fuera de alcance (lo administra KWin).

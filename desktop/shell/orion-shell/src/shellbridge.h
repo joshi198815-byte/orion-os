@@ -3,7 +3,8 @@
 // Permite que un atajo global del compositor (KWin) abra el launcher:
 //   orion-shell --toggle-launcher   -> escribe en $XDG_RUNTIME_DIR/orion-shell.sock
 // El shell escucha ese socket y emite toggleLauncher() hacia QML.
-// No ejecuta comandos: solo acepta las palabras "launcher", "session" y "orion".
+// No ejecuta comandos: solo acepta las palabras "launcher", "session",
+// "orion" y "desktops".
 
 #pragma once
 
@@ -29,6 +30,7 @@ signals:
     void toggleLauncher();
     void toggleSession();
     void toggleOrion();
+    void toggleDesktops();
     void sessionStateChanged(const QString &state);
 
 private:

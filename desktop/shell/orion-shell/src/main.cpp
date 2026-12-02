@@ -9,6 +9,7 @@
 //   orion-shell --toggle-launcher
 //   orion-shell --toggle-session
 //   orion-shell --toggle-orion
+//   orion-shell --toggle-desktops
 
 #include <QGuiApplication>
 #include <QCoreApplication>
@@ -169,6 +170,8 @@ int runControlCommand(int argc, char *argv[])
             word = QStringLiteral("session");
         else if (std::strcmp(arg, "--toggle-orion") == 0)
             word = QStringLiteral("orion");
+        else if (std::strcmp(arg, "--toggle-desktops") == 0)
+            word = QStringLiteral("desktops");
         else
             continue;
 
@@ -321,6 +324,27 @@ int main(int argc, char *argv[])
         });
         QTimer::singleShot(4700, &app, [screenshotDir]() {
             grabSurfaces(screenshotDir, QStringLiteral("04-menu-sesion"));
+        });
+        // Escritorios virtuales: la misma superficie que abre la Top Bar. Si el
+        // guest no tiene KWin, el selector declara "sin KWin" en vez de inventar
+        // una lista; con KWin muestra los puntos y nombres reales.
+        QTimer::singleShot(5100, &app, [&engine]() {
+            setRootFlag(&engine, "sessionMenuOpen", false);
+            setRootFlag(&engine, "desktopSwitcherOpen", true);
+        });
+        QTimer::singleShot(5800, &app, [screenshotDir]() {
+            grabSurfaces(screenshotDir, QStringLiteral("05-escritorios"));
+        });
+        // Ejercita la ESCRITURA real: pide el escritorio siguiente por el mismo
+        // camino que usa la interfaz. Con un compositor presente termina en
+        // Properties.Set sobre `current`; sin compositor deja el error real.
+        QTimer::singleShot(6200, &app, [&desktops]() {
+            const bool ok = desktops.next();
+            diag("captura: escritorio siguiente ok=%d estado=%s\n", ok ? 1 : 0,
+                 desktops.summary().toUtf8().constData());
+        });
+        QTimer::singleShot(7400, &app, [screenshotDir]() {
+            grabSurfaces(screenshotDir, QStringLiteral("06-escritorio-siguiente"));
             QCoreApplication::quit();
         });
     }
