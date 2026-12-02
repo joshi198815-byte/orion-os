@@ -1,0 +1,282 @@
+# ORION OS — Estado real del Desktop MVP
+
+Inventario de los 15 componentes del escritorio propio, con la evidencia que
+sostiene cada clasificación. Fecha: 2026-12-02. Base verificada: `systemd →
+orion-session → kwin_wayland → orion-session-shell → orion-shell`, cinco
+superficies layer-shell (`desktop`, `Top Bar`, `Dock`, `Overlay`, `Lock`), sin
+KDE Plasma como escritorio.
+
+Criterio de clasificación (del brief): **una función no es IMPLEMENTADO porque
+exista un archivo QML o un botón.** Se exige camino real hasta el sistema
+(sysfs / `/proc` / D-Bus / systemd / PAM) y evidencia en `docs/evidence/`.
+
+| # | Componente | Estado |
+|---|---|---|
+| 1 | Top Bar | IMPLEMENTADO |
+| 2 | Dock | PARCIAL |
+| 3 | Menú ORION | IMPLEMENTADO |
+| 4 | Buscador de aplicaciones | IMPLEMENTADO |
+| 5 | Lanzamiento de aplicaciones | IMPLEMENTADO |
+| 6 | Gestión de ventanas | BLOQUEADO |
+| 7 | Escritorios virtuales | PENDIENTE |
+| 8 | Notificaciones | IMPLEMENTADO |
+| 9 | Controles rápidos | PARCIAL |
+| 10 | Configuración del sistema | PENDIENTE |
+| 11 | Bloqueo de pantalla | IMPLEMENTADO |
+| 12 | Cierre de sesión | IMPLEMENTADO |
+| 13 | Reinicio y apagado | IMPLEMENTADO |
+| 14 | Resolución adaptable y escalado | IMPLEMENTADO (deuda de cobertura) |
+| 15 | Identidad visual y sistema de diseño | IMPLEMENTADO |
+
+---
+
+## 1. Top Bar — IMPLEMENTADO
+
+**Qué funciona.** Barra propia como superficie `wlr-layer-shell` anclada arriba
+con reserva de su alto (`anchors=13 size=1280x34 exclusive=34`, evidencia
+`docs/evidence/desktop-mvp/1280x800/guest-probe.txt`). Dibuja: símbolo ORION +
+botón de menú, indicador de espacio de trabajo, red (`/proc/net/route` +
+`operstate`), audio (`wpctl`/`pactl`), batería (`/sys/class/power_supply/BAT*`),
+campana con **contador real** del servidor de notificaciones, reloj con fecha,
+botón de sesión y acceso a controles rápidos.
+
+**Evidencia.** `desktop/shell/orion-shell/TopBar.qml`; lectura de estado en
+`src/systemstatus.cpp` (`refresh()` + señales); captura
+`docs/evidence/desktop-mvp/1280x800/DESKTOP-1280x800.png`.
+
+**Qué falta.** El indicador de espacio de trabajo es informativo: muestra
+"Escritorio 1" porque el shell todavía no lee el estado de KWin (ver #7).
+
+## 2. Dock — PARCIAL
+
+**Qué funciona.** Superficie layer-shell inferior con reserva propia
+(`anchors=14 size=1280x72 exclusive=72`). Lista **solo favoritos fijados**
+(`AppLauncher::dockEntries`, persistidos con `QSaveFile` en
+`AppConfigLocation/dock.json`), lanza con clic izquierdo, quita con clic derecho,
+auto-oculta al salir el puntero y muestra el error real si un `Exec` falla
+(`launchFailed`). Tope de ítems según ancho (`Theme.dockMaxItems`: 6/8/10).
+
+**Qué falta.** Indicador de "aplicación en ejecución". En Wayland ninguna
+aplicación puede enumerar las ventanas de otras sin un protocolo que KWin no
+expone hoy al cliente genérico; el shell no pinta un estado que no puede leer
+(ver #6 y la sección de bloqueos).
+
+## 3. Menú ORION — IMPLEMENTADO (entrega 2026-12-02)
+
+**Qué funciona.** Panel de centro de aplicaciones (`Launcher.qml`) sobre
+`AppLauncher`:
+
+- **Búsqueda real** sobre los `.desktop` instalados, con ranking: coincidencia
+  exacta (100) > prefijo (80) > contiene (60) > `Keywords` (40) > id (30) >
+  comentario (20); +5 si la entrada es favorita.
+- **Categorías** derivadas de la clave `Categories=` con conteo real por
+  categoría (Desarrollo, Gráficos, Internet, Multimedia, Oficina, Sistema,
+  Ajustes, Utilidades, Juegos, Educación, Otras) y chip "Todas" con el total.
+- **Favoritos** (mismo almacén persistido que el dock: no hay estado paralelo).
+- **Interacción**: `Ctrl+K`/`Meta+K` abre y cierra, `Esc` cierra, `↑`/`↓`
+  navegan, `Enter` abre, clic abre, clic derecho fija/quita.
+
+**Evidencia.** `desktop/shell/orion-shell/Launcher.qml`,
+`src/applauncher.cpp` (`searchEntries`, `categories`, `favorites`,
+`canonicalCategory`), `tests/unit/test_orion_menu.py`.
+
+## 4. Buscador de aplicaciones — IMPLEMENTADO
+
+Búsqueda por nombre, comentario, id y `Keywords` sobre el catálogo real, con
+límite de resultados y orden por relevancia. Estado vacío **con motivo real**:
+distingue "no hay `.desktop` instaladas" de "sin resultados en esta categoría".
+
+**Qué falta (mejora, no requisito).** Coincidencia difusa (tolerancia a errores
+de tipeo) y búsqueda separada de acciones del sistema.
+
+## 5. Lanzamiento de aplicaciones — IMPLEMENTADO
+
+`AppLauncher::launchExec` sólo ejecuta `Exec` de entradas que el propio modelo
+cargó (allowlist por construcción), con separación de argumentos por
+`QProcess::splitCommand` y `startDetached` en el home del usuario. Todo fallo
+emite `launchFailed(exec, reason)` y el dock lo muestra 6 s.
+
+## 6. Gestión de ventanas — BLOQUEADO
+
+**Estado.** Las ventanas de las aplicaciones las gestiona KWin (es el
+compositor). El shell no tiene taskbar ni lista de ventanas.
+
+**Causa técnica demostrada.** En Wayland el cliente genérico no puede enumerar
+las superficies de nivel superior de otros clientes: no existe `wl_list`-like en
+`xdg-shell`, y el protocolo que lo resolvería
+(`ext-foreign-toplevel-list-v1`) no está habilitado en la versión de KWin de la
+imagen. Sin esa fuente, cualquier "taskbar" sería un dibujo sin datos.
+
+**Alternativa técnica prevista (no implementada).** Cargar un script de KWin por
+D-Bus (`org.kde.KWin.Scripting.loadScript`) que publique la lista de ventanas en
+propiedades propias y consumirla desde el shell. Requiere habilitar scripting en
+el `kwinrc` de la imagen y verificarlo in-guest; queda como deuda con camino
+definido, no como promesa.
+
+## 7. Escritorios virtuales — PENDIENTE
+
+**Estado.** `TopBar.qml` muestra un indicador informativo ("Escritorio 1"), no
+el estado real.
+
+**Camino técnico concreto.** KWin publica `org.kde.KWin` en
+`/VirtualDesktopManager` con `count`, `current` y la señal `currentChanged`. Es
+la fuente correcta: el shell debe **leerla y reflejarla**, no reimplementar los
+escritorios (regla: no duplicar funcionalidad). No implementado todavía; no hay
+evidencia in-guest de las propiedades en esta imagen.
+
+## 8. Notificaciones — IMPLEMENTADO
+
+Servidor D-Bus propio `org.freedesktop.Notifications` (`src/notifications.*`):
+`Notify`, `CloseNotification`, `GetCapabilities`, `GetServerInformation`,
+señales `NotificationClosed` y `ActionInvoked`. Verificado in-guest:
+
+```
+GetServerInformation → "ORION Shell", "ORION OS", "0.1.0", "1.2"
+GetCapabilities      → ["body", "persistence", "body-markup"]
+```
+
+El centro de notificaciones lista el modelo real, muestra el error del bus si no
+se registró y permite descartar de a una o todas.
+
+**Qué falta.** Popup transitorio (toast) al llegar una notificación y botones de
+acción a partir de `ActionInvoked` (la señal se emite; falta la UI de acciones).
+
+## 9. Controles rápidos — PARCIAL
+
+**Qué funciona.** Wi-Fi (`nmcli`), volumen/mute (`wpctl`/`pactl`), brillo
+(`brightnessctl` + lectura de `/sys/class/backlight`), resumen de batería. Toda
+acción devuelve el error real a `SystemStatus.lastError` y el control se
+deshabilita con el motivo cuando el backend no existe.
+
+**Qué falta.** En la imagen de laboratorio no están instalados
+`wpctl`/`pactl`/`brightnessctl`, así que volumen y brillo aparecen deshabilitados
+(comportamiento correcto, no simulado). Empaquetarlos es trabajo de imagen.
+
+## 10. Configuración del sistema — PENDIENTE
+
+No existe aplicación de ajustes propia. `systemsettings` pertenece a KDE y no se
+usa como escritorio. Nada que declarar como implementado.
+
+## 11. Bloqueo de pantalla — IMPLEMENTADO
+
+`LockScreen.qml` + `LockManager` + helper PAM setuid `/usr/bin/orion-lock`
+(instalado `4755 root:root`), servicio `/etc/pam.d/orion-lock`. El helper
+autentica **sólo** al usuario real (`getpwuid(getuid())`, contraseña por stdin,
+sin usuario por argumento). Con contraseña incorrecta PAM rechaza y se muestran
+los intentos fallidos. Sin helper, la UI declara que no hay autenticación
+disponible y ofrece cerrar sesión.
+
+## 12. Cierre de sesión — IMPLEMENTADO
+
+`SessionManager::logout()` delega en systemd/logind con una allowlist de verbos
+fijos (`systemctl`), nunca con texto del usuario. El error real se muestra en el
+menú de sesión.
+
+## 13. Reinicio y apagado — IMPLEMENTADO
+
+`SessionManager::reboot()` / `powerOff()` por la misma allowlist. Errores reales
+expuestos en la UI.
+
+## 14. Resolución adaptable y escalado — IMPLEMENTADO (deuda de cobertura)
+
+`Theme.qml` deriva **toda** la geometría de `outputWidth/outputHeight` con
+`uiScale` (acotada 0.75–1.6) y `scale()`. `Main.qml` reaplica los tokens y
+reconfigura las cinco superficies en cada cambio de modo. Medido in-guest:
+
+| Output | Top Bar | Dock | Escala |
+|---|---|---|---|
+| 1280x800 | 34 px | 72 px (56+2×8) | 1.00 |
+| 1024x768 | 28 px | 57 px | 0.80 |
+| 1920x1080 | 46 px | 98 px (76+2×11) | 1.35 |
+| 640x480 | 28 px | 56 px (44+2×6) | 0.75 (piso) |
+
+El 640×480 no era una limitación del shell: con `-device virtio-vga` el firmware
+fija el modo VGA y el guest no ve más que ese modo; con
+`virtio-gpu-pci,edid=on,xres=1280,yres=800` el kernel publica 1280x800
+(`docs/roadmap/LAB-CONFIG-REFERENCIA.md`).
+
+**Evidencia nueva (2026-12-02).** El binario acepta `--screenshot <dir>`: dibuja
+el escritorio con el backend software de Qt y guarda un PNG por superficie
+(`grabWindow()`), sin compositor ni GPU. Con Xvfb como output real se midió la
+geometría a tres resoluciones, y el layout la siguió:
+
+```
+1280x800 : desktop 1280x800 · top-bar 1280x34 · dock 1280x72
+1024x768 : desktop 1024x768 · top-bar 1024x28 · dock 1024x57
+1920x1080: desktop 1920x1080 · top-bar 1920x46 · dock 1920x98
+```
+
+PNG en `docs/evidence/desktop-mvp/menu-orion/` (prefijo `<res>-`).
+
+**Deuda restante.** El escalado fraccional de Qt (`QT_SCALE_FACTOR`) no se
+ejercita; y las capturas de Xvfb no sustituyen a la del framebuffer del guest.
+
+## 15. Identidad visual y sistema de diseño — IMPLEMENTADO (entrega 2026-12-02)
+
+**Tokens** (`Theme.qml`): paleta de marca y de escritorio (midnight, deepSpace,
+electricBlue, iceCyan, orionViolet, text, muted, danger, superficies, hover,
+active, divider), tipografía (`fontFamily` = Inter → Noto Sans → DejaVu Sans,
+escala Xs…Xl derivada de `uiScale`) y **iconografía semántica única**
+(`Theme.glyph.apps/menu/search/network/audio/muted/battery/charging/bell/power/
+orion/favorite/close/chevron/check/brightness/workspace`).
+
+**Componentes compartidos** (tipos del módulo `Orion.Shell`, registrados por
+nombre de archivo, sin import circular):
+
+| Componente | Rol |
+|---|---|
+| `OrionSurface.qml` | fondo/radio/borde único de todo panel flotante |
+| `OrionIcon.qml` | icono real del `.desktop` con fallback a glifo |
+| `OrionIconButton.qml` | botón-icono con hover, badge y clic secundario |
+| `OrionStatusPill.qml` | indicador de estado atenuado cuando no hay backend |
+| `OrionTextField.qml` | campo de texto con foco azul |
+| `OrionMenuRow.qml` | fila de menú con motivo cuando está deshabilitada |
+| `OrionSliderRow.qml` | control continuo (volumen/brillo) con detalle |
+| `OrionChip.qml` | chip de categoría/filtro |
+
+**Aplicación.** Los nueve archivos de panel usan estos tipos; se eliminaron las
+cinco copias locales (`IconButton`, `StatusPill`, `DockButton`, `SliderRow`,
+`MenuAction`). `tests/unit/test_design_system.py` falla si reaparecen copias, si
+un panel vuelve a escribir un glifo de estado a mano o si un componente fija
+píxeles absolutos.
+
+**Deuda.** La fuente Inter no está empaquetada en la imagen: el sistema cae a
+Noto/DejaVu. La hoja de estilo de `QtQuick.Controls` (botones y deslizadores
+nativos) sigue siendo la de la plataforma; unificar `Button`/`Slider` con la
+paleta ORION es la siguiente pasada de identidad.
+
+---
+
+## Bloqueos declarados (con causa)
+
+1. **Indicador de apps en ejecución y lista de ventanas** — Wayland no ofrece al
+   shell una fuente de verdad para enumerar superficies ajenas; la alternativa
+   es scripting de KWin por D-Bus (no implementada, ver #6).
+2. **Controles de audio y brillo activos en el laboratorio** — faltan los
+   binarios `wpctl`/`pactl`/`brightnessctl` en la imagen; los controles se
+   deshabilitan con el motivo en pantalla.
+3. **Greeter/login gráfico** — la imagen no tiene display-manager: la sesión
+   entra por `orion-graphical.target` y `orion.desktop` es la única sesión
+   Wayland ofrecida.
+
+## Evidencia y verificación
+
+- `python .jarvis/scripts/verify-fast.py` → 7 módulos, 113 tests (contrato del
+  Desktop MVP, dock, sistema de diseño, menú, layer surfaces, sesión, escritorio).
+- `python -m unittest discover tests` → **`Ran 216 tests`, `OK (skipped=10)`**
+  (75 s en el host Windows). `tests/unit/test_lab.py` simula arranques de QEMU
+  con `sleep` y tarda ~50 s: con un timeout por módulo menor aparece como
+  "timeout" aunque termine bien. `suite-by-module.py` sirve para aislar uno
+  concreto con un límite holgado.
+- `tests/cpp/test_applauncher.cpp` → 31 comprobaciones funcionales del lanzador
+  contra `.desktop` de prueba (categorías, ranking, favoritos, persistencia,
+  allowlist). Ejecutado con `bash tools/testing/orion-desktop-cpp-tests.sh`.
+- `bash .jarvis/scripts/orion-shell-build.sh` → `BUILD_EXIT=0`,
+  `SMOKE=PASS (vivo y con superficies)` con 5 superficies y ninguna advertencia
+  QML.
+- `bash tools/testing/orion-shell-screenshots.sh` y
+  `...-screenshots-res.sh` → PNG a 800×800, 1280×800, 1024×768 y 1920×1080 en
+  `docs/evidence/desktop-mvp/menu-orion/`.
+- `python tools/testing/validate_repo.py` → 7/7 categorías.
+- Capturas y sondas in-guest previas: `docs/evidence/desktop-mvp/{1280x800,
+  1024x768,dock-favs,dock-favs-1280,edid-test,geo-1280}/`.

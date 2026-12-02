@@ -168,7 +168,9 @@ class QmlNoHardcodedGeometryTest(unittest.TestCase):
     def test_panels_use_theme_tokens(self):
         pattern = re.compile(r"\bwidth:\s*(\d{3,})\b")
         for name in ("QuickSettings.qml", "NotificationCenter.qml", "LockScreen.qml",
-                     "TopBar.qml", "Dock.qml", "Launcher.qml", "SessionMenu.qml"):
+                     "TopBar.qml", "Dock.qml", "Launcher.qml", "SessionMenu.qml",
+                     "OrionPanel.qml", "OrionSurface.qml", "OrionIconButton.qml",
+                     "OrionMenuRow.qml", "OrionChip.qml", "OrionTextField.qml"):
             text = read(SHELL / name)
             offenders = pattern.findall(text)
             self.assertEqual(offenders, [], f"{name} tiene anchos fijos: {offenders}")

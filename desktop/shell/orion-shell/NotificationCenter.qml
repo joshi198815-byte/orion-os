@@ -6,17 +6,17 @@ import Orion.Shell
 // La lista sale del servidor D-Bus propio (org.freedesktop.Notifications). Si el
 // servicio no pudo registrarse, el panel lo dice con el error real del bus en
 // lugar de mostrar una lista vacia como si no hubiera notificaciones.
-Rectangle {
+OrionSurface {
     id: center
 
     signal closeRequested()
 
     width: Theme.sidePanelWidth
-    height: Math.min(column.height + Theme.spacingL * 2, Theme.sidePanelMaxHeight)
-    radius: Theme.panelRadius
-    color: Theme.panelBackground
-    border.width: 1
-    border.color: Theme.divider
+    height: Math.min(column.implicitHeight + Theme.spacingL * 2, Theme.sidePanelMaxHeight)
+    // La altura de la lista se calcula de forma independiente al Column para no
+    // crear un binding circular.
+    readonly property int listHeight: Math.min(Theme.scale(360),
+        Math.max(Theme.rowHeight, Notifications.count * (Theme.rowHeight + Theme.spacingS)))
 
     Column {
         id: column
@@ -26,40 +26,36 @@ Rectangle {
         anchors.margins: Theme.spacingL
         spacing: Theme.spacingM
 
-        Row {
+        Item {
             width: parent.width
-            spacing: Theme.spacingS
+            height: Theme.rowHeight
 
             Text {
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
                 text: qsTr("Notificaciones")
                 color: Theme.text
                 font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeM
+                font.pixelSize: Theme.titleSize
                 font.bold: true
-                anchors.verticalCenter: parent.verticalCenter
             }
-            Item { width: Math.max(0, parent.width - 190); height: 1 }
-            Text {
-                text: qsTr("limpiar")
-                visible: Notifications.count > 0
-                color: Theme.muted
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeXs
+
+            Row {
+                anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                MouseArea {
-                    anchors.fill: parent
-                    onClicked: Notifications.dismissAll()
+                spacing: Theme.spacingXs
+
+                OrionIconButton {
+                    visible: Notifications.count > 0
+                    glyph: Theme.glyph.close
+                    tooltip: qsTr("Limpiar todas")
+                    onActivated: Notifications.dismissAll()
                 }
-            }
-            Text {
-                text: qsTr("cerrar")
-                color: Theme.muted
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeXs
-                anchors.verticalCenter: parent.verticalCenter
-                MouseArea {
-                    anchors.fill: parent
-                    onClicked: center.closeRequested()
+
+                OrionIconButton {
+                    glyph: Theme.glyph.close
+                    tooltip: qsTr("Cerrar")
+                    onActivated: center.closeRequested()
                 }
             }
         }
@@ -77,7 +73,7 @@ Rectangle {
         Text {
             width: parent.width
             visible: Notifications.available && Notifications.count === 0
-            text: qsTr("Sin notificaciones. El servicio %1 esta registrado en el bus de sesion.")
+            text: qsTr("Sin notificaciones. El servicio %1 está registrado en el bus de sesión.")
                   .arg("org.freedesktop.Notifications")
             color: Theme.muted
             wrapMode: Text.WordWrap
@@ -88,10 +84,11 @@ Rectangle {
         ListView {
             id: list
             width: parent.width
-            height: Math.min(contentHeight, Math.round(Theme.sidePanelMaxHeight * 0.62))
+            height: Notifications.count > 0 ? center.listHeight : 0
             clip: true
             spacing: Theme.spacingS
             model: Notifications
+            boundsBehavior: Flickable.StopAtBounds
 
             delegate: Rectangle {
                 required property int index
@@ -101,7 +98,7 @@ Rectangle {
                 required property int urgency
 
                 width: list.width
-                height: itemColumn.height + Theme.spacingM
+                height: itemColumn.implicitHeight + Theme.spacingM
                 radius: Theme.cornerRadius
                 color: urgency >= 2 ? Theme.activeFill : Theme.deepSpace
                 border.width: 1

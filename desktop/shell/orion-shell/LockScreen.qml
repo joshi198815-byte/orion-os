@@ -29,6 +29,13 @@ Rectangle {
         width: Math.min(Theme.scale(420), parent.width - Theme.spacingL * 4)
         spacing: Theme.spacingM
 
+        OrionIcon {
+            anchors.horizontalCenter: parent.horizontalCenter
+            size: Theme.scale(40)
+            glyph: Theme.glyph.orion
+            color: Theme.iceCyan
+        }
+
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             text: Qt.formatDateTime(clock.now, "HH:mm")
@@ -48,29 +55,14 @@ Rectangle {
 
         Item { width: 1; height: Theme.spacingM }
 
-        Rectangle {
+        OrionTextField {
+            id: passwordField
             width: parent.width
             height: Theme.scale(46)
-            radius: Theme.cornerRadius
-            color: Theme.deepSpace
-            border.width: 1
-            border.color: passwordField.activeFocus ? Theme.electricBlue : Theme.divider
-
-            TextField {
-                id: passwordField
-                anchors.fill: parent
-                anchors.margins: 2
-                placeholderText: qsTr("Contraseña de la sesion")
-                echoMode: TextInput.Password
-                enabled: LockManager.available && !lockScreen.unlocking
-                color: Theme.text
-                placeholderTextColor: Theme.muted
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeM
-                selectByMouse: true
-                background: Item {}
-                onAccepted: lockScreen.attemptUnlock()
-            }
+            placeholderText: qsTr("Contraseña de la sesión")
+            echoMode: TextInput.Password
+            enabled: LockManager.available && !lockScreen.unlocking
+            onAccepted: lockScreen.attemptUnlock()
         }
 
         Row {
@@ -86,7 +78,7 @@ Rectangle {
             }
 
             Button {
-                text: qsTr("Cerrar sesion")
+                text: qsTr("Cerrar sesión")
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeS
                 onClicked: lockScreen.logoutRequested()
@@ -97,7 +89,7 @@ Rectangle {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             visible: !LockManager.available
-            text: qsTr("Bloqueo sin autenticacion disponible.\n%1").arg(LockManager.status)
+            text: qsTr("Bloqueo sin autenticación disponible.\n%1").arg(LockManager.status)
             color: Theme.danger
             wrapMode: Text.WordWrap
             font.family: Theme.fontFamily

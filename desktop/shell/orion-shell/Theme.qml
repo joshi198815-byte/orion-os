@@ -60,6 +60,7 @@ QtObject {
     readonly property int spacingS: Math.max(5, scale(8))
     readonly property int spacingM: Math.max(8, scale(12))
     readonly property int spacingL: Math.max(12, scale(20))
+    readonly property int spacingXl: Math.max(16, scale(28))
     readonly property int topBarHeight: Math.max(28, scale(34))
     readonly property int dockHeight: Math.max(44, scale(56))
     readonly property int cornerRadius: Math.max(6, scale(10))
@@ -67,6 +68,10 @@ QtObject {
     readonly property int iconSize: Math.max(14, scale(18))
     readonly property int dockItemSize: Math.max(30, scale(42))
     readonly property int dockMaxItems: outputWidth >= 1800 ? 10 : (outputWidth >= 1280 ? 8 : 6)
+    // Medidas semanticas de los componentes compartidos. Ningun panel debe
+    // inventar alturas de fila: usa estas.
+    readonly property int rowHeight: Math.max(28, scale(34))
+    readonly property int titleSize: Math.max(12, scale(14))
 
     // Paneles flotantes: nunca mas anchos que el output menos margenes.
     readonly property int launcherWidth: Math.min(scale(560), Math.max(320, outputWidth - spacingL * 2))
@@ -85,6 +90,31 @@ QtObject {
     // Movimiento: moderado, sin decoracion que cueste rendimiento.
     readonly property int animationFast: 120
     readonly property int animationBase: 180
+
+    // Iconografia oficial: un solo nombrado semantico para todo el escritorio.
+    // Son glifos de la pila sans del sistema (DejaVu/Noto los cubren), asi el
+    // shell no depende de una fuente de iconos instalada. Ningun panel debe
+    // escribir un glifo suelto: usa Theme.glyph.<nombre>.
+    readonly property QtObject glyph: QtObject {
+        readonly property string apps: "\u25A6"
+        readonly property string menu: "\u2261"
+        readonly property string search: "\u2315"
+        readonly property string network: "\u25B2"
+        readonly property string audio: "\u25B6"
+        readonly property string muted: "\u2715"
+        readonly property string battery: "\u25A0"
+        readonly property string charging: "\u26A1"
+        readonly property string bell: "\u25CF"
+        readonly property string power: "\u23FB"
+        readonly property string orion: "\u2726"
+        readonly property string favorite: "\u2605"
+        readonly property string favoriteOff: "\u2606"
+        readonly property string close: "\u2715"
+        readonly property string chevron: "\u203A"
+        readonly property string check: "\u2713"
+        readonly property string brightness: "\u25D1"
+        readonly property string workspace: "\u25A3"
+    }
 
     // Recursos de marca instalados por tools/graphical/install-graphical.sh
     readonly property string assetRoot: "file:///usr/share/orion/assets"

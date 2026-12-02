@@ -1,122 +1,294 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Layouts
 import Orion.Shell
 
-// ORION OS — centro de aplicaciones.
-// Panel de busqueda y resultados (spec visual §7): no es un clon del menu Inicio.
-// Los resultados salen exclusivamente de los .desktop reales del sistema.
-
-Rectangle {
+// ORION OS — MENU ORION (centro de aplicaciones).
+//
+// No es un clon del menu Inicio: es un panel de busqueda con categorias y
+// favoritos. Todo lo que muestra sale del modelo C++ AppLauncher, que solo
+// conoce los .desktop realmente instalados:
+//
+//   * busqueda con ranking (exacto > prefijo > contiene > palabra clave)
+//   * categorias derivadas de la clave Categories= de cada .desktop
+//   * favoritos = entradas fijadas, persistidas en el perfil del usuario
+//   * teclado: escribir busca, ↑/↓ mueve, Enter abre, Esc cierra
+//   * clic derecho fija o quita del dock (mismo almacen, sin duplicar estado)
+//
+// La altura del panel se calcula con alturas de partes independientes para no
+// crear un binding circular entre el Column y el ListView.
+OrionSurface {
     id: launcher
 
     signal closeRequested()
 
     property var results: []
+    property var categoryList: []
+    property var favoriteEntries: []
+    property string activeCategory: "todos"
 
-    // P1: ancho/alto derivados del output (Theme.launcherWidth / MaxHeight).
-    width: Theme.launcherWidth
-    height: Math.min(Theme.launcherMaxHeight,
-                     header.height + list.height + Theme.spacingL * 2)
-    radius: Theme.panelRadius
-    color: Theme.panelBackground
-    border.width: 1
-    border.color: Theme.divider
-    focus: true
+    function reloadCategories() {
+        categoryList = AppLauncherModel.categories();
+    }
 
     function refresh() {
-        results = AppLauncherModel.searchEntries(queryField.text);
+        results = AppLauncherModel.searchEntries(queryField.text, launcher.activeCategory, 60);
+        favoriteEntries = AppLauncherModel.favorites();
     }
+
+    function openItem(entry) {
+        if (!entry)
+            return;
+        AppLauncherModel.launch(entry.index);
+        launcher.closeRequested();
+    }
+
+    // Altura de la lista: funcion pura de la cantidad de resultados. Nunca se
+    // lee `list.height`, asi el Column no depende de su propio hijo.
+    readonly property int resultsHeight: Math.min(
+        Math.min(Theme.scale(300), Math.max(Theme.rowHeight,
+            Theme.outputHeight - Theme.topBarHeight - Theme.scale(300))),
+        Math.max(Theme.rowHeight,
+            launcher.results.length * (Theme.rowHeight + Theme.spacingXs)))
+    readonly property int favoritesHeight: (launcher.favoriteEntries.length > 0
+                                            && queryField.text === "")
+                                           ? Theme.rowHeight + Theme.spacingM : 0
+
+    width: Theme.launcherWidth
+    height: Math.min(Theme.launcherMaxHeight,
+                     contentColumn.implicitHeight + Theme.spacingL * 2)
+    focus: true
 
     onVisibleChanged: {
         if (visible) {
             queryField.text = "";
+            launcher.activeCategory = "todos";
+            reloadCategories();
             refresh();
             queryField.forceActiveFocus();
         }
     }
 
     Column {
-        id: layout
-        anchors.fill: parent
+        id: contentColumn
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
         anchors.margins: Theme.spacingL
         spacing: Theme.spacingM
 
+        // --- Marca + cierre ------------------------------------------------
         Item {
-            id: header
             width: parent.width
-            height: 34
+            height: Theme.rowHeight
 
-            TextField {
-                id: queryField
-                anchors.fill: parent
-                placeholderText: qsTr("Buscar aplicaciones…")
-                color: Theme.text
-                placeholderTextColor: Theme.muted
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeM
-                selectByMouse: true
-                background: Rectangle {
-                    radius: Theme.cornerRadius
-                    color: Theme.deepSpace
-                    border.width: 1
-                    border.color: queryField.activeFocus ? Theme.electricBlue : Theme.divider
+            Row {
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Theme.spacingS
+
+                OrionIcon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    size: Theme.iconSize
+                    glyph: Theme.glyph.orion
+                    color: Theme.iceCyan
                 }
-                onTextChanged: launcher.refresh()
-                onAccepted: {
-                    const row = list.currentIndex >= 0 && list.currentIndex < launcher.results.length
-                                ? list.currentIndex : 0;
-                    if (launcher.results.length > 0)
-                        AppLauncherModel.launch(launcher.results[row].index);
-                    launcher.closeRequested();
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: qsTr("Menú ORION")
+                    color: Theme.text
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.titleSize
+                    font.bold: true
+                    font.letterSpacing: 0.5
                 }
-                Keys.onDownPressed: {
-                    if (list.count > 0) {
-                        list.currentIndex = Math.min(list.count - 1, list.currentIndex + 1);
-                        list.positionViewAtIndex(list.currentIndex, ListView.Contain);
-                    }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: AppLauncherModel.count > 0
+                          ? qsTr("%1 aplicaciones").arg(AppLauncherModel.count) : ""
+                    color: Theme.muted
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSizeXs
                 }
-                Keys.onUpPressed: {
-                    if (list.count > 0) {
-                        list.currentIndex = Math.max(0, list.currentIndex - 1);
-                        list.positionViewAtIndex(list.currentIndex, ListView.Contain);
-                    }
-                }
-                Keys.onEscapePressed: launcher.closeRequested()
+            }
+
+            OrionIconButton {
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                glyph: Theme.glyph.close
+                tooltip: qsTr("Cerrar (Esc)")
+                onActivated: launcher.closeRequested()
             }
         }
 
+        // --- Busqueda ------------------------------------------------------
+        OrionTextField {
+            id: queryField
+            width: parent.width
+            height: Theme.rowHeight
+            placeholderText: qsTr("Buscar aplicaciones, acciones o categorías…")
+            onTextChanged: launcher.refresh()
+            onAccepted: {
+                const row = list.currentIndex >= 0 && list.currentIndex < launcher.results.length
+                            ? list.currentIndex : 0;
+                launcher.openItem(launcher.results[row]);
+            }
+            Keys.onDownPressed: {
+                if (list.count > 0) {
+                    list.currentIndex = Math.min(list.count - 1, list.currentIndex + 1);
+                    list.positionViewAtIndex(list.currentIndex, ListView.Contain);
+                }
+            }
+            Keys.onUpPressed: {
+                if (list.count > 0) {
+                    list.currentIndex = Math.max(0, list.currentIndex - 1);
+                    list.positionViewAtIndex(list.currentIndex, ListView.Contain);
+                }
+            }
+            Keys.onEscapePressed: launcher.closeRequested()
+        }
+
+        // --- Categorias ----------------------------------------------------
+        Flow {
+            id: chips
+            width: parent.width
+            spacing: Theme.spacingXs
+
+            Repeater {
+                model: launcher.categoryList
+
+                OrionChip {
+                    required property var modelData
+                    text: modelData.label + "  " + modelData.count
+                    selected: launcher.activeCategory === modelData.id
+                    onClicked: {
+                        launcher.activeCategory = modelData.id;
+                        launcher.refresh();
+                        queryField.forceActiveFocus();
+                    }
+                }
+            }
+        }
+
+        // --- Favoritos -----------------------------------------------------
+        Column {
+            width: parent.width
+            height: launcher.favoritesHeight
+            spacing: Theme.spacingXs
+
+            Text {
+                text: qsTr("FAVORITOS")
+                color: Theme.muted
+                font.family: Theme.fontFamily
+                font.pixelSize: Math.max(8, Theme.fontSizeXs - 1)
+                font.letterSpacing: 1.0
+            }
+
+            Row {
+                spacing: Theme.spacingXs
+
+                Repeater {
+                    model: launcher.favoriteEntries
+
+                    OrionIconButton {
+                        required property var modelData
+                        buttonSize: Theme.dockItemSize
+                        iconSource: modelData.icon !== "" && modelData.icon.charAt(0) === "/"
+                                    ? "file://" + modelData.icon : ""
+                        glyph: Theme.glyph.apps
+                        tooltip: modelData.name + qsTr(" · clic derecho: quitar")
+                        onActivated: launcher.openItem(modelData)
+                        onSecondaryActivated: {
+                            AppLauncherModel.unpinFromDock(modelData.id);
+                            launcher.refresh();
+                        }
+                    }
+                }
+            }
+        }
+
+        // --- Resultados ----------------------------------------------------
         ListView {
             id: list
             width: parent.width
-            height: Math.max(0, launcher.height - header.height - Theme.spacingL * 2 - Theme.spacingM)
+            height: launcher.resultsHeight
             clip: true
             model: launcher.results
             spacing: Theme.spacingXs
+            boundsBehavior: Flickable.StopAtBounds
+            currentIndex: launcher.results.length > 0 ? 0 : -1
 
             delegate: Rectangle {
+                id: rowItem
+                required property int index
                 required property var modelData
-                width: list.width
-                height: 44
-                radius: Theme.cornerRadius
-                color: itemHover.containsMouse ? Theme.hoverFill : "transparent"
 
-                Column {
+                width: list.width
+                height: Theme.rowHeight
+                radius: Theme.cornerRadius
+                color: (itemHover.containsMouse || list.currentIndex === rowItem.index)
+                       ? Theme.hoverFill : (modelData.pinned ? Theme.activeFill : "transparent")
+
+                OrionIcon {
+                    id: rowIcon
                     anchors.left: parent.left
                     anchors.leftMargin: Theme.spacingS
                     anchors.verticalCenter: parent.verticalCenter
+                    size: Theme.iconSize
+                    source: rowItem.modelData.icon !== ""
+                            && rowItem.modelData.icon.charAt(0) === "/"
+                            ? "file://" + rowItem.modelData.icon : ""
+                    glyph: Theme.glyph.apps
+                }
+
+                Column {
+                    anchors.left: rowIcon.right
+                    anchors.leftMargin: Theme.spacingS
+                    anchors.right: rowMeta.left
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 1
 
                     Text {
-                        text: modelData.name
+                        width: parent.width
+                        text: rowItem.modelData.name
                         color: Theme.text
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeM
+                        elide: Text.ElideRight
                     }
                     Text {
-                        text: modelData.comment
+                        width: parent.width
+                        visible: text !== ""
+                        text: rowItem.modelData.comment
                         color: Theme.muted
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeXs
-                        visible: text !== ""
+                        elide: Text.ElideRight
+                    }
+                }
+
+                Row {
+                    id: rowMeta
+                    anchors.right: parent.right
+                    anchors.rightMargin: Theme.spacingM
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: Theme.spacingXs
+
+                    Text {
+                        visible: rowItem.modelData.pinned
+                        text: Theme.glyph.favorite
+                        color: Theme.electricBlue
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeXs
+                    }
+
+                    Text {
+                        text: rowItem.modelData.categoryLabel
+                        color: Theme.muted
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Math.max(8, Theme.fontSizeXs - 1)
                     }
                 }
 
@@ -126,23 +298,32 @@ Rectangle {
                     hoverEnabled: true
                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                     onClicked: (mouse) => {
-                        // Clic derecho fija la entrada al dock (favoritos
-                        // persistidos en AppLauncher::pinToDock).
-                        if (mouse.button === Qt.RightButton)
-                            AppLauncherModel.pinToDock(parent.modelData.id);
-                        else {
-                            AppLauncherModel.launch(parent.modelData.index);
-                            launcher.closeRequested();
+                        // Clic derecho fija o quita del dock y de favoritos: es
+                        // el mismo almacen persistido, no un estado paralelo.
+                        if (mouse.button === Qt.RightButton) {
+                            if (parent.modelData.pinned)
+                                AppLauncherModel.unpinFromDock(parent.modelData.id);
+                            else
+                                AppLauncherModel.pinToDock(parent.modelData.id);
+                            launcher.refresh();
+                        } else {
+                            launcher.openItem(parent.modelData);
                         }
                     }
                 }
             }
+
+            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
         }
 
+        // Un solo mensaje, con el motivo real: si no hay .desktop instalados lo
+        // dice, y si la busqueda no encontro nada tambien.
         Text {
             width: parent.width
             visible: launcher.results.length === 0
-            text: qsTr("Sin resultados. Se buscan las entradas .desktop instaladas en el sistema.")
+            text: AppLauncherModel.count === 0
+                  ? qsTr("No hay entradas .desktop instaladas en el sistema.")
+                  : qsTr("Sin resultados para «%1» en esta categoría.").arg(queryField.text)
             color: Theme.muted
             wrapMode: Text.WordWrap
             font.family: Theme.fontFamily
@@ -151,7 +332,7 @@ Rectangle {
 
         Text {
             width: parent.width
-            text: qsTr("Enter abre · clic derecho fija al dock")
+            text: qsTr("↑↓ navegar · Enter abre · clic derecho fija al dock · Esc cierra")
             color: Theme.muted
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeXs

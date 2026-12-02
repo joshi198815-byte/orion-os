@@ -2,19 +2,44 @@
 
 #include <QDir>
 #include <QFileInfo>
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QPair>
 #include <QProcess>
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QTextStream>
+
+#include <algorithm>
 
 namespace {
 constexpr int kMaxEntries = 512;
 constexpr int kMaxExecLength = 512;
 constexpr int kMaxPinned = 12;
 constexpr int kMaxIdLength = 128;
+
+// Categorias canonicas del menu ORION. El orden de esta tabla es la prioridad:
+// una entrada con Categories=Utility;TextEditor;Development cae en Desarrollo.
+struct CategoryDef {
+    const char *xdg;
+    const char *id;
+    const char *label;
+};
+
+const CategoryDef kCategories[] = {
+    {"Development", "desarrollo", "Desarrollo"},
+    {"Graphics", "graficos", "Gráficos"},
+    {"Network", "internet", "Internet"},
+    {"AudioVideo", "multimedia", "Multimedia"},
+    {"Office", "oficina", "Oficina"},
+    {"System", "sistema", "Sistema"},
+    {"Settings", "ajustes", "Ajustes"},
+    {"Utility", "utilidades", "Utilidades"},
+    {"Game", "juegos", "Juegos"},
+    {"Education", "educacion", "Educación"},
+};
 } // namespace
 
 AppLauncher::AppLauncher(QObject *parent)
@@ -57,8 +82,10 @@ QVariant AppLauncher::data(const QModelIndex &index, int role) const
         return entry.exec;
     case IdRole:
         return entry.id;
+    case CategoryRole:
+        return canonicalCategory(entry);
     default:
-        return {};
+        return {};;
     }
 }
 
@@ -70,6 +97,7 @@ QHash<int, QByteArray> AppLauncher::roleNames() const
         {IconRole, "icon"},
         {ExecRole, "exec"},
         {IdRole, "id"},
+        {CategoryRole, "category"},
     };
 }
 
@@ -93,6 +121,8 @@ void AppLauncher::refresh()
 
     endResetModel();
     setScanning(false);
+    // La cantidad cambio (posiblemente): el menu muestra el total real.
+    emit countChanged();
     // Los favoritos se resuelven contra las entradas cargadas: si cambia el
     // conjunto de .desktop instalados, el dock tambien cambia.
     emit dockEntriesChanged();
@@ -160,6 +190,10 @@ AppLauncher::Entry AppLauncher::parseDesktopFile(const QString &path)
             entry.icon = value;
         else if (key == QStringLiteral("Exec"))
             entry.exec = sanitizeExec(value);
+        else if (key == QStringLiteral("Categories"))
+            entry.categories = value;
+        else if (key == QStringLiteral("Keywords"))
+            entry.keywords = value;
         else if (key == QStringLiteral("Type"))
             type = value;
         else if (key == QStringLiteral("NoDisplay") || key == QStringLiteral("Hidden"))
@@ -209,26 +243,143 @@ QStringList AppLauncher::filter(const QString &query) const
     return result;
 }
 
-QVariantList AppLauncher::searchEntries(const QString &query, int limit) const
+QVariantList AppLauncher::searchEntries(const QString &query, const QString &category,
+                                        int limit) const
 {
     const QString needle = query.trimmed();
-    QVariantList result;
-    for (int row = 0; row < m_entries.size() && result.size() < limit; ++row) {
+    const QString wanted = category.trimmed().toLower();
+    const bool filterCategory = !wanted.isEmpty() && wanted != QStringLiteral("todos");
+
+    // Relevancia: exacto > prefijo > contiene > palabra clave > id > comentario.
+    // Un favorito suma 5 para que quede por encima de un empate.
+    QList<QPair<int, int>> scored; // (score, row)
+    for (int row = 0; row < m_entries.size(); ++row) {
         const Entry &entry = m_entries.at(row);
-        const bool matches = needle.isEmpty() || entry.name.contains(needle, Qt::CaseInsensitive)
-            || entry.comment.contains(needle, Qt::CaseInsensitive)
-            || entry.id.contains(needle, Qt::CaseInsensitive);
-        if (!matches)
+        if (filterCategory && canonicalCategory(entry) != wanted)
             continue;
+
+        int score = 1;
+        if (!needle.isEmpty()) {
+            if (entry.name.compare(needle, Qt::CaseInsensitive) == 0)
+                score = 100;
+            else if (entry.name.startsWith(needle, Qt::CaseInsensitive))
+                score = 80;
+            else if (entry.name.contains(needle, Qt::CaseInsensitive))
+                score = 60;
+            else if (entry.keywords.contains(needle, Qt::CaseInsensitive))
+                score = 40;
+            else if (entry.id.contains(needle, Qt::CaseInsensitive))
+                score = 30;
+            else if (entry.comment.contains(needle, Qt::CaseInsensitive))
+                score = 20;
+            else
+                continue;
+            if (m_pinned.contains(entry.id, Qt::CaseInsensitive))
+                score += 5;
+        }
+        scored.append(qMakePair(score, row));
+    }
+
+    std::stable_sort(scored.begin(), scored.end(),
+                     [](const QPair<int, int> &a, const QPair<int, int> &b) {
+                         return a.first > b.first;
+                     });
+
+    QVariantList result;
+    for (const QPair<int, int> &item : scored) {
+        if (result.size() >= limit)
+            break;
+        const Entry &entry = m_entries.at(item.second);
+        const QString entryCategory = canonicalCategory(entry);
         result.append(QVariantMap{
-            {QStringLiteral("index"), row},
+            {QStringLiteral("index"), item.second},
             {QStringLiteral("id"), entry.id},
             {QStringLiteral("name"), entry.name},
             {QStringLiteral("comment"), entry.comment},
             {QStringLiteral("icon"), entry.icon},
+            {QStringLiteral("category"), entryCategory},
+            {QStringLiteral("categoryLabel"), categoryLabel(entryCategory)},
+            {QStringLiteral("pinned"), m_pinned.contains(entry.id, Qt::CaseInsensitive)},
+            {QStringLiteral("score"), item.first},
         });
     }
     return result;
+}
+
+QString AppLauncher::canonicalCategory(const Entry &entry)
+{
+    if (entry.categories.isEmpty())
+        return QStringLiteral("otras");
+
+    const QStringList tokens =
+        entry.categories.split(QLatin1Char(';'), Qt::SkipEmptyParts);
+    for (const CategoryDef &def : kCategories) {
+        for (const QString &token : tokens) {
+            if (token.compare(QLatin1String(def.xdg), Qt::CaseInsensitive) == 0)
+                return QString::fromLatin1(def.id);
+        }
+    }
+    return QStringLiteral("otras");
+}
+
+QString AppLauncher::categoryLabel(const QString &id)
+{
+    for (const CategoryDef &def : kCategories) {
+        if (id == QLatin1String(def.id))
+            return QString::fromUtf8(def.label);
+    }
+    return QStringLiteral("Otras");
+}
+
+QVariantList AppLauncher::categories() const
+{
+    QHash<QString, int> counts;
+    for (const Entry &entry : m_entries)
+        counts[canonicalCategory(entry)] += 1;
+
+    QVariantList result;
+    result.append(QVariantMap{{QStringLiteral("id"), QStringLiteral("todos")},
+                              {QStringLiteral("label"), QStringLiteral("Todas")},
+                              {QStringLiteral("count"), int(m_entries.size())}});
+
+    for (const CategoryDef &def : kCategories) {
+        const QString id = QString::fromLatin1(def.id);
+        const int count = counts.value(id);
+        if (count <= 0)
+            continue;
+        result.append(QVariantMap{{QStringLiteral("id"), id},
+                                  {QStringLiteral("label"), QString::fromUtf8(def.label)},
+                                  {QStringLiteral("count"), count}});
+    }
+
+    const int other = counts.value(QStringLiteral("otras"));
+    if (other > 0) {
+        result.append(QVariantMap{{QStringLiteral("id"), QStringLiteral("otras")},
+                                  {QStringLiteral("label"), QStringLiteral("Otras")},
+                                  {QStringLiteral("count"), other}});
+    }
+    return result;
+}
+
+QVariantList AppLauncher::favorites() const
+{
+    QVariantList result;
+    // Mismo almacen y misma resolucion que el dock: no se duplica la logica.
+    const QVariantList pinned = dockEntries();
+    for (const QVariant &value : pinned) {
+        QVariantMap item = value.toMap();
+        const int row = item.value(QStringLiteral("index")).toInt();
+        if (row >= 0 && row < m_entries.size())
+            item.insert(QStringLiteral("category"), canonicalCategory(m_entries.at(row)));
+        item.insert(QStringLiteral("pinned"), true);
+        result.append(item);
+    }
+    return result;
+}
+
+bool AppLauncher::togglePin(const QString &id)
+{
+    return isPinned(id) ? unpinFromDock(id) : pinToDock(id);
 }
 
 // --- Dock: favoritos fijados ------------------------------------------------

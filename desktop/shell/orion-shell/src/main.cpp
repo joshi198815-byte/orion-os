@@ -18,6 +18,8 @@
 #include <QtQml/qqml.h>
 
 #include <QDir>
+#include <QImage>
+#include <QQuickWindow>
 #include <QScreen>
 #include <QTimer>
 #include <QWindow>
@@ -120,6 +122,39 @@ bool isWaylandSession()
     return type.isEmpty() || type == "wayland";
 }
 
+// --- Modo captura (--screenshot <dir>) --------------------------------------
+//
+// Dibuja el escritorio con el backend de Qt (software si no hay GPU) y guarda un
+// PNG por superficie visible. Sirve para tener evidencia visual del shell sin
+// arrancar QEMU ni el compositor, y por tanto para verificar la interfaz en CI.
+// No sustituye a la captura del framebuffer del guest: es el mismo QML, el mismo
+// árbol de escena y el mismo layout, sin scanout.
+void grabSurfaces(const QString &directory, const QString &tag)
+{
+    const QList<QWindow *> windows = QGuiApplication::topLevelWindows();
+    for (QWindow *window : windows) {
+        auto *quick = qobject_cast<QQuickWindow *>(window);
+        if (!quick || !quick->isVisible())
+            continue;
+        const QImage frame = quick->grabWindow();
+        if (frame.isNull())
+            continue;
+        QString name = window->title().toLower();
+        name.replace(QLatin1Char(' '), QLatin1Char('-'));
+        const QString path = directory + QLatin1Char('/') + tag + QLatin1Char('-') + name
+                             + QStringLiteral(".png");
+        diag("captura %s %dx%d guardada=%d\n", path.toLocal8Bit().constData(),
+             frame.width(), frame.height(), frame.save(path) ? 1 : 0);
+    }
+}
+
+void setRootFlag(QQmlApplicationEngine *engine, const char *name, bool value)
+{
+    if (engine->rootObjects().isEmpty())
+        return;
+    engine->rootObjects().first()->setProperty(name, value);
+}
+
 // Devuelve -1 si no hay comando de control, o el exit code del envio.
 int runControlCommand(int argc, char *argv[])
 {
@@ -150,6 +185,15 @@ int main(int argc, char *argv[])
 {
     if (const int controlExit = runControlCommand(argc, argv); controlExit >= 0)
         return controlExit;
+
+    // Modo captura: se lee antes de crear la aplicación y se usa al final.
+    QString screenshotDir;
+    for (int i = 1; i + 1 < argc; ++i) {
+        if (std::strcmp(argv[i], "--screenshot") == 0) {
+            screenshotDir = QString::fromLocal8Bit(argv[i + 1]);
+            break;
+        }
+    }
 
     // El shell nunca corre como root: la sesion grafica es de usuario.
 #ifdef Q_OS_UNIX
@@ -241,6 +285,36 @@ int main(int argc, char *argv[])
                                                             : QStringLiteral("sin helper PAM")),
                            1, 15000);
     });
+
+    if (!screenshotDir.isEmpty()) {
+        QDir().mkpath(screenshotDir);
+        diag("modo captura en %s\n", screenshotDir.toLocal8Bit().constData());
+
+        QTimer::singleShot(1500, &app, [screenshotDir]() {
+            grabSurfaces(screenshotDir, QStringLiteral("01-escritorio"));
+        });
+        QTimer::singleShot(1800, &app, [&engine]() {
+            setRootFlag(&engine, "launcherOpen", true);
+        });
+        QTimer::singleShot(2800, &app, [screenshotDir]() {
+            grabSurfaces(screenshotDir, QStringLiteral("02-menu-orion"));
+        });
+        QTimer::singleShot(3100, &app, [&engine]() {
+            setRootFlag(&engine, "launcherOpen", false);
+            setRootFlag(&engine, "quickSettingsOpen", true);
+        });
+        QTimer::singleShot(3800, &app, [screenshotDir]() {
+            grabSurfaces(screenshotDir, QStringLiteral("03-controles-rapidos"));
+        });
+        QTimer::singleShot(4100, &app, [&engine]() {
+            setRootFlag(&engine, "quickSettingsOpen", false);
+            setRootFlag(&engine, "sessionMenuOpen", true);
+        });
+        QTimer::singleShot(4700, &app, [screenshotDir]() {
+            grabSurfaces(screenshotDir, QStringLiteral("04-menu-sesion"));
+            QCoreApplication::quit();
+        });
+    }
 
     return app.exec();
 }

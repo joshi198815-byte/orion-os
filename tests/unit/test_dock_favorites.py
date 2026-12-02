@@ -84,7 +84,12 @@ class DockQmlTest(unittest.TestCase):
 
     def test_fijado_y_desfijado_con_mouse(self):
         self.assertIn("AppLauncherModel.unpinFromDock(", self.dock)
-        self.assertIn("acceptedButtons: Qt.LeftButton | Qt.RightButton", self.dock)
+        self.assertIn("onSecondaryActivated", self.dock)
+        # El area que separa clic izquierdo (lanzar) de derecho (quitar) vive en
+        # el componente compartido OrionIconButton; antes era un DockButton
+        # copiado dentro de Dock.qml.
+        button = read(SHELL / "OrionIconButton.qml")
+        self.assertIn("acceptedButtons: Qt.LeftButton | Qt.RightButton", button)
 
     def test_ancho_nunca_cero(self):
         # Sigue vigente: una superficie layer-shell con ancho 0 cierra la sesion.
