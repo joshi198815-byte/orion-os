@@ -38,6 +38,10 @@ qt_add_executable(orion-shell
     src/virtualdesktops.cpp
     src/kwindesktops.h
     src/kwindesktops.cpp
+    src/windowtracker.h
+    src/windowtracker.cpp
+    src/kwinwindows.h
+    src/kwinwindows.cpp
     src/notifications.h
     src/notifications.cpp
     src/lockmanager.h
@@ -106,6 +110,11 @@ else()
 endif()
 
 install(TARGETS orion-shell RUNTIME DESTINATION bin)
+
+# Script de KWin que publica las ventanas reales al shell. Se instala en disco
+# porque el shell lo carga por D-Bus al arrancar (loadScript necesita una ruta
+# real): share/orion/kwin/orion-windows/{metadata.json,contents/code/main.js}.
+install(DIRECTORY kwin/orion-windows DESTINATION share/orion/kwin)
 
 # --- Helper de autenticacion del bloqueo de pantalla -------------------------
 # Se compila SOLO si libpam esta disponible. Sin el, el shell arranca igual y

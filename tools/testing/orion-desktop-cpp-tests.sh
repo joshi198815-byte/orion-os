@@ -70,4 +70,38 @@ if [ "$RUN3" -ne 0 ]; then
     echo "RESULTADO=FALLO (test-virtualdesktops-dbus)"
     exit "$RUN3"
 fi
+# Seguimiento de ventanas del Dock: logica pura (sin bus).
+QT_QPA_PLATFORM=offscreen HOME=/tmp ./test-windowtracker
+RUN4=$?
+echo "TEST_EXIT_WINDOWS=$RUN4"
+if [ "$RUN4" -ne 0 ]; then
+    echo "RESULTADO=FALLO (test-windowtracker)"
+    exit "$RUN4"
+fi
+
+# Ventanas por D-Bus: KWin simulado en un bus privado (loadScript/start,
+# activateWindow, Script.run y eventos del script hacia org.orion.WindowTracker).
+if command -v dbus-run-session >/dev/null 2>&1; then
+    QT_QPA_PLATFORM=offscreen HOME=/tmp dbus-run-session -- ./test-kwinwindows-dbus
+    RUN5=$?
+else
+    QT_QPA_PLATFORM=offscreen HOME=/tmp ./test-kwinwindows-dbus
+    RUN5=$?
+fi
+echo "TEST_EXIT_WINDOWS_DBUS=$RUN5"
+if [ "$RUN5" -ne 0 ]; then
+    echo "RESULTADO=FALLO (test-kwinwindows-dbus)"
+    exit "$RUN5"
+fi
+
+# Publicador real de KWin: se evalua el main.js del script en un motor JS con
+# los globals del compositor simulados (sin QEMU ni KWin vivo).
+QT_QPA_PLATFORM=offscreen HOME=/tmp ./test-kwin-script-provider \
+    "$SHELL_DIR/kwin/orion-windows/contents/code/main.js"
+RUN6=$?
+echo "TEST_EXIT_KWIN_SCRIPT=$RUN6"
+if [ "$RUN6" -ne 0 ]; then
+    echo "RESULTADO=FALLO (test-kwin-script-provider)"
+    exit "$RUN6"
+fi
 echo "RESULTADO=PASS"

@@ -23,6 +23,10 @@ class AppLauncher : public QAbstractListModel
     // Favoritos fijados al dock. Lista ordenada de mapas
     // {index, id, name, icon, exec}; vacia si nada de lo fijado esta instalado.
     Q_PROPERTY(QVariantList dockEntries READ dockEntries NOTIFY dockEntriesChanged)
+    // Candidatos de app_id de TODO lo fijado, en una sola lista plana. El dock
+    // la usa como `WindowTracker.excludedApps`: una app fijada no se repite en
+    // la zona de "abiertas".
+    Q_PROPERTY(QStringList pinnedAppIds READ pinnedAppIds NOTIFY dockEntriesChanged)
 
 public:
     enum Roles {
@@ -66,6 +70,7 @@ public:
     // Dock: favoritos fijados. Solo se pueden fijar entradas ya cargadas del
     // sistema (allowlist por construccion, igual que launchExec).
     QVariantList dockEntries() const;
+    QStringList pinnedAppIds() const;
     Q_INVOKABLE bool pinToDock(const QString &id);
     Q_INVOKABLE bool unpinFromDock(const QString &id);
     Q_INVOKABLE bool isPinned(const QString &id) const;
@@ -85,6 +90,7 @@ private:
         QString exec;
         QString categories; // valor crudo de Categories=
         QString keywords;   // valor crudo de Keywords=
+        QString wmClass;    // valor crudo de StartupWMClass=
     };
 
     void setScanning(bool value);

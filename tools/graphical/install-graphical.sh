@@ -166,6 +166,21 @@ install_session_files() {
             printf '[Desktop Entry]\nName=ORION Shell\nType=Service\nX-Plasma-API=javascript\nX-Plasma-MainScript=code/main.js\n' \
                 >"$R/usr/share/kwin/scripts/orion-shell/metadata.desktop"
         fi
+        # Publicador de ventanas del Dock: el shell lo carga con
+        # org.kde.KWin.Scripting.loadScript y KWin le avisa por D-Bus cada alta,
+        # cambio, activacion y cierre. Se instala en la ruta que busca el backend
+        # (KWinWindowsBackend::scriptPath).
+        local windows_src="$REPO_ROOT/desktop/shell/orion-shell/kwin/orion-windows"
+        if [ -f "$windows_src/metadata.json" ] && [ -f "$windows_src/contents/code/main.js" ]; then
+            install -d -m 0755 "$R/usr/share/orion/kwin/orion-windows/contents/code"
+            install -m 0644 "$windows_src/metadata.json" \
+                "$R/usr/share/orion/kwin/orion-windows/metadata.json"
+            install -m 0644 "$windows_src/contents/code/main.js" \
+                "$R/usr/share/orion/kwin/orion-windows/contents/code/main.js"
+            log "publicador de ventanas instalado en /usr/share/orion/kwin/orion-windows"
+        else
+            log "aviso: falta el publicador de ventanas del Dock ($windows_src)"
+        fi
     fi
     return 0
 }

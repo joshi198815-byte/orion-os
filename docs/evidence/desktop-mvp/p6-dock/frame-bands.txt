@@ -1,0 +1,13 @@
+FB=1280x800
+row=  0 colors=   2 distinto_del_centro= 89 muestra=#010101
+row=  2 colors=   2 distinto_del_centro= 89 muestra=#010101
+row= 10 colors=   2 distinto_del_centro= 89 muestra=#010101
+row= 17 colors=   2 distinto_del_centro=103 muestra=#010101
+row= 20 colors=   2 distinto_del_centro=103 muestra=#010101
+row= 25 colors=   2 distinto_del_centro=103 muestra=#010101
+row= 33 colors=   2 distinto_del_centro= 91 muestra=#010101
+row= 34 colors=   2 distinto_del_centro= 91 muestra=#010101
+row= 36 colors=   2 distinto_del_centro= 91 muestra=#010101
+row= 40 colors=   2 distinto_del_centro= 91 muestra=#010101
+row= 60 colors=   2 distinto_del_centro= 75 muestra=#010101
+TOPBAR_HEIGHT_EXPECTED=34 (Theme.topBarHeight en QML)

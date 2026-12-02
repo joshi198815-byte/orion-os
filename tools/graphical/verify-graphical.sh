@@ -59,6 +59,8 @@ check "icono del shell orion"         exists  "$R/usr/share/icons/hicolor/256x25
 check "splash de arranque instalado"  exists  "$R/usr/share/orion/assets/boot/ORION_OS_Boot_Splash_1920x1080.png"
 check "fondo 1920x1080 instalado"     exists  "$R/usr/share/orion/assets/wallpapers/ORION_OS_Wallpaper_1920x1080.jpg"
 check "conteo de assets registrado"   conf_has "$R/etc/orion/graphical-install.conf" ORION_GRAPHICAL_ASSETS
+check "publicador de ventanas del Dock" exists "$R/usr/share/orion/kwin/orion-windows/contents/code/main.js"
+check "metadata del publicador"        exists "$R/usr/share/orion/kwin/orion-windows/metadata.json"
 
 # Todo asset declarado en el mapa debe existir en el rootfs (sin excepciones).
 if [ -f "$ASSET_MAP" ]; then

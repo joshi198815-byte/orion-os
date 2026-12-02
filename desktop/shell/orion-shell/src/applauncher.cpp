@@ -194,6 +194,8 @@ AppLauncher::Entry AppLauncher::parseDesktopFile(const QString &path)
             entry.categories = value;
         else if (key == QStringLiteral("Keywords"))
             entry.keywords = value;
+        else if (key == QStringLiteral("StartupWMClass"))
+            entry.wmClass = value;
         else if (key == QStringLiteral("Type"))
             type = value;
         else if (key == QStringLiteral("NoDisplay") || key == QStringLiteral("Hidden"))
@@ -460,6 +462,26 @@ bool AppLauncher::savePinned() const
     return file.commit();
 }
 
+namespace {
+// Candidatos de app_id de una entrada .desktop: el nombre de archivo
+// (org.kde.dolphin) y el StartupWMClass (dolphin) pueden no coincidir con el
+// app_id que publica el compositor; appIdMatches() tolera las dos formas.
+QStringList candidatesFor(const QString &id, const QString &wmClass)
+{
+    QStringList candidates;
+    const QStringList source = {wmClass, id};
+    for (const QString &raw : source) {
+        QString value = raw.trimmed().toLower();
+        if (value.endsWith(QLatin1String(".desktop")))
+            value.chop(8);
+        if (value.isEmpty() || candidates.contains(value))
+            continue;
+        candidates.append(value);
+    }
+    return candidates;
+}
+} // namespace
+
 QVariantList AppLauncher::dockEntries() const
 {
     QVariantList result;
@@ -474,7 +496,23 @@ QVariantList AppLauncher::dockEntries() const
             {QStringLiteral("name"), entry.name},
             {QStringLiteral("icon"), entry.icon},
             {QStringLiteral("exec"), entry.exec},
+            {QStringLiteral("appIds"), candidatesFor(entry.id, entry.wmClass)},
         });
+    }
+    return result;
+}
+
+QStringList AppLauncher::pinnedAppIds() const
+{
+    QStringList result;
+    const QVariantList entries = dockEntries();
+    for (const QVariant &value : entries) {
+        const QStringList candidates =
+            value.toMap().value(QStringLiteral("appIds")).toStringList();
+        for (const QString &candidate : candidates) {
+            if (!result.contains(candidate))
+                result.append(candidate);
+        }
     }
     return result;
 }

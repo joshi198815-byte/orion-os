@@ -48,3 +48,33 @@ add_executable(test-virtualdesktops-dbus
 )
 target_include_directories(test-virtualdesktops-dbus PRIVATE ${ORION_SHELL_DIR}/src)
 target_link_libraries(test-virtualdesktops-dbus PRIVATE Qt6::Core Qt6::DBus)
+
+# Seguimiento de ventanas del Dock: logica del modelo (QtCore) e integracion con
+# el KWin simulado por D-Bus (kwinwindows.cpp solo entra en el binario del bus).
+add_executable(test-windowtracker
+    test_windowtracker.cpp
+    ${ORION_SHELL_DIR}/src/windowtracker.cpp
+    ${ORION_SHELL_DIR}/src/windowtracker.h
+)
+target_include_directories(test-windowtracker PRIVATE ${ORION_SHELL_DIR}/src)
+target_link_libraries(test-windowtracker PRIVATE Qt6::Core)
+
+add_executable(test-kwinwindows-dbus
+    test_kwinwindows_dbus.cpp
+    ${ORION_SHELL_DIR}/src/windowtracker.cpp
+    ${ORION_SHELL_DIR}/src/windowtracker.h
+    ${ORION_SHELL_DIR}/src/kwinwindows.cpp
+    ${ORION_SHELL_DIR}/src/kwinwindows.h
+)
+target_include_directories(test-kwinwindows-dbus PRIVATE ${ORION_SHELL_DIR}/src)
+target_link_libraries(test-kwinwindows-dbus PRIVATE Qt6::Core Qt6::DBus)
+
+# Publicador de ventanas: se evalua el main.js REAL del script de KWin en un
+# QJSEngine con los globals del compositor instrumentados (workspace, callDBus,
+# readConfig, print). Verifica el payload y que no haya sondeo.
+find_package(Qt6 6.4 REQUIRED COMPONENTS Qml)
+
+add_executable(test-kwin-script-provider test_kwin_script_provider.cpp)
+target_link_libraries(test-kwin-script-provider PRIVATE Qt6::Core Qt6::Qml)
+target_compile_definitions(test-kwin-script-provider PRIVATE
+    ORION_KWIN_SCRIPT="${ORION_SHELL_DIR}/kwin/orion-windows/contents/code/main.js")

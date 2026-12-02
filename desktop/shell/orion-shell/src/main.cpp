@@ -41,7 +41,9 @@
 #include "shellbridge.h"
 #include "systemstatus.h"
 #include "kwindesktops.h"
+#include "kwinwindows.h"
 #include "virtualdesktops.h"
+#include "windowtracker.h"
 
 namespace {
 
@@ -237,6 +239,36 @@ int main(int argc, char *argv[])
     VirtualDesktops desktops;
     desktops.setBackend(&desktopBackend);
     desktops.refresh();
+    // Ventanas reales para el Dock. Mismo esquema: el backend registra
+    // org.orion.WindowTracker en el bus de sesion y carga el script de KWin; a
+    // partir de ahi todo llega por eventos del compositor, sin sondeo.
+    KWinWindowsBackend windowBackend;
+    WindowTracker windows;
+    windows.setBackend(&windowBackend);
+    {
+        QString windowError;
+        if (!windowBackend.startPublisher(&windowError)) {
+            diag("ventanas: %s\n", windowError.toUtf8().constData());
+        } else {
+            diag("ventanas: publicador de KWin cargado (script id=%d)\n",
+                 windowBackend.scriptId());
+        }
+    }
+    // Rastro de ventanas en el log del shell: la sonda in-guest lee de aqui lo
+    // que el Dock esta mostrando de verdad (no hay otro canal de evidencia).
+    QObject::connect(&windows, &WindowTracker::changed, &app, [&windows]() {
+        diag("ventanas: %s\n", windows.summary().toUtf8().constData());
+    });
+    QObject::connect(&windows, &WindowTracker::windowActivated, &app,
+                     [&windowBackend](const QString &id) {
+                         diag("ventanas: activada %s (via %s)\n", id.toUtf8().constData(),
+                              windowBackend.activationStrategy().toUtf8().constData());
+                     });
+    QObject::connect(&windows, &WindowTracker::activationFailed, &app,
+                     [](const QString &id, const QString &reason) {
+                         diag("ventanas: fallo al activar %s: %s\n", id.toUtf8().constData(),
+                              reason.toUtf8().constData());
+                     });
     bridge.listen();
     // Servicio org.freedesktop.Notifications: si el bus de sesion no esta, queda
     // `available=false` y el QML lo declara; el shell no se cae por eso.
@@ -264,6 +296,7 @@ int main(int argc, char *argv[])
     context->setContextProperty(QStringLiteral("ShellBridge"), &bridge);
     context->setContextProperty(QStringLiteral("LayerShell"), &layerShell);
     context->setContextProperty(QStringLiteral("VirtualDesktops"), &desktops);
+    context->setContextProperty(QStringLiteral("WindowTracker"), &windows);
     context->setContextProperty(QStringLiteral("OrionVersion"), app.applicationVersion());
 
     QObject::connect(

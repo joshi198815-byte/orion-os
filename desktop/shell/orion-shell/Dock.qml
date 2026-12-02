@@ -4,16 +4,21 @@ import Orion.Shell
 
 // ORION OS — dock inferior flotante, centrado y compacto.
 //
-// Solo lista FAVORITOS fijados (AppLauncher::dockEntries), nunca el catalogo
-// entero de .desktop: eso convertia el dock en las N primeras entradas
-// alfabeticas del sistema. Clic izquierdo lanza, clic derecho quita del dock.
+// Lista FAVORITOS fijados (AppLauncher::dockEntries) y, aparte, las aplicaciones
+// ABIERTAS que no estan fijadas (WindowTracker.unpinnedApps). El estado de
+// ejecucion NO se simula: sale del compositor por eventos D-Bus del script de
+// KWin (org.orion.WindowTracker). Si KWin no esta o el script no cargo,
+// WindowTracker.available queda en false y lastError dice el motivo real; el
+// dock no dibuja indicadores que no puede leer.
 //
 // Estado que muestra:
-//   * punto azul  = entrada fijada al dock (dato real: esta en dock.json)
-//   * texto rojo  = ultimo error real de lanzamiento (AppLauncher::launchFailed)
-// NO hay indicador de "aplicacion en ejecucion": en Wayland ninguna aplicacion
-// puede enumerar las ventanas de otras, y el shell no va a pintar un estado que
-// no puede leer (ver DESKTOP-MVP-STATUS.md, componente 6).
+//   * punto azul             = la aplicacion tiene ventanas abiertas
+//   * barra+relleno de acento = la aplicacion esta activa (ventana con foco)
+//   * texto rojo             = ultimo error real (lanzamiento o activacion)
+//
+// Clic izquierdo: si la app esta abierta ACTIVA su ventana (con varias ventanas
+// de la misma app, cada clic pasa a la siguiente); si no esta abierta, la lanza.
+// Clic derecho: quitar del dock (solo favoritos).
 OrionSurface {
     id: dock
 
@@ -24,7 +29,13 @@ OrionSurface {
     readonly property int maxItems: Theme.dockMaxItems
     readonly property var pinnedEntries: AppLauncherModel.dockEntries
     readonly property int pinnedCount: pinnedEntries.length
+    // Apps abiertas que no estan fijadas. El tracker excluye por candidatas de
+    // app_id las entradas fijadas, para no duplicar el mismo icono.
+    readonly property var runningApps: WindowTracker.unpinnedApps
+    readonly property int runningCount: runningApps.length
+    readonly property bool tracking: WindowTracker.available
     property string launchError: ""
+    property string activationError: ""
     property bool revealed: true
 
     // Ancho SIEMPRE > 0: una superficie layer-shell con ancho 0 hace que KWin
@@ -44,6 +55,15 @@ OrionSurface {
     }
 
     Behavior on opacity { NumberAnimation { duration: Theme.animationBase } }
+
+    // El dock no sondea al compositor: le pasa la lista de lo fijado para que el
+    // tracker separe "abiertas" de "favoritas". Se reevalua cuando cambian los
+    // favoritos y cuando llegan eventos de ventanas.
+    Binding {
+        target: WindowTracker
+        property: "excludedApps"
+        value: AppLauncherModel.pinnedAppIds
+    }
 
     MouseArea {
         anchors.fill: parent
@@ -70,25 +90,39 @@ OrionSurface {
         target: AppLauncherModel
         function onLaunchFailed(exec, reason) {
             dock.launchError = qsTr("No se pudo lanzar %1: %2").arg(exec).arg(reason);
-            launchErrorTimer.restart();
+            errorTimer.restart();
+        }
+    }
+
+    Connections {
+        target: WindowTracker
+        function onActivationFailed(id, reason) {
+            dock.activationError = qsTr("No se pudo activar la ventana: %1").arg(reason);
+            errorTimer.restart();
         }
     }
 
     Timer {
-        id: launchErrorTimer
+        id: errorTimer
         interval: 6000
-        onTriggered: dock.launchError = ""
+        onTriggered: {
+            dock.launchError = "";
+            dock.activationError = "";
+        }
     }
 
     Text {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.top
         anchors.bottomMargin: Theme.spacingXs
-        visible: dock.launchError !== ""
-        text: dock.launchError
+        visible: dock.launchError !== "" || dock.activationError !== ""
+        text: dock.activationError !== "" ? dock.activationError : dock.launchError
         color: Theme.danger
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeXs
+        width: Math.min(implicitWidth, Theme.outputWidth - Theme.spacingL * 2)
+        wrapMode: Text.WordWrap
+        horizontalAlignment: Text.AlignHCenter
     }
 
     Row {
@@ -104,7 +138,72 @@ OrionSurface {
         }
 
         Rectangle {
-            visible: dock.pinnedCount > 0
+            visible: dock.pinnedCount + dock.runningCount > 0
+            width: 1
+            height: Theme.dockHeight - Theme.spacingM * 2
+            anchors.verticalCenter: parent.verticalCenter
+            color: Theme.divider
+        }
+
+        // --- Favoritos fijados -------------------------------------------------
+        Repeater {
+            model: dock.pinnedCount > 0 ? dock.pinnedEntries : []
+
+            Item {
+                id: pinnedSlot
+                required property int index
+                required property var modelData
+
+                readonly property var appIds: modelData.appIds || []
+                readonly property int openWindows: WindowTracker.countForApp(pinnedSlot.appIds)
+                readonly property bool appActive: WindowTracker.isAppActive(pinnedSlot.appIds)
+                readonly property bool appMinimized: WindowTracker.isAppMinimized(pinnedSlot.appIds)
+
+                visible: index < dock.maxItems
+                width: Theme.dockItemSize
+                height: Theme.dockItemSize
+
+                OrionIconButton {
+                    anchors.fill: parent
+                    active: true
+                    iconSource: modelData.icon !== "" && modelData.icon.charAt(0) === "/"
+                                ? "file://" + modelData.icon : ""
+                    glyph: Theme.glyph.apps
+                    tooltip: modelData.name
+                             + (pinnedSlot.openWindows > 0
+                                ? qsTr(" · %1 ventana(s) abierta(s)").arg(pinnedSlot.openWindows)
+                                : qsTr(" · sin ventanas"))
+                             + qsTr(" · clic derecho: quitar del dock")
+                    onActivated: {
+                        if (pinnedSlot.openWindows > 0)
+                            WindowTracker.activateApp(pinnedSlot.appIds);
+                        else
+                            AppLauncherModel.launch(modelData.index);
+                    }
+                    onSecondaryActivated: AppLauncherModel.unpinFromDock(modelData.id)
+                }
+
+                // Indicador de ejecucion (punto) y de actividad (barra).
+                Rectangle {
+                    id: openDot
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: -Theme.spacingXs
+                    visible: pinnedSlot.openWindows > 0
+                    width: pinnedSlot.appActive ? Theme.scale(12) : Theme.scale(5)
+                    height: Theme.scale(3)
+                    radius: height / 2
+                    color: pinnedSlot.appActive ? Theme.accent
+                                                : (pinnedSlot.appMinimized ? Theme.muted
+                                                                           : Theme.accentSoft)
+                    Behavior on width { NumberAnimation { duration: Theme.animationFast } }
+                }
+            }
+        }
+
+        // --- Aplicaciones abiertas no fijadas ---------------------------------
+        Rectangle {
+            visible: dock.pinnedCount > 0 && dock.runningCount > 0
             width: 1
             height: Theme.dockHeight - Theme.spacingM * 2
             anchors.verticalCenter: parent.verticalCenter
@@ -112,26 +211,42 @@ OrionSurface {
         }
 
         Repeater {
-            model: dock.pinnedCount > 0 ? dock.pinnedEntries : []
+            model: dock.runningApps
 
-            OrionIconButton {
+            Item {
+                id: runningSlot
                 required property int index
                 required property var modelData
 
-                visible: index < dock.maxItems
-                buttonSize: Theme.dockItemSize
-                active: true
-                iconSource: modelData.icon !== "" && modelData.icon.charAt(0) === "/"
-                            ? "file://" + modelData.icon : ""
-                glyph: Theme.glyph.apps
-                tooltip: modelData.name + qsTr(" · clic derecho: quitar del dock")
-                onActivated: AppLauncherModel.launch(modelData.index)
-                onSecondaryActivated: AppLauncherModel.unpinFromDock(modelData.id)
+                visible: dock.pinnedCount + index < dock.maxItems
+                width: Theme.dockItemSize
+                height: Theme.dockItemSize
+
+                OrionIconButton {
+                    anchors.fill: parent
+                    active: true
+                    glyph: Theme.glyph.apps
+                    tooltip: (modelData.title !== "" ? modelData.title : modelData.appId)
+                             + qsTr(" · %1 ventana(s) abierta(s)").arg(modelData.count)
+                    onActivated: WindowTracker.activateApp([modelData.appId])
+                }
+
+                Rectangle {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: -Theme.spacingXs
+                    width: modelData.active ? Theme.scale(12) : Theme.scale(5)
+                    height: Theme.scale(3)
+                    radius: height / 2
+                    color: modelData.active ? Theme.accent
+                                            : (modelData.minimized ? Theme.muted
+                                                                   : Theme.accentSoft)
+                }
             }
         }
 
         Rectangle {
-            visible: dock.pinnedCount > 0
+            visible: dock.pinnedCount + dock.runningCount > 0
             width: 1
             height: Theme.dockHeight - Theme.spacingM * 2
             anchors.verticalCenter: parent.verticalCenter
