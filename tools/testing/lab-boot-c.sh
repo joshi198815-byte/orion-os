@@ -63,19 +63,19 @@ systemd.unit=orion-graphical.target systemd.show_status=1 \
 systemd.log_level=info loglevel=7 panic=10"
 
 echo "== arranque $(date -Is) =="
-# GPU del invitado. virtio-vga en QEMU/TCG entrega el nodo /dev/dri/card0
-# pero el kernel niega los dumb buffers GEM que KWin pide
-# (DRM_IOCTL_MODE_CREATE_DUMB: Permission denied), asi que kwin_wayland_drm
-# no puede componer y la sesion cae al backend virtual. VGA std (bochs-drm)
-# si soporta dumb buffers bajo TCG: es la unica forma de ejercitar el camino
-# DRM real de la sesion en el laboratorio.
-GPU_ARGS=(-vga std)
-case "${ORION_GPU:-std}" in
-  virtio) GPU_ARGS=(-device virtio-vga,id=gpu0) ;;
+# GPU del guest. Referencia del laboratorio (P0/P1): virtio-gpu-pci con EDID
+# 1280x800. Medido in-guest el 2026-12-01:
+#   virtio-gpu-pci,edid=on,xres=1280,yres=800 -> FB=1280x800
+#   virtio-vga,edid=on,xres=1280,yres=800     -> FB=640x480 (head VGA legacy)
+#   -vga std (bochs-drm)                      -> sin scanout (negro)
+# Ver docs/roadmap/LAB-CONFIG-REFERENCIA.md § "Por qué el scanout quedaba en 640x480".
+GPU_ARGS=(-device virtio-gpu-pci,edid=on,xres="${ORION_XRES:-1280}",yres="${ORION_YRES:-800}")
+case "${ORION_GPU:-ref}" in
+  # virtio-vga: NO es la referencia. Sirve solo para reproducir el fallback a
+  # 640x480, que es el bug que la referencia evita.
+  virtio|virtio-vga) GPU_ARGS=(-device virtio-vga,id=gpu0) ;;
   # Prueba controlada VirGL (autorizacion sobre 97b5f38): unico camino que
-  # habilita el backend GL. El default del laboratorio sigue siendo VGA std
-  # (bochs-drm), asi que sin ORION_GPU=virtio-gl nada cambia respecto del
-  # arranque ya validado. Lo selecciona .jarvis/scripts/virgl-run-once.sh.
+  # habilita el backend GL. Lo selecciona .jarvis/scripts/virgl-run-once.sh.
   # virtio-vga-gl NO expone la propiedad gl=<bool> en QEMU 10.2.1 (evidencia
   # preflight DEVICE_GL): el backend GL es inherente al dispositivo. Quien
   # habilita el contexto es -display <backend>,gl=on.
@@ -85,7 +85,10 @@ case "${ORION_GPU:-std}" in
         gtk|sdl) DISP="$DISP,gl=on" ;;
         *) : ;;
       esac ;;
-  std|stdvga|*) GPU_ARGS=(-vga "${ORION_GPU:-std}") ;;
+  # -vga std queda PROHIBIDO como referencia: bochs-drm no expone render node,
+  # la sesion cae a kwin_wayland --virtual y el framebuffer sale negro.
+  std|stdvga) GPU_ARGS=(-vga std) ;;
+  ref|*) : ;;
 esac
 
 echo "append: $APPEND"

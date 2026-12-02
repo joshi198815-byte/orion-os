@@ -1,0 +1,178 @@
+"""ORION OS — contrato del Desktop MVP (P1-P3).
+
+Estos tests no ejecutan la GUI: verifican el contrato estatico que sostiene lo
+que se valida despues en QEMU (tokens derivados del output, superficies nuevas
+declaradas, servidor de notificaciones D-Bus, helper PAM sin lista de usuarios).
+
+Ejecutar: python -m unittest discover tests
+"""
+
+import re
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+SHELL = REPO / "desktop" / "shell" / "orion-shell"
+
+
+def read(path: Path) -> str:
+    return path.read_text(encoding="utf-8", errors="replace")
+
+
+class ThemeScalingTest(unittest.TestCase):
+    """P1: la geometria se deriva del output, no de pixeles fijos."""
+
+    def setUp(self):
+        self.theme = read(SHELL / "Theme.qml")
+
+    def test_theme_exposes_output_and_scale(self):
+        self.assertIn("property int outputWidth", self.theme)
+        self.assertIn("property int outputHeight", self.theme)
+        self.assertIn("uiScale", self.theme)
+        self.assertIn("function applyOutput", self.theme)
+
+    def test_geometry_tokens_are_derived(self):
+        for token in ("topBarHeight", "dockHeight", "launcherWidth", "dockItemSize"):
+            line = next(
+                (l for l in self.theme.splitlines() if token in l and "property" in l), None
+            )
+            self.assertIsNotNone(line, f"{token} no esta declarado en Theme.qml")
+            self.assertIn(
+                "scale(",
+                line,
+                f"{token} debe derivarse con Theme.scale(), no ser un entero fijo: {line.strip()}",
+            )
+
+    def test_reference_resolution_is_1280x800(self):
+        self.assertRegex(self.theme, r"outputWidth:\s*1280")
+        self.assertRegex(self.theme, r"outputHeight:\s*800")
+        self.assertIn("1280.0", self.theme)
+
+    def test_main_applies_output_metrics(self):
+        main = read(SHELL / "Main.qml")
+        self.assertIn("Theme.applyOutput(outputWidth, outputHeight)", main)
+        self.assertIn("onOutputHeightChanged", main)
+
+
+class ShellSurfacesTest(unittest.TestCase):
+    """P2/P3: las superficies nuevas existen y estan registradas."""
+
+    def setUp(self):
+        self.cmake = read(SHELL / "CMakeLists.txt")
+        self.main = read(SHELL / "Main.qml")
+
+    def test_new_qml_modules_are_bundled(self):
+        for qml in ("QuickSettings.qml", "NotificationCenter.qml", "LockScreen.qml"):
+            self.assertIn(qml, self.cmake, f"{qml} no esta en QML_FILES")
+            self.assertTrue((SHELL / qml).exists(), f"falta {qml}")
+
+    def test_new_cpp_units_are_bundled(self):
+        for unit in ("systemstatus", "notifications", "lockmanager"):
+            self.assertIn(f"src/{unit}.cpp", self.cmake)
+            self.assertIn(f"src/{unit}.h", self.cmake)
+
+    def test_lock_surface_is_layer_shell_overlay(self):
+        self.assertIn("ORION Lock Screen", self.main)
+        self.assertIn("LayerShell.configure(lockWindow, OrionLayerShell.Overlay)", self.main)
+
+    def test_quick_settings_and_notifications_wired_to_topbar(self):
+        self.assertIn("onQuickSettingsRequested", self.main)
+        self.assertIn("onNotificationsRequested", self.main)
+        topbar = read(SHELL / "TopBar.qml")
+        self.assertIn("signal quickSettingsRequested", topbar)
+        self.assertIn("signal notificationsRequested", topbar)
+
+    def test_indicators_read_real_status(self):
+        topbar = read(SHELL / "TopBar.qml")
+        for prop in ("SystemStatus.networkOnline", "SystemStatus.audioAvailable",
+                     "SystemStatus.batteryPresent", "Notifications.count"):
+            self.assertIn(prop, topbar, f"la barra no lee {prop}")
+
+
+class NotificationServerTest(unittest.TestCase):
+    """P2: el servicio D-Bus es real, no una lista hardcodeada."""
+
+    def setUp(self):
+        self.header = read(SHELL / "src" / "notifications.h")
+        self.impl = read(SHELL / "src" / "notifications.cpp")
+
+    def test_registers_freedesktop_service(self):
+        self.assertIn("org.freedesktop.Notifications", self.header)
+        self.assertIn("registerService", self.impl)
+        self.assertIn("registerObject", self.impl)
+
+    def test_implements_spec_methods(self):
+        for method in ("Notify", "CloseNotification", "GetCapabilities",
+                       "GetServerInformation"):
+            self.assertIn(method, self.header)
+        self.assertIn("NotificationClosed", self.header)
+        self.assertIn("ActionInvoked", self.header)
+
+    def test_reports_failure_instead_of_silence(self):
+        self.assertIn("m_available = false", self.impl)
+        self.assertIn("m_lastError", self.impl)
+
+
+class LockHelperTest(unittest.TestCase):
+    """P3: la autenticacion es PAM del usuario real, sin nombres por argumento."""
+
+    def setUp(self):
+        self.source = read(REPO / "desktop" / "lock" / "orion-lock.c")
+        self.pam = read(REPO / "desktop" / "lock" / "orion-lock.pam")
+
+    def test_uses_pam(self):
+        self.assertIn("pam_authenticate", self.source)
+        self.assertIn("pam_start", self.source)
+        self.assertIn("orion-lock", self.source)
+
+    def test_authenticates_only_real_uid(self):
+        self.assertIn("getpwuid(getuid())", self.source)
+        self.assertNotIn("argv[1]", self.source, "el helper no debe aceptar usuario por argv")
+
+    def test_password_comes_from_stdin(self):
+        self.assertIn("getline(&password", self.source)
+
+    def test_pam_service_is_hardcoded_unix(self):
+        self.assertIn("pam_unix.so", self.pam)
+
+    def test_lock_manager_requires_setuid_helper(self):
+        manager = read(SHELL / "src" / "lockmanager.cpp")
+        self.assertIn("S_ISUID", manager)
+        self.assertIn("orion-lock", manager)
+
+
+class SystemStatusTest(unittest.TestCase):
+    """P2: cada indicador tiene fuente real y declara cuando no la tiene."""
+
+    def setUp(self):
+        self.impl = read(SHELL / "src" / "systemstatus.cpp")
+
+    def test_sources_are_real(self):
+        for source in ("/proc/net/route", "/sys/class/net", "/sys/class/power_supply",
+                       "/sys/class/backlight"):
+            self.assertIn(source, self.impl)
+
+    def test_backends_are_detected_not_assumed(self):
+        for backend in ("wpctl", "pactl", "nmcli", "brightnessctl"):
+            self.assertIn(backend, self.impl)
+        self.assertIn("findExecutable", self.impl)
+
+    def test_actions_return_real_errors(self):
+        self.assertIn("setLastError", self.impl)
+        self.assertIn("exitCode", self.impl)
+
+
+class QmlNoHardcodedGeometryTest(unittest.TestCase):
+    """P1: ningun panel nuevo fija tamanios absolutos grandes."""
+
+    def test_panels_use_theme_tokens(self):
+        pattern = re.compile(r"\bwidth:\s*(\d{3,})\b")
+        for name in ("QuickSettings.qml", "NotificationCenter.qml", "LockScreen.qml",
+                     "TopBar.qml", "Dock.qml", "Launcher.qml", "SessionMenu.qml"):
+            text = read(SHELL / name)
+            offenders = pattern.findall(text)
+            self.assertEqual(offenders, [], f"{name} tiene anchos fijos: {offenders}")
+
+
+if __name__ == "__main__":
+    unittest.main()

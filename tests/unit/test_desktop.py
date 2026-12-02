@@ -374,7 +374,14 @@ class SessionTests(unittest.TestCase):
 
     def test_shell_runer_falla_si_no_hay_binario(self):
         with tempfile.TemporaryDirectory() as tmp:
-            env = dict(os.environ, ORION_SHELL_BIN=str(Path(tmp) / "no-existe"))
+            # Sin hold acotado el wrapper mantiene la sesion viva a proposito
+            # (no cae a consola): para medir el codigo de salida se limita la
+            # retencion a 0s, que sale con 2 de inmediato.
+            env = dict(
+                os.environ,
+                ORION_SHELL_BIN=str(Path(tmp) / "no-existe"),
+                ORION_SHELL_HOLD_SECONDS="1",
+            )
             proc = run_sh(SESSION / "orion-session-shell", env=env)
         self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
 
