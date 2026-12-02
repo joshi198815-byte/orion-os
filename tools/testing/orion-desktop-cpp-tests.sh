@@ -10,8 +10,15 @@ REPO_WIN=${ORION_REPO:-/mnt/c/ORION\ OS}
 WORK=/tmp/orion-desktop-cpp-tests
 
 echo "== sync =="
-rm -rf "$WORK"
-mkdir -p "$WORK"
+# ORION_CPP_TESTS_REUSE=1 conserva el directorio de build entre corridas: sirve
+# para verificar en segundos cuando solo cambiaron las fuentes (los objetos se
+# reconstruyen por timestamp). Sin la variable se parte de cero.
+if [ "${ORION_CPP_TESTS_REUSE:-0}" = "1" ]; then
+    mkdir -p "$WORK"
+else
+    rm -rf "$WORK"
+    mkdir -p "$WORK"
+fi
 cp -r "$REPO_WIN/tests/cpp/." "$WORK/" 2>/dev/null || {
     echo "FALLO: no se pudo copiar tests/cpp"; exit 1;
 }
