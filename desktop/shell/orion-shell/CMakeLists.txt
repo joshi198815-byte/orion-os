@@ -34,6 +34,10 @@ qt_add_executable(orion-shell
     src/sessionmanager.cpp
     src/systemstatus.h
     src/systemstatus.cpp
+    src/virtualdesktops.h
+    src/virtualdesktops.cpp
+    src/kwindesktops.h
+    src/kwindesktops.cpp
     src/notifications.h
     src/notifications.cpp
     src/lockmanager.h
@@ -68,6 +72,7 @@ qt_add_qml_module(orion-shell
         OrionPanel.qml
         SessionMenu.qml
         QuickSettings.qml
+        DesktopSwitcher.qml
         NotificationCenter.qml
         LockScreen.qml
         # Sistema de diseno compartido. Son tipos del propio modulo Orion.Shell:

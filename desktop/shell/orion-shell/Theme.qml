@@ -48,6 +48,11 @@ QtObject {
     readonly property color brandDeepNavy: "#0A1230"
     readonly property color brandElectricBlue: "#16A8FF"
 
+    // Acento semantico: ningun panel debe nombrar un color de marca. El acento
+    // es el azul electrico y su version tenue es el relleno activo.
+    readonly property color accent: electricBlue
+    readonly property color accentSoft: Qt.rgba(57 / 255, 169 / 255, 255 / 255, 0.26)
+
     // Superficies.
     readonly property color panelBackground: Qt.rgba(8 / 255, 16 / 255, 35 / 255, 0.82)
     readonly property color overlayScrim: Qt.rgba(5 / 255, 10 / 255, 24 / 255, 0.45)
@@ -111,6 +116,8 @@ QtObject {
         readonly property string favoriteOff: "\u2606"
         readonly property string close: "\u2715"
         readonly property string chevron: "\u203A"
+        readonly property string chevronRight: "\u203A"
+        readonly property string chevronLeft: "\u2039"
         readonly property string check: "\u2713"
         readonly property string brightness: "\u25D1"
         readonly property string workspace: "\u25A3"

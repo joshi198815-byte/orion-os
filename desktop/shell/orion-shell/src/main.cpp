@@ -39,6 +39,8 @@
 #include "sessionmanager.h"
 #include "shellbridge.h"
 #include "systemstatus.h"
+#include "kwindesktops.h"
+#include "virtualdesktops.h"
 
 namespace {
 
@@ -226,6 +228,12 @@ int main(int argc, char *argv[])
     LockManager lockManager;
     ShellBridge bridge;
     OrionLayerShell layerShell;
+    // Escritorios virtuales: KWin es el duenio. El backend D-Bus se suscribe y
+    // hace UNA lectura inicial; despues solo reacciona a eventos del compositor.
+    KWinDesktopBackend desktopBackend;
+    VirtualDesktops desktops;
+    desktops.setBackend(&desktopBackend);
+    desktops.refresh();
     bridge.listen();
     // Servicio org.freedesktop.Notifications: si el bus de sesion no esta, queda
     // `available=false` y el QML lo declara; el shell no se cae por eso.
@@ -252,6 +260,7 @@ int main(int argc, char *argv[])
     context->setContextProperty(QStringLiteral("LockManager"), &lockManager);
     context->setContextProperty(QStringLiteral("ShellBridge"), &bridge);
     context->setContextProperty(QStringLiteral("LayerShell"), &layerShell);
+    context->setContextProperty(QStringLiteral("VirtualDesktops"), &desktops);
     context->setContextProperty(QStringLiteral("OrionVersion"), app.applicationVersion());
 
     QObject::connect(

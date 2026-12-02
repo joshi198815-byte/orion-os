@@ -43,7 +43,31 @@ QT_QPA_PLATFORM=offscreen HOME=/tmp ./test-applauncher
 RUN=$?
 echo "TEST_EXIT=$RUN"
 if [ "$RUN" -ne 0 ]; then
-    echo "RESULTADO=FALLO"
+    echo "RESULTADO=FALLO (test-applauncher)"
     exit "$RUN"
+fi
+
+# Escritorios virtuales: logica pura.
+QT_QPA_PLATFORM=offscreen HOME=/tmp ./test-virtualdesktops
+RUN2=$?
+echo "TEST_EXIT_DESKTOPS=$RUN2"
+if [ "$RUN2" -ne 0 ]; then
+    echo "RESULTADO=FALLO (test-virtualdesktops)"
+    exit "$RUN2"
+fi
+
+# Escritorios virtuales: D-Bus real. Se ejecuta dentro de un bus privado para no
+# depender del bus de la sesion de WSL ni de ningun KWin vivo.
+if command -v dbus-run-session >/dev/null 2>&1; then
+    QT_QPA_PLATFORM=offscreen HOME=/tmp dbus-run-session -- ./test-virtualdesktops-dbus
+    RUN3=$?
+else
+    QT_QPA_PLATFORM=offscreen HOME=/tmp ./test-virtualdesktops-dbus
+    RUN3=$?
+fi
+echo "TEST_EXIT_DBUS=$RUN3"
+if [ "$RUN3" -ne 0 ]; then
+    echo "RESULTADO=FALLO (test-virtualdesktops-dbus)"
+    exit "$RUN3"
 fi
 echo "RESULTADO=PASS"

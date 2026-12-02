@@ -18,7 +18,7 @@ exista un archivo QML o un botón.** Se exige camino real hasta el sistema
 | 4 | Buscador de aplicaciones | IMPLEMENTADO |
 | 5 | Lanzamiento de aplicaciones | IMPLEMENTADO |
 | 6 | Gestión de ventanas | BLOQUEADO |
-| 7 | Escritorios virtuales | PENDIENTE |
+| 7 | Escritorios virtuales | IMPLEMENTADO (deuda: captura in-guest) |
 | 8 | Notificaciones | IMPLEMENTADO |
 | 9 | Controles rápidos | PARCIAL |
 | 10 | Configuración del sistema | PENDIENTE |
@@ -44,8 +44,7 @@ botón de sesión y acceso a controles rápidos.
 `src/systemstatus.cpp` (`refresh()` + señales); captura
 `docs/evidence/desktop-mvp/1280x800/DESKTOP-1280x800.png`.
 
-**Qué falta.** El indicador de espacio de trabajo es informativo: muestra
-"Escritorio 1" porque el shell todavía no lee el estado de KWin (ver #7).
+**Qué falta.** Nada de este componente: el indicador refleja a KWin (ver #7).
 
 ## 2. Dock — PARCIAL
 
@@ -113,16 +112,39 @@ propiedades propias y consumirla desde el shell. Requiere habilitar scripting en
 el `kwinrc` de la imagen y verificarlo in-guest; queda como deuda con camino
 definido, no como promesa.
 
-## 7. Escritorios virtuales — PENDIENTE
+## 7. Escritorios virtuales — IMPLEMENTADO (entrega 2026-12-02, P5)
 
-**Estado.** `TopBar.qml` muestra un indicador informativo ("Escritorio 1"), no
-el estado real.
+**Qué funciona.** El indicador de la Top Bar es el estado real de KWin:
+un punto por escritorio (`VirtualDesktops.count`), el activo resaltado, resumen
+`"2 / 4"`, rueda del ratón para anterior/siguiente y clic que abre el selector
+(`DesktopSwitcher.qml`, superficie overlay del shell) para elegir uno concreto.
+Si el compositor no está, la barra muestra `sin KWin` con el motivo real, no un
+escritorio inventado.
 
-**Camino técnico concreto.** KWin publica `org.kde.KWin` en
-`/VirtualDesktopManager` con `count`, `current` y la señal `currentChanged`. Es
-la fuente correcta: el shell debe **leerla y reflejarla**, no reimplementar los
-escritorios (regla: no duplicar funcionalidad). No implementado todavía; no hay
-evidencia in-guest de las propiedades en esta imagen.
+**Camino real verificado in-guest** (`docs/evidence/desktop-mvp/p5-escritorios/
+guest-p5.txt`, KWin 6.6.7): `org.kde.KWin` en `/VirtualDesktopManager` publica
+`count` (u), `current` (s, readwrite), `desktops` (`a(iss)`) y
+`navigationWrappingAround` (b), con las señales `currentChanged` y
+`countChanged`. **`setCurrent()` no existe** en esta versión: el cambio se hace
+con `org.freedesktop.DBus.Properties.Set` sobre `current`. El shell no crea ni
+borra escritorios: eso sigue siendo de KWin.
+
+**Implementación.** `src/virtualdesktops.{h,cpp}` (política, sin QtDBus) y
+`src/kwindesktops.{h,cpp}` (backend D-Bus): lectura por eventos —sin `QTimer`—,
+una sola escritura D-Bus por cambio, timeout de 800 ms, detección de la
+ desaparición de `org.kde.KWin` por `NameOwnerChanged` y propagación del error
+real de D-Bus a `lastError`. Detalle y pruebas: `docs/roadmap/
+P5-ESCRITORIOS-VIRTUALES.md`.
+
+**Evidencia de pruebas.** `test-virtualdesktops` (política) y
+`test-virtualdesktops-dbus` (28 comprobaciones contra un KWin simulado con la
+firma medida) → `EXIT=0`; `python3 -m unittest tests.unit.test_virtual_desktops`
+→ `Ran 19 tests, OK`; `bash .jarvis/scripts/orion-shell-build.sh` →
+`BUILD_EXIT=0`, `SMOKE=PASS`.
+
+**Deuda.** Falta la captura del framebuffer en el guest con el selector abierto
+(el binario nuevo ya compila y arranca: `SMOKE=PASS`), y administrar
+alta/baja de escritorios desde ORION no se expone a propósito.
 
 ## 8. Notificaciones — IMPLEMENTADO
 

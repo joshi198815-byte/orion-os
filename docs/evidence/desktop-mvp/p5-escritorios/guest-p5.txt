@@ -1,0 +1,205 @@
+== P5 PROBE 2026-12-02T01:00:01+00:00 ==
+kwin_version=Failed to open connection to "session" message bus: Failed to connect to socket /run/user/1000/bus: No such file or directory 
+kwin_pkg=4:6.6.7-0ubuntu0.1
+tools: dbus-send=/usr/bin/dbus-send busctl=/usr/bin/busctl dbus-monitor=/usr/bin/dbus-monitor
+
+-- K1. presencia y duenio del nombre org.kde.KWin --
+method return time=1796173262.716696 sender=org.freedesktop.DBus -> destination=:1.2 serial=3 reply_serial=2
+   string ":1.0"
+kwin_pids=724
+
+-- K2. introspeccion real de /VirtualDesktopManager --
+method return time=1796173263.099145 sender=:1.0 -> destination=:1.3 serial=86 reply_serial=2
+   string "<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+"http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<node>
+  <interface name="org.kde.KWin.VirtualDesktopManager">
+    <property access="read" type="u" name="count"/>
+    <property access="readwrite" type="s" name="current"/>
+    <property access="readwrite" type="u" name="rows"/>
+    <property access="readwrite" type="b" name="navigationWrappingAround"/>
+    <property access="read" type="a(iss)" name="desktops">
+      <annotation value="KWin::DBusDesktopDataVector" name="org.qtproject.QtDBus.QtTypeName"/>
+    </property>
+    <signal name="countChanged">
+      <arg direction="out" type="u" name="count"/>
+    </signal>
+    <signal name="rowsChanged">
+      <arg direction="out" type="u" name="rows"/>
+    </signal>
+    <signal name="currentChanged">
+      <arg direction="out" type="s" name="id"/>
+    </signal>
+    <signal name="navigationWrappingAroundChanged">
+      <arg direction="out" type="b" name="navigationWrappingAround"/>
+    </signal>
+    <signal name="desktopDataChanged">
+      <arg direction="out" type="s" name="id"/>
+      <annotation value="KWin::DBusDesktopDataStruct" name="org.qtproject.QtDBus.QtTypeName.Out1"/>
+      <arg direction="out" type="(iss)" name="desktopData"/>
+    </signal>
+    <signal name="desktopCreated">
+      <arg direction="out" type="s" name="id"/>
+      <annotation value="KWin::DBusDesktopDataStruct" name="org.qtproject.QtDBus.QtTypeName.Out1"/>
+      <arg direction="out" type="(iss)" name="desktopData"/>
+    </signal>
+    <signal name="desktopRemoved">
+      <arg direction="out" type="s" name="id"/>
+    </signal>
+    <method name="createDesktop">
+      <arg direction="in" type="u" name="position"/>
+      <arg direction="in" type="s" name="name"/>
+    </method>
+    <method name="setDesktopName">
+      <arg direction="in" type="s" name="id"/>
+      <arg direction="in" type="s" name="name"/>
+    </method>
+    <method name="removeDesktop">
+      <arg direction="in" type="s" name="id"/>
+    </method>
+  </interface>
+  <interface name="org.freedesktop.DBus.Properties">
+    <method name="Get">
+      <arg name="interface_name" type="s" direction="in"/>
+      <arg name="property_name" type="s" direction="in"/>
+      <arg name="value" type="v" direction="out"/>
+    </method>
+    <method name="Set">
+      <arg name="interface_name" type="s" direction="in"/>
+      <arg name="property_name" type="s" direction="in"/>
+      <arg name="value" type="v" direction="in"/>
+    </method>
+    <method name="GetAll">
+      <arg name="interface_name" type="s" direction="in"/>
+      <arg name="values" type="a{sv}" direction="out"/>
+      <annotation name="org.qtproject.QtDBus.QtTypeName.Out0" value="QVariantMap"/>
+    </method>
+    <signal name="PropertiesChanged">
+      <arg name="interface_name" type="s" direction="out"/>
+      <arg name="changed_properties" type="a{sv}" direction="out"/>
+      <annotation name="org.qtproject.QtDBus.QtTypeName.Out1" value="QVariantMap"/>
+      <arg name="invalidated_properties" type="as" direction="out"/>
+    </signal>
+  </interface>
+  <interface name="org.freedesktop.DBus.Introspectable">
+    <method name="Introspect">
+      <arg name="xml_data" type="s" direction="out"/>
+    </method>
+  </interface>
+  <interface name="org.freedesktop.DBus.Peer">
+    <method name="Ping"/>
+    <method name="GetMachineId">
+      <arg name="machine_uuid" type="s" direction="out"/>
+    </method>
+  </interface>
+</node>
+"
+
+-- K3. Properties.GetAll org.kde.KWin.VirtualDesktopManager --
+method return time=1796173263.265713 sender=:1.0 -> destination=:1.4 serial=87 reply_serial=2
+   array [
+      dict entry(
+         string "count"
+         variant             uint32 4
+      )
+      dict entry(
+         string "current"
+         variant             string "384a3c50-ce77-4787-8c7b-b5c9de026eb6"
+      )
+      dict entry(
+         string "desktops"
+         variant             array [
+               struct {
+                  uint32 0
+                  string "384a3c50-ce77-4787-8c7b-b5c9de026eb6"
+                  string "Escritorio 1"
+               }
+               struct {
+                  uint32 1
+                  string "24d55cae-4bf7-4a14-99a3-0338ac72cc9a"
+                  string "Escritorio 2"
+               }
+               struct {
+                  uint32 2
+                  string "f63a62e9-21b9-4c56-809e-e5a0d3d07458"
+                  string "Escritorio 3"
+               }
+               struct {
+                  uint32 3
+                  string "9e97ffc3-30e6-42d3-8eda-442a9809d8fc"
+                  string "Escritorio 4"
+               }
+            ]
+      )
+      dict entry(
+         string "navigationWrappingAround"
+         variant             boolean false
+      )
+      dict entry(
+         string "rows"
+         variant             uint32 1
+      )
+   ]
+
+-- K4. propiedades puntuales --
+  count: method return time=1796173263.720038 sender=:1.0 -> destination=:1.5 serial=88 reply_serial=2    variant       uint32 4 
+  current: method return time=1796173263.984759 sender=:1.0 -> destination=:1.6 serial=89 reply_serial=2    variant       string "384a3c50-ce77-4787-8c7b-b5c9de026eb6" 
+  rows: method return time=1796173264.245983 sender=:1.0 -> destination=:1.7 serial=90 reply_serial=2    variant       uint32 1 
+  desktops: method return time=1796173264.536805 sender=:1.0 -> destination=:1.8 serial=91 reply_serial=2    variant       array [          struct {             uint32 0             string "384a3c50-ce77-4787-8c7b-b5c9de026eb6"             string "Escritorio 1"          }          struct {             uint32 1             string "24d55cae-4bf7-4a14-99a3-0338ac72cc9a"             string "Escritorio 2"          }          struct {             uint32 2             string "f63a62e9-21b9-4c56-809e-e5a0d3d07458"             string "Escritorio 3"          }          struct {             uint32 3             string "9e97ffc3-30e6-42d3-8eda-442a9809d8fc"             string "Escritorio 4"          }       ] 
+
+-- K5. nodos hijos del objeto raiz (que objetos publica) --
+  <node name="Compositor"/>
+  <node name="Effects"/>
+  <node name="FTrace"/>
+  <node name="KWin"/>
+  <node name="Layouts"/>
+  <node name="Plugins"/>
+  <node name="Scripting"/>
+  <node name="Session"/>
+  <node name="VirtualDesktopManager"/>
+  <node name="VirtualKeyboard"/>
+  <node name="WindowsRunner"/>
+  <node name="component"/>
+  <node name="kglobalaccel"/>
+  <node name="modules"/>
+  <node name="org"/>
+
+-- K6. /VirtualDesktop/1 (descriptor de escritorio) --
+Error org.freedesktop.DBus.Error.UnknownObject: No such object path '/VirtualDesktop/1'
+Error org.freedesktop.DBus.Error.UnknownObject: No such object path '/VirtualDesktop/1'
+
+-- K7. ids reales de cada escritorio + lectura de current --
+count_leido=uint32
+current_leido=384a3c50-ce77-4787-8c7b-b5c9de026eb6
+seq: invalid floating point argument: 'uint32'
+Try 'seq --help' for more information.
+
+-- K8. cambiar de escritorio y comprobar que KWin lo adopta --
+target_id=
+setCurrent(string): Error org.freedesktop.DBus.Error.UnknownMethod: No such method 'setCurrent' in interface 'org.kde.KWin.VirtualDesktopManager' at object path '/VirtualDesktopManager' (signature 's') 
+current_tras_setCurrent=method return time=1796173270.481469 sender=:1.0 -> destination=:1.19 serial=99 reply_serial=2    variant       string "384a3c50-ce77-4787-8c7b-b5c9de026eb6" 
+--- senales capturadas (primeras 40 lineas)
+signal time=1796173266.011636 sender=org.freedesktop.DBus -> destination=:1.14 serial=2 path=/org/freedesktop/DBus; interface=org.freedesktop.DBus; member=NameAcquired
+   string ":1.14"
+signal time=1796173266.013015 sender=org.freedesktop.DBus -> destination=:1.14 serial=4 path=/org/freedesktop/DBus; interface=org.freedesktop.DBus; member=NameLost
+   string ":1.14"
+
+-- K9. crear/eliminar escritorio (solo si el metodo existe) --
+/usr/local/bin/orion-p5.sh: line 92:  1069 Killed                     setsid runuser -u orion -- dbus-monitor --session "type='signal',interface='$IFACE'" "type='signal',interface='org.kde.KWin.VirtualDesktop'" > "$MON" 2>&1
+createDesktop: method return time=1796173270.818965 sender=:1.0 -> destination=:1.21 serial=107 reply_serial=2 
+count_tras_crear=method return time=1796173273.010682 sender=:1.0 -> destination=:1.22 serial=108 reply_serial=2    variant       uint32 5 
+new_uuid_guess=9e97ffc3-30e6-42d3-8eda-442a9809d8fc
+setCurrent(new): Error org.freedesktop.DBus.Error.UnknownMethod: No such method 'setCurrent' in interface 'org.kde.KWin.VirtualDesktopManager' at object path '/VirtualDesktopManager' (signature 's') 
+current_tras_crear=method return time=1796173273.447531 sender=:1.0 -> destination=:1.25 serial=111 reply_serial=2    variant       string "384a3c50-ce77-4787-8c7b-b5c9de026eb6" 
+removeDesktop(9e97ffc3-30e6-42d3-8eda-442a9809d8fc): method return time=1796173273.595043 sender=:1.0 -> destination=:1.26 serial=115 reply_serial=2 
+count_final=method return time=1796173274.797698 sender=:1.0 -> destination=:1.27 serial=116 reply_serial=2    variant       uint32 4 
+current_final=method return time=1796173274.952760 sender=:1.0 -> destination=:1.28 serial=117 reply_serial=2    variant       string "384a3c50-ce77-4787-8c7b-b5c9de026eb6" 
+
+-- K10. errores reales: metodo y objeto inexistentes --
+metodo_inexistente: Error org.freedesktop.DBus.Error.UnknownMethod: No such method 'noExiste' in interface 'org.kde.KWin.VirtualDesktopManager' at object path '/VirtualDesktopManager' (signature '') 
+objeto_inexistente: Error org.freedesktop.DBus.Error.UnknownObject: No such object path '/NoExiste' 
+dest_inexistente: Error org.freedesktop.DBus.Error.ServiceUnknown: The name org.kde.KWinNoExiste was not provided by any .service files 
+
+-- K11. lo que ve el shell (para la barra) --
+shell_pids=735
+P5=DONE

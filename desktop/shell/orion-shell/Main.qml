@@ -23,6 +23,7 @@ Item {
     property bool sessionMenuOpen: false
     property bool quickSettingsOpen: false
     property bool notificationsOpen: false
+    property bool desktopSwitcherOpen: false
     property bool railVisible: false
 
     // Tamano del output a prueba de 0. Las CUATRO superficies layer-shell
@@ -71,6 +72,7 @@ Item {
         sessionMenuOpen = false;
         quickSettingsOpen = false;
         notificationsOpen = false;
+        desktopSwitcherOpen = false;
     }
 
     // El overlay layer-shell nace OCULTO y se muestra recien despues de la
@@ -80,7 +82,7 @@ Item {
     // que la superficie tenga rol/anclaje.
     function syncOverlay() {
         const wanted = launcherOpen || orionOpen || sessionMenuOpen || quickSettingsOpen
-                       || notificationsOpen;
+                       || notificationsOpen || desktopSwitcherOpen;
         if (wanted && !overlayWindow.visible)
             overlayWindow.show();
         else if (!wanted && overlayWindow.visible)
@@ -92,6 +94,7 @@ Item {
     onSessionMenuOpenChanged: syncOverlay()
     onQuickSettingsOpenChanged: syncOverlay()
     onNotificationsOpenChanged: syncOverlay()
+    onDesktopSwitcherOpenChanged: syncOverlay()
 
     Connections {
         target: ShellBridge
@@ -193,6 +196,11 @@ Item {
                     root.notificationsOpen = !wasOpen;
                 }
                 onRailToggled: root.railVisible = !root.railVisible
+                onDesktopSwitcherRequested: {
+                    const wasOpen = root.desktopSwitcherOpen;
+                    root.closeOverlays();
+                    root.desktopSwitcherOpen = !wasOpen;
+                }
             }
         }
 
@@ -296,6 +304,15 @@ Item {
             onCloseRequested: root.notificationsOpen = false
         }
 
+        // Escritorios virtuales: superficie propia centrada bajo la barra.
+        DesktopSwitcher {
+            visible: root.desktopSwitcherOpen
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.top: parent.top
+            anchors.topMargin: Theme.topBarHeight + Theme.spacingS
+            onCloseRequested: root.desktopSwitcherOpen = false
+        }
+
         Shortcut {
             sequence: "Escape"
             enabled: overlayWindow.visible
@@ -306,6 +323,8 @@ Item {
                     root.sessionMenuOpen = false;
                 else if (root.quickSettingsOpen)
                     root.quickSettingsOpen = false;
+                else if (root.desktopSwitcherOpen)
+                    root.desktopSwitcherOpen = false;
                 else if (root.notificationsOpen)
                     root.notificationsOpen = false;
                 else

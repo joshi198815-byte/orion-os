@@ -22,6 +22,7 @@ Rectangle {
     signal railToggled()
     signal quickSettingsRequested()
     signal notificationsRequested()
+    signal desktopSwitcherRequested()
 
     implicitHeight: Theme.topBarHeight
     color: Theme.panelBackground
@@ -157,33 +158,90 @@ Rectangle {
 
     // --- componentes locales ------------------------------------------------
 
-    // Espacio de trabajo. KWin es el duenio de los escritorios virtuales: el
-    // shell solo indica cual se esta viendo cuando puede leerlo del compositor
-    // (ver el estado en docs/roadmap/DESKTOP-MVP-STATUS.md). No inventa un
-    // numero ni dibuja escritorios que no existen.
+    // Espacio de trabajo. KWin es el duenio de los escritorios virtuales: la
+    // barra muestra el que KWin tiene activo (VirtualDesktops lee
+    // org.kde.KWin.VirtualDesktopManager) y un punto por escritorio publicado.
+    // Si el compositor no responde, el texto lo dice con el error real y no se
+    // dibuja ningun escritorio inventado.
     component WorkspaceIndicator: Rectangle {
-        width: indicatorLabel.implicitWidth + Theme.spacingL
+        id: indicator
+        width: indicatorRow.implicitWidth + Theme.spacingM * 2
         height: topBar.height - Theme.spacingM
         radius: Theme.cornerRadius
-        color: Theme.hoverFill
+        color: indicatorHover.containsMouse ? Theme.hoverFill : "transparent"
 
-        Text {
-            id: indicatorLabel
+        Row {
+            id: indicatorRow
             anchors.centerIn: parent
-            text: Theme.glyph.workspace + "  " + qsTr("Escritorio 1")
-            color: Theme.text
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSizeXs
+            spacing: Theme.spacingS
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: Theme.glyph.workspace
+                color: Theme.muted
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeXs
+            }
+
+            // Un punto por escritorio; el activo va en acento.
+            Row {
+                id: dotsRow
+                anchors.verticalCenter: parent.verticalCenter
+                visible: VirtualDesktops.available
+                spacing: Theme.spacingXs
+
+                Repeater {
+                    model: VirtualDesktops.count
+
+                    Rectangle {
+                        required property int index
+                        width: VirtualDesktops.current === index + 1
+                               ? Theme.scale(14) : Theme.scale(6)
+                        height: Theme.scale(6)
+                        radius: height / 2
+                        color: VirtualDesktops.current === index + 1
+                               ? Theme.accent : Theme.muted
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+                }
+            }
+
+            Text {
+                id: indicatorLabel
+                anchors.verticalCenter: parent.verticalCenter
+                text: VirtualDesktops.available
+                      ? VirtualDesktops.summary()
+                      : qsTr("sin KWin")
+                color: VirtualDesktops.available ? Theme.text : Theme.danger
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeXs
+            }
         }
 
         MouseArea {
             id: indicatorHover
             anchors.fill: parent
             hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: topBar.desktopSwitcherRequested()
+            onWheel: (wheel) => {
+                // Rueda sobre el indicador: anterior/siguiente, como el propio
+                // KWin. El ShellBridge de KWin no se duplica: el cambio lo
+                // ejecuta el compositor por D-Bus.
+                if (wheel.angleDelta.y > 0)
+                    VirtualDesktops.previous();
+                else if (wheel.angleDelta.y < 0)
+                    VirtualDesktops.next();
+            }
         }
 
         ToolTip.visible: indicatorHover.containsMouse
-        ToolTip.text: qsTr("Los escritorios virtuales los gestiona KWin; el shell no los duplica")
+        ToolTip.text: VirtualDesktops.available
+                     ? qsTr("%1 escritorio(s) · activo %2 de %3 · rueda para cambiar")
+                           .arg(VirtualDesktops.count)
+                           .arg(VirtualDesktops.current)
+                           .arg(VirtualDesktops.count)
+                     : VirtualDesktops.lastError
         ToolTip.delay: 500
     }
 }

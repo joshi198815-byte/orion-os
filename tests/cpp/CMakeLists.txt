@@ -25,3 +25,26 @@ add_executable(test-applauncher
 
 target_include_directories(test-applauncher PRIVATE ${ORION_SHELL_DIR}/src)
 target_link_libraries(test-applauncher PRIVATE Qt6::Core)
+
+# Escritorios virtuales: la logica (QtCore) y la integracion real por D-Bus.
+# La unidad comun es src/virtualdesktops.cpp; src/kwindesktops.cpp solo entra en
+# el binario que se ejecuta contra un bus.
+add_executable(test-virtualdesktops
+    test_virtualdesktops.cpp
+    ${ORION_SHELL_DIR}/src/virtualdesktops.cpp
+    ${ORION_SHELL_DIR}/src/virtualdesktops.h
+)
+target_include_directories(test-virtualdesktops PRIVATE ${ORION_SHELL_DIR}/src)
+target_link_libraries(test-virtualdesktops PRIVATE Qt6::Core)
+
+find_package(Qt6 6.4 REQUIRED COMPONENTS DBus)
+
+add_executable(test-virtualdesktops-dbus
+    test_virtualdesktops_dbus.cpp
+    ${ORION_SHELL_DIR}/src/virtualdesktops.cpp
+    ${ORION_SHELL_DIR}/src/virtualdesktops.h
+    ${ORION_SHELL_DIR}/src/kwindesktops.cpp
+    ${ORION_SHELL_DIR}/src/kwindesktops.h
+)
+target_include_directories(test-virtualdesktops-dbus PRIVATE ${ORION_SHELL_DIR}/src)
+target_link_libraries(test-virtualdesktops-dbus PRIVATE Qt6::Core Qt6::DBus)
