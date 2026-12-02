@@ -18,7 +18,7 @@ exista un archivo QML o un botón.** Se exige camino real hasta el sistema
 | 4 | Buscador de aplicaciones | IMPLEMENTADO |
 | 5 | Lanzamiento de aplicaciones | IMPLEMENTADO |
 | 6 | Gestión de ventanas | BLOQUEADO |
-| 7 | Escritorios virtuales | IMPLEMENTADO (deuda: captura in-guest con compositor vivo) |
+| 7 | Escritorios virtuales | IMPLEMENTADO (deuda: frame in-guest del selector abierto) |
 | 8 | Notificaciones | IMPLEMENTADO |
 | 9 | Controles rápidos | PARCIAL |
 | 10 | Configuración del sistema | PENDIENTE |
@@ -139,7 +139,10 @@ P5-ESCRITORIOS-VIRTUALES.md`.
 **Evidencia de pruebas.** `test-virtualdesktops` (política) y
 `test-virtualdesktops-dbus` (28 comprobaciones contra un KWin simulado con la
 firma medida) → `EXIT=0`; `python3 -m unittest tests.unit.test_virtual_desktops`
-→ `Ran 22 tests, OK`; `bash .jarvis/scripts/orion-shell-build.sh` →
+→ `Ran 22 tests, OK`; **in-guest** (`p5-in-guest-verdict.md`): cuatro
+escritorios reales publicados por el KWin 6.6.7 de la imagen y cambio por
+`Properties.Set current` confirmado, con la Top Bar compuesta en el framebuffer
+del guest (`y=8..23`, indicador en `x=597..685`); `bash .jarvis/scripts/orion-shell-build.sh` →
 `BUILD_EXIT=0`, `SMOKE=PASS`; `bash .jarvis/scripts/p5-visual-fake.sh` → captura
 del selector con el binario real y un compositor con la firma medida, con
 `GetAll=1 Set=1 signal_currentChanged=2 intentos_setCurrent=0` (una lectura, una

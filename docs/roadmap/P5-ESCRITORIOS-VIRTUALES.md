@@ -146,9 +146,30 @@ versión de KWin.
   laboratorio (VT/fbcon), no un fallo del módulo de escritorios.
   Se compensó con la corrida `p5-visual-fake.sh`: binario real, QtDBus real,
   compositor simulado con la firma medida y captura del selector.
-  Queda pendiente: captura del framebuffer del guest con el compositor vivo.
-  Para eso la sonda visual ya está inyectada en la imagen
-  (`.jarvis/scripts/img-inject-p5-visual.sh` → `orion-p5-visual.service`,
-  habilitado en `orion-graphical.target.wants`) y sólo falta una corrida en la
-  que la sesión sobreviva a las capturas.
+
+### 5.1 Cierre in-guest (2026-12-02)
+
+La sonda visual inyectada en la imagen (`.jarvis/scripts/
+img-inject-p5-visual.sh` → `orion-p5-visual.service`) corrió contra el KWin
+real y dejó, en `docs/evidence/desktop-mvp/p5-escritorios/in-guest/`:
+
+- **Camino D-Bus completo**: cuatro escritorios publicados como `a(iss)`
+  (`Escritorio 1`, `ORION-P5`, `Escritorio 2`, `Escritorio 3`), selector
+  abierto y cerrado (`toggle_*_exit=0`) y cambio por `Properties.Set current`
+  sobre el uuid pedido, confirmado releyendo la propiedad
+  (`cambio_confirmado=SI`).
+- **Framebuffer compuesto del guest**: `escritorio-base.png` (1280x800, 3048
+  colores, fondo midnight `#080F23`) con la Top Bar en `y=8..23` —indicador de
+  escritorios en `x=597..685`, centro del ancho— y el Dock en `y=752..775`.
+- **Lo que falta**: un frame in-guest con el **selector abierto**. Las capturas
+  de esa fase salieron en consola (2 y 3 colores, `#000000` + `#AAAAAA`): la
+  sesión cayó a fbcon antes del disparo, el mismo colapso de laboratorio ya
+  descrito. El selector sí está capturado con el binario real contra el
+  compositor simulado (`fake-kwin/05-selector-escritorios.png`), y ahí se mide
+  que pasar al siguiente escritorio cambia sólo `x=384..422` de la barra
+  (0.54% de los píxeles).
+
+Medición reproducible: `python3 tools/testing/p5-frame-check.py` (PPM/PNG sin
+dependencias externas). Veredicto y detalle: `docs/evidence/desktop-mvp/
+p5-escritorios/in-guest/p5-in-guest-verdict.md`.
 - Crear/quitar escritorios desde ORION: fuera de alcance (lo administra KWin).
