@@ -92,10 +92,13 @@ OrionSurface {
 
             delegate: Rectangle {
                 required property int index
+                required property int notificationId
                 required property string appName
                 required property string summary
                 required property string body
                 required property int urgency
+                required property var actions
+                required property bool hasActions
 
                 width: list.width
                 height: itemColumn.implicitHeight + Theme.spacingM
@@ -103,6 +106,15 @@ OrionSurface {
                 color: urgency >= 2 ? Theme.activeFill : Theme.deepSpace
                 border.width: 1
                 border.color: Theme.divider
+
+                // Filas con botones: el clic sobre el cuerpo descarta; el clic
+                // sobre un boton invoca esa accion y NO descarta (salvo que la
+                // accion sea la implicita, caso que resuelve el servidor).
+                MouseArea {
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    onClicked: Notifications.dismiss(index)
+                }
 
                 Column {
                     id: itemColumn
@@ -130,12 +142,37 @@ OrionSurface {
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeXs
                     }
-                }
 
-                MouseArea {
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    onClicked: Notifications.dismiss(index)
+                    // Botones de accion: solo las acciones etiquetadas. Una
+                    // notificacion sin acciones (o solo con "default") no
+                    // muestra una fila vacia.
+                    Flow {
+                        width: parent.width - Theme.spacingM
+                        spacing: Theme.spacingXs
+                        visible: actionButtons.count > 0
+                        height: visible ? Math.max(Theme.scale(24), Theme.fontSizeXs + Theme.spacingM) : 0
+
+                        Repeater {
+                            id: actionButtons
+
+                            // `actions` trae {key,label,isDefault}. "default" es
+                            // la accion del clic en el cuerpo, no un boton.
+                            model: {
+                                const result = [];
+                                for (let i = 0; i < actions.length; ++i) {
+                                    if (!actions[i].isDefault)
+                                        result.push(actions[i]);
+                                }
+                                return result;
+                            }
+
+                            OrionActionButton {
+                                required property var modelData
+                                label: modelData.label
+                                onActivated: Notifications.invokeAction(index, modelData.key)
+                            }
+                        }
+                    }
                 }
             }
         }

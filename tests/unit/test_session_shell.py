@@ -151,13 +151,14 @@ class LayerShellProtocolTest(unittest.TestCase):
         self.assertNotIn("width: 0", qml, "ninguna ventana puede anunciar ancho 0")
         self.assertNotIn("height: 0", qml)
         # Cada superficie layer-shell se configura con visible:false explicito y
-        # se muestra despues de configure().
-        self.assertEqual(qml.count("visible: false"), 5,
-                         "las cinco superficies layer-shell nacen ocultas")
+        # se muestra despues de configure(). Son seis: fondo, barra, dock,
+        # overlay, toast de notificaciones y bloqueo.
+        self.assertEqual(qml.count("visible: false"), 6,
+                         "las seis superficies layer-shell nacen ocultas")
         for name in ("desktopWindow", "topBarWindow", "dockWindow",
-                     "overlayWindow", "lockWindow"):
+                     "overlayWindow", "lockWindow", "toastWindow"):
             self.assertRegex(qml, rf"LayerShell\.configure\(\s*{name}")
-            self.assertRegex(qml, rf"{name}\.show\(\)")
+            self.assertRegex(qml, rf"{name}(\.|->)show\(\)")
 
     def test_cpp_nunca_anuncia_cero(self) -> None:
         headers = read(SHELL_DIR / "src" / "layershell_qml.cpp")

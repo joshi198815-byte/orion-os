@@ -111,4 +111,20 @@ if [ "$RUN6" -ne 0 ]; then
     echo "RESULTADO=FALLO (test-kwin-script-provider)"
     exit "$RUN6"
 fi
+
+# Servidor de notificaciones: bus D-Bus privado, QTimer reales. Verifica el §8
+# del Desktop MVP (toast, expiracion con razon 1, descarte con razon 2, cierre
+# por llamada con razon 3, acciones y contador del centro).
+if command -v dbus-run-session >/dev/null 2>&1; then
+    QT_QPA_PLATFORM=offscreen HOME=/tmp dbus-run-session -- ./test-notifications
+    RUN7=$?
+else
+    QT_QPA_PLATFORM=offscreen HOME=/tmp ./test-notifications
+    RUN7=$?
+fi
+echo "TEST_EXIT_NOTIFICATIONS=$RUN7"
+if [ "$RUN7" -ne 0 ]; then
+    echo "RESULTADO=FALLO (test-notifications)"
+    exit "$RUN7"
+fi
 echo "RESULTADO=PASS"

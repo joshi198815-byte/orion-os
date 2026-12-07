@@ -73,7 +73,14 @@ class LayerSurfaceSizeTest(unittest.TestCase):
 
     def test_capas_cpp_fuerzan_tamano_positivo(self):
         """El puente QML y el configurador C++ nunca anuncian 0."""
-        self.assertIn("const int targetWidth = out.width();", self.qml_cfg)
+        # El ancho sale del output, salvo el toast: es el unico rol que toma el
+        # tamano de su propio QWindow (un rectangulo en la esquina). La excepcion
+        # solo aplica si ese tamano ya es > 0; si no, se usa el del output.
+        self.assertIn("const int targetWidth", self.qml_cfg)
+        self.assertIn(": out.width();", self.qml_cfg)
+        self.assertIn("quickWindow->width() > 0 ? quickWindow->width() : out.width()",
+                      self.qml_cfg)
+        self.assertIn("const bool ownSize = (role == ToastPanel);", self.qml_cfg)
         self.assertIn("if (quickWindow->width() != targetWidth)", self.qml_cfg)
         self.assertIn("if (quickWindow->height() != targetHeight)", self.qml_cfg)
         self.assertIn("if (window->width() <= 0)", self.cpp_cfg)
@@ -83,9 +90,10 @@ class LayerSurfaceSizeTest(unittest.TestCase):
 
     def test_superficies_se_configuran_antes_de_mostrarse(self):
         """visible:false + configure() + show(): orden obligatorio."""
-        # Las cinco superficies layer-shell: fondo, barra, dock, overlay, bloqueo.
+        # Las seis superficies layer-shell: fondo, barra, dock, overlay, bloqueo
+        # y el toast de notificaciones.
         windows = ("desktopWindow", "topBarWindow", "dockWindow",
-                   "overlayWindow", "lockWindow")
+                   "overlayWindow", "lockWindow", "toastWindow")
         for name in windows:
             self.assertRegex(self.main_qml, rf"LayerShell\.configure\(\s*{name},")
         # Cada bloque Component.onCompleted que configura una superficie debe
@@ -99,13 +107,13 @@ class LayerSurfaceSizeTest(unittest.TestCase):
                 rf"LayerShell\.configure\(\s*{name}\b[\s\S]{{0,200}}?{name}\.show\(\)",
                 f"{name} debe mostrar() depues de configure()",
             )
-        # Y las cinco ventanas layer-shell nacen ocultas.
-        self.assertGreaterEqual(self.main_qml.count("visible: false"), 5,
+        # Y las seis ventanas layer-shell nacen ocultas.
+        self.assertGreaterEqual(self.main_qml.count("visible: false"), 6,
                                 "una superficie layer-shell visible antes de configure() "
                                 "sale con anclaje 0")
         self.assertIn("overlayWindow.show();", self.main_qml,
                       "el overlay se muestra recien despues de configure()")
-        self.assertEqual(self.main_qml.count("visible: false"), 5,
+        self.assertEqual(self.main_qml.count("visible: false"), 6,
                                 "una superficie layer-shell visible antes de configure() "
                                 "sale con anclaje 0")
 
@@ -144,9 +152,10 @@ class OutputResizeGeometryTest(unittest.TestCase):
             self.assertIn("reconfigureSurfaces", block)
 
     def test_cpp_iguala_el_ancho_al_output_siempre(self):
-        # No alcanza con `<= 0`: el ancho debe seguir al output en cada configure.
+        # No alcanza con `<= 0`: el ancho debe seguir al output en cada configure,
+        # salvo el toast, que conserva el ancho de su propio rectangulo.
         self.assertIn("if (quickWindow->width() != targetWidth)", self.qml_cfg)
-        self.assertIn("const int targetWidth = out.width();", self.qml_cfg)
+        self.assertIn(": out.width();", self.qml_cfg)
         self.assertIn("const bool fullSurface = (role == Background || role == Overlay);", self.qml_cfg)
 
 

@@ -29,6 +29,11 @@ public:
         TopPanel = 1,
         Overlay = 2,
         DockPanel = 3,
+        // Banda inferior derecha para el popup transitorio de notificaciones:
+        // anclada a bottom+right y sin reserva, asi la superficie ocupa solo el
+        // rectangulo del toast y no se come el clic del escritorio (con el rol
+        // Overlay mediria 1280x800 y la zona de entrada taparia todo).
+        ToastPanel = 4,
     };
     Q_ENUM(LayerRole)
 

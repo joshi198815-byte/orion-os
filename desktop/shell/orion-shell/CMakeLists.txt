@@ -81,6 +81,7 @@ qt_add_qml_module(orion-shell
         DesktopSwitcher.qml
         SettingsPanel.qml
         NotificationCenter.qml
+        NotificationToast.qml
         LockScreen.qml
         # Sistema de diseno compartido. Son tipos del propio modulo Orion.Shell:
         # se registran por nombre de archivo y los paneles los usan sin import
@@ -93,6 +94,7 @@ qt_add_qml_module(orion-shell
         OrionMenuRow.qml
         OrionSliderRow.qml
         OrionChip.qml
+        OrionActionButton.qml
 )
 
 target_link_libraries(orion-shell PRIVATE

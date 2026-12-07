@@ -28,6 +28,11 @@ constexpr int kAnchorsTop = static_cast<int>(orion::layershell::AnchorTop)
 constexpr int kAnchorsDock = static_cast<int>(orion::layershell::AnchorBottom)
     | static_cast<int>(orion::layershell::AnchorLeft)
     | static_cast<int>(orion::layershell::AnchorRight);
+// Toast: esquina inferior derecha. Dos bordes contiguos (no opuestos) fijan una
+// posicion y dejan que el tamano lo mande el QWindow; si se anclaran los dos
+// lados del mismo eje el rectangulo se estiraria de borde a borde.
+constexpr int kAnchorsToast = static_cast<int>(orion::layershell::AnchorBottom)
+    | static_cast<int>(orion::layershell::AnchorRight);
 
 // Tamano del output que aloja la ventana. Ultimo recurso 1920x1080 para no
 // anunciar nunca un eje en 0 al compositor.
@@ -67,7 +72,13 @@ void OrionLayerShell::configure(QObject *window, int role) const
     // docs/evidence/desktop-mvp/dock-favs-1280/guest-probe.txt (geo=640x28 y
     // 640x56 sobre una pantalla de 1280x800).
     const bool fullSurface = (role == Background || role == Overlay);
-    const int targetWidth = out.width();
+    // El toast manda su propio tamano (es un rectangulo chico en una esquina):
+    // forzarlo al ancho del output lo convertiria en una banda que cruza la
+    // pantalla y bloquea clics.
+    const bool ownSize = (role == ToastPanel);
+    const int targetWidth = ownSize
+        ? (quickWindow->width() > 0 ? quickWindow->width() : out.width())
+        : out.width();
     int targetHeight = quickWindow->height() > 0 ? quickWindow->height() : fallbackHeight;
     if (fullSurface)
         targetHeight = out.height();
@@ -100,6 +111,13 @@ void OrionLayerShell::configure(QObject *window, int role) const
         const int height = quickWindow->height() > 0 ? quickWindow->height()
                                                      : kDefaultDockHeight;
         orion::layershell::configure(quickWindow, kAnchorsDock, height, false);
+        break;
+    }
+    case ToastPanel: {
+        // Toast: ancho y alto del propio toast (no del output), sin reserva de
+        // espacio y sin teclado. Una superficie del tamano del aviso es lo que
+        // evita que el popup bloquee clics sobre el escritorio.
+        orion::layershell::configure(quickWindow, kAnchorsToast, 0, false);
         break;
     }
     }

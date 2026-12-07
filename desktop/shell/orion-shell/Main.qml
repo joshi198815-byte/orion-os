@@ -26,6 +26,11 @@ Item {
     property bool desktopSwitcherOpen: false
     property bool settingsOpen: false
     property bool railVisible: false
+    // Toast de notificaciones: tiene su propia superficie (ver §5) porque debe
+    // verse SIN abrir nada y no puede compartir el scrim ni el ciclo de vida de
+    // los overlays. El tiempo de vida y la razon de cierre los lleva el
+    // servidor D-Bus (NotificationServer), no este archivo.
+    property bool toastOpen: false
 
     // Tamano del output a prueba de 0. Las CUATRO superficies layer-shell
     // enlazan su width/height aqui: un binding a Screen.width/height puede
@@ -63,6 +68,8 @@ Item {
             LayerShell.configure(dockWindow, OrionLayerShell.DockPanel);
         if (overlayWindow)
             LayerShell.configure(overlayWindow, OrionLayerShell.Overlay);
+        if (toastWindow)
+            LayerShell.configure(toastWindow, OrionLayerShell.ToastPanel);
         if (lockWindow)
             LayerShell.configure(lockWindow, OrionLayerShell.Overlay);
     }
@@ -98,6 +105,48 @@ Item {
     onNotificationsOpenChanged: syncOverlay()
     onDesktopSwitcherOpenChanged: syncOverlay()
     onSettingsOpenChanged: syncOverlay()
+
+    // Toast: aparecer sin abrir el centro, desaparecer cuando la notificacion
+    // deja de existir (expirada, descartada o invocada) y no competir con un
+    // panel abierto ni con la pantalla de bloqueo.
+    function syncToast() {
+        if (root.notificationsOpen || LockManager.locked)
+            root.toastOpen = false;
+        const wanted = root.toastOpen && Notifications.toastVisible;
+        if (wanted && !toastWindow.visible) {
+            toastWindow.width = Math.max(1, toastItem.width);
+            toastWindow.height = Math.max(1, toastItem.height);
+            toastWindow.show();
+        } else if (!wanted && toastWindow.visible) {
+            toastWindow.hide();
+        }
+    }
+
+    onToastOpenChanged: syncToast()
+
+    Connections {
+        target: Notifications
+        // La llegada de una notificacion enciende el toast; la salida del
+        // modelo (por cualquier razon) lo apaga.
+        function onToastChanged() {
+            if (Notifications.toastVisible)
+                root.toastOpen = true;
+            root.syncToast();
+        }
+        function onCountChanged() { root.syncToast() }
+    }
+
+    // Clic sobre el cuerpo del toast: abre el centro. Si la notificacion declaro
+    // una accion implicita ("default"), esa accion se ejecuta antes con su clave
+    // real; el servidor decide si eso cierra la notificacion (resident) o no.
+    function openNotificationsFromToast() {
+        const row = Notifications.indexForId(Notifications.toastId);
+        if (row >= 0)
+            Notifications.invokeDefaultAction(row);
+        root.toastOpen = false;
+        root.closeOverlays();
+        root.notificationsOpen = true;
+    }
 
     Connections {
         target: ShellBridge
@@ -385,6 +434,36 @@ Item {
             // tamano, y queda lista para syncOverlay().
             overlayWindow.show();
             overlayWindow.hide();
+        }
+    }
+
+    // --- 3b. Toast de notificaciones ----------------------------------------
+    // Superficie PROPIA y no la del overlay. La del overlay solo existe mientras
+    // hay un panel abierto (syncOverlay la oculta al cerrar) y su scrim de
+    // pantalla completa se come los clics: un aviso ahi no se veria "sin abrir
+    // nada". El toast necesita ademas una superficie del tamano del aviso
+    // (ToastPanel = bottom+right), no de 1280x800.
+    Window {
+        id: toastWindow
+        visible: false
+        color: "transparent"
+        flags: Qt.Window | Qt.FramelessWindowHint
+        title: qsTr("ORION Toast")
+
+        NotificationToast {
+            id: toastItem
+            x: 0
+            y: 0
+        }
+
+        Component.onCompleted: {
+            // El tamano del QWindow sigue al del toast: la superficie layer-shell
+            // se crea con ese rectangulo y nunca cubre el escritorio entero.
+            width = Math.max(1, toastItem.width);
+            height = Math.max(1, toastItem.height);
+            LayerShell.configure(toastWindow, OrionLayerShell.ToastPanel);
+            toastWindow.show();
+            toastWindow.hide();
         }
     }
 

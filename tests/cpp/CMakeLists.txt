@@ -69,6 +69,17 @@ add_executable(test-kwinwindows-dbus
 target_include_directories(test-kwinwindows-dbus PRIVATE ${ORION_SHELL_DIR}/src)
 target_link_libraries(test-kwinwindows-dbus PRIVATE Qt6::Core Qt6::DBus)
 
+# Servidor de notificaciones: el mismo .cpp que corre el shell, ejercitado
+# dentro de un bus D-Bus privado (llegada->toast, timeout, razones de cierre,
+# acciones y contador). QTimer reales: no se simula el paso del tiempo.
+add_executable(test-notifications
+    test_notifications.cpp
+    ${ORION_SHELL_DIR}/src/notifications.cpp
+    ${ORION_SHELL_DIR}/src/notifications.h
+)
+target_include_directories(test-notifications PRIVATE ${ORION_SHELL_DIR}/src)
+target_link_libraries(test-notifications PRIVATE Qt6::Core Qt6::DBus)
+
 # Publicador de ventanas: se evalua el main.js REAL del script de KWin en un
 # QJSEngine con los globals del compositor instrumentados (workspace, callDBus,
 # readConfig, print). Verifica el payload y que no haya sondeo.

@@ -2,9 +2,9 @@
 
 Inventario de los 15 componentes del escritorio propio, con la evidencia que
 sostiene cada clasificación. Fecha: 2026-12-02. Base verificada: `systemd →
-orion-session → kwin_wayland → orion-session-shell → orion-shell`, cinco
-superficies layer-shell (`desktop`, `Top Bar`, `Dock`, `Overlay`, `Lock`), sin
-KDE Plasma como escritorio.
+orion-session → kwin_wayland → orion-session-shell → orion-shell`, seis
+superficies layer-shell (`desktop`, `Top Bar`, `Dock`, `Overlay`, `Toast`,
+`Lock`), sin KDE Plasma como escritorio.
 
 Criterio de clasificación (del brief): **una función no es IMPLEMENTADO porque
 exista un archivo QML o un botón.** Se exige camino real hasta el sistema
@@ -258,14 +258,49 @@ señales `NotificationClosed` y `ActionInvoked`. Verificado in-guest:
 
 ```
 GetServerInformation → "ORION Shell", "ORION OS", "0.1.0", "1.2"
-GetCapabilities      → ["body", "persistence", "body-markup"]
+GetCapabilities      → ["body", "persistence", "body-markup", "actions"]
 ```
 
-El centro de notificaciones lista el modelo real, muestra el error del bus si no
-se registró y permite descartar de a una o todas.
+**Toast transitorio (2026-12-07).** Al llegar una notificación se muestra un
+popup abajo a la derecha, sin abrir el centro (`NotificationToast.qml`, reusa
+`OrionSurface` + `OrionIconButton` + `OrionActionButton` + `Theme`).
 
-**Qué falta.** Popup transitorio (toast) al llegar una notificación y botones de
-acción a partir de `ActionInvoked` (la señal se emite; falta la UI de acciones).
+- **Superficie**: rol layer-shell propio `OrionLayerShell.ToastPanel`
+  (anclaje `bottom+right`, `exclusive=0`, sin teclado, sin `ExportAllSignals`).
+  No se usa la superficie `Overlay` porque solo existe mientras hay un panel
+  abierto y su scrim cubre la pantalla; con el rol overlay el aviso no se vería
+  "sin abrir nada" y bloquearía clics. La superficie del toast mide el
+  rectángulo del aviso (medido en el smoke: `ORION Toast 270x33`), no 1280x800.
+- **Tiempo de vida**: lo decide el servidor (`resolveTimeout`) y no hay `Timer`
+  en QML, para que el cierre en pantalla y la razón que viaja por D-Bus no
+  puedan discrepar. `expireTimeout = -1` → 6 s (12 s si la urgencia es crítica);
+  `= 0` ("no expira sola") → el toast se retira a los 20 s pero la notificación
+  queda en el centro; `> 0` se respeta con tope de 15 s.
+- **Clic** sobre el cuerpo: abre el centro y, si la notificación declaró una
+  acción implícita (`default`), la invoca con su clave real.
+- **Cerrar (✕)**: apaga el aviso, no la notificación: sigue en el centro.
+
+**Acciones (2026-12-07).** El modelo expone `actions` (`{key,label,isDefault}`),
+`hasActions` y `hasDefaultAction`. El centro dibuja un botón por acción
+etiquetada (`Flow` + `OrionActionButton`); `default` es la acción del clic sobre
+el cuerpo y no se dibuja como botón; sin acciones, la fila no muestra botones.
+`invokeAction(row, key)` valida la clave contra las acciones reales de esa
+notificación (una clave inventada no emite nada) y publica `ActionInvoked(id,
+key)` a mano con `QDBusMessage::createSignal`. Cierre según la spec: `default`
+sin `resident` descarta con razón 2; con `resident=true` la notificación sigue.
+
+**Razones de cierre**: expirada = 1, descartada por el usuario = 2,
+`CloseNotification` = 3 (constantes `CloseReason`).
+
+**Cobertura.** `tests/cpp/test_notifications.cpp` (58 checks, bus D-Bus privado
+con `dbus-run-session`, `QTimer` reales) →
+`RESULTADO: OK (0 fallo(s))`, `TEST_EXIT_NOTIFICATIONS=0`. Contrato estático en
+`tests/unit/test_notifications.py` (superficie, tiempo, acciones, razones).
+`bash .jarvis/scripts/orion-shell-build.sh` → `BUILD_EXIT=0`,
+`SMOKE=PASS` con las 6 superficies (`ORION Toast` incluida).
+
+**Qué falta.** El toast no apila varias notificaciones simultáneas (muestra la
+última) y no hay sonido ni imagenes (`image-path` ignorado).
 
 ## 9. Controles rápidos — PARCIAL
 
@@ -427,6 +462,10 @@ paleta ORION es la siguiente pasada de identidad.
 - `tests/cpp/test_applauncher.cpp` → 31 comprobaciones funcionales del lanzador
   contra `.desktop` de prueba (categorías, ranking, favoritos, persistencia,
   allowlist). Ejecutado con `bash tools/testing/orion-desktop-cpp-tests.sh`.
+- `tests/cpp/test_notifications.cpp` → 58 comprobaciones del servidor de
+  notificaciones contra un bus D-Bus privado (toast, expiración con razón 1,
+  descarte con razón 2, cierre por llamada con razón 3, acciones, contador).
+  Mismo runner: `TEST_EXIT_NOTIFICATIONS=0`.
 - `bash .jarvis/scripts/orion-shell-build.sh` → `BUILD_EXIT=0`,
   `SMOKE=PASS (vivo y con superficies)` con 5 superficies y ninguna advertencia
   QML.
