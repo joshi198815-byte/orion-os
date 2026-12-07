@@ -65,23 +65,37 @@ class AppLauncherCategoriesTest(unittest.TestCase):
         body = self.impl.split("QVariantList AppLauncher::searchEntries", 1)[1]
         body = body.split("\nQString AppLauncher::canonicalCategory", 1)[0]
         self.assertIn("stable_sort", body)
-        self.assertIn("score +=", body)
-        for key in ("category", "categoryLabel", "pinned", "score"):
+        # Un solo motor de puntaje: apps y acciones del sistema se rankean con
+        # la MISMA funcion (mismo orden, misma normalizacion).
+        self.assertIn("rankScore(", body)
+        for key in ("category", "categoryLabel", "pinned", "score", "kind", "action"):
             self.assertIn('QStringLiteral("%s")' % key, body,
                           f"los resultados no llevan el campo {key}")
 
     def test_busqueda_difusa_solo_como_ultimo_recurso(self):
         body = self.impl.split("QVariantList AppLauncher::searchEntries", 1)[1]
         body = body.split("\nQString AppLauncher::canonicalCategory", 1)[0]
-        # El puntaje difuso se consulta SOLO en el else de la cadena literal.
-        self.assertIn("fuzzyScore(", body)
+        # El difuso vive SOLO en el motor de puntaje compartido, y ahi se
+        # consulta unicamente cuando el nivel literal devolvio 0.
+        rank = self.impl.split("int rankScore(", 1)[1].split("\n}", 1)[0]
+        literal = self.impl.split("int literalScore(", 1)[1].split("\n}", 1)[0]
+        self.assertIn("if (literal > 0)", rank)
+        after = rank.split("if (literal > 0)", 1)[1]
+        self.assertIn("fuzzyScore(", after,
+                      "el difuso debe ir despues del corte por match literal")
+        self.assertNotIn("fuzzyScore(", literal,
+                         "literalScore no debe mezclar el nivel difuso")
         # Nivel literal mas bajo = comentario (ya plegado, ver transliteracion).
-        tail = body.split("foldedComment.contains(needle)", 1)[1]
-        before, after = tail.split("fuzzyScore(", 1)
-        self.assertIn("else {", before,
-                      "fuzzyScore debe colgar del else final, no de un nivel literal")
-        self.assertIn("continue;", after.split("scored.append", 1)[0],
-                      "sin match difuso la entrada se descarta, no se puntua 0")
+        for call in ("foldedName == needle", "foldedName.startsWith(needle)",
+                     "foldedName.contains(needle)", "foldedKeywords.contains(needle)",
+                     "foldedId.contains(needle)", "foldedComment.contains(needle)"):
+            self.assertIn(call, literal, f"el nivel literal perdio {call}")
+        self.assertIn("return 20;", literal,
+                      "el nivel 'comentario' (20) es el piso literal")
+        # El difuso nunca puede empatar con el piso literal.
+        self.assertIn("if (fuzzy <= 0)", rank)
+        self.assertIn("return 0;", after.split("if (fuzzy <= 0)", 1)[1],
+                      "sin match difuso el candidato se descarta, no se puntua 0")
 
         # El techo difuso tiene que quedar por debajo del nivel literal mas bajo.
         ceiling = re.search(r"constexpr int kFuzzyCeiling = (\d+);", self.impl)
@@ -100,6 +114,38 @@ class AppLauncherCategoriesTest(unittest.TestCase):
         self.assertIn("filterCategory", body)
         self.assertIn("canonicalCategory(entry) != wanted", body)
 
+    def test_acciones_del_sistema_entran_en_la_busqueda(self):
+        # Tabla declarativa: cada accion trae nombre visible, sinonimos sin tilde
+        # y el verbo que el QML resuelve al camino real del shell. No hay Exec.
+        table = self.impl.split("const SystemActionDef kSystemActions[] = {", 1)[1]
+        table = table.split("};", 1)[0]
+        for action in ("lock", "logout", "reboot", "restart-shell", "poweroff"):
+            self.assertIn('"%s"' % action, table,
+                          f"falta la accion {action} en la tabla")
+        for token in ("reiniciar", "apagar", "bloquear", "cerrar sesion"):
+            self.assertIn(token, table,
+                          f"falta el sinonimo sin tilde «{token}»")
+        # Una accion NUNCA se lanza por Exec: el verbo lo ejecuta el shell.
+        self.assertNotIn("Exec=", table)
+
+        body = self.impl.split("QVariantList AppLauncher::searchEntries", 1)[1]
+        body = body.split("\nQString AppLauncher::canonicalCategory", 1)[0]
+        self.assertIn("kSystemActions", body, "el buscador no consulta la tabla")
+        self.assertIn('QStringLiteral("action")', body,
+                      "los resultados no marcan las acciones como tales")
+        self.assertIn('QStringLiteral("kind")', body)
+        # Mismo motor de puntaje para apps y acciones (mismo ranking).
+        self.assertIn("rankScore(needle", body)
+        self.assertEqual(body.count("rankScore(needle"), 2,
+                         "apps y acciones deben pasar por el mismo motor")
+
+    def test_categories_cuenta_las_acciones(self):
+        body = self.impl.split("QVariantList AppLauncher::categories() const", 1)[1]
+        body = body.split("\nQString AppLauncher::categoryLabel", 1)[0]
+        self.assertIn("kSystemActionCount", body,
+                      "el conteo de 'todos' debe incluir las acciones del sistema")
+        self.assertIn('QStringLiteral("sistema")', body)
+
     def test_transliteracion_de_acentos_es_simetrica(self):
         self.assertIn("QString foldForSearch(const QString &text)", self.impl,
                       "falta el plegado de acentos")
@@ -107,15 +153,19 @@ class AppLauncherCategoriesTest(unittest.TestCase):
         body = body.split("\nQString AppLauncher::canonicalCategory", 1)[0]
         self.assertIn("const QString needle = foldForSearch(query.trimmed());", body,
                       "la consulta debe plegarse igual que los campos")
-        for field in ("foldedName", "foldedKeywords", "foldedId", "foldedComment"):
-            self.assertIn("const QString %s = foldForSearch(" % field, body,
+        # Los campos se pliegan DENTRO del motor compartido: asi las acciones
+        # del sistema se normalizan igual que las apps, sin una copia aparte.
+        rank = self.impl.split("int rankScore(", 1)[1].split("\n}", 1)[0]
+        for field in ("name", "keywords", "id", "comment"):
+            self.assertIn("foldForSearch(%s)" % field, rank,
                           f"{field} no se pliega antes de comparar")
+        literal = self.impl.split("int literalScore(", 1)[1].split("\n}", 1)[0]
         # Los niveles literales comparan sobre el texto plegado: ya no hace falta
         # CaseInsensitive (el plegado incluye el case folding).
         for call in ("foldedName == needle", "foldedName.startsWith(needle)",
                      "foldedName.contains(needle)", "foldedKeywords.contains(needle)",
                      "foldedId.contains(needle)", "foldedComment.contains(needle)"):
-            self.assertIn(call, body, f"el nivel literal perdió el plegado: {call}")
+            self.assertIn(call, literal, f"el nivel literal perdió el plegado: {call}")
         self.assertNotIn("entry.name.compare(needle, Qt::CaseInsensitive)", body)
         # El difuso compara tambien sobre el texto plegado.
         fuzzy = self.impl.split("int fuzzyScore(", 1)[1].split("\n}", 1)[0]
@@ -158,6 +208,26 @@ class OrionMenuUiTest(unittest.TestCase):
     def test_titulo_y_campo_de_busqueda(self):
         self.assertIn("Menú ORION", self.qml)
         self.assertIn("OrionTextField", self.qml)
+
+    def test_acciones_del_sistema_se_marcan_y_ejecutan(self):
+        # Marcadas como acciones: palabra explicita + glifo de encendido, no el
+        # icono generico de aplicacion.
+        self.assertIn('qsTr("ACCIÓN")', self.qml)
+        self.assertIn('kind === "action"', self.qml)
+        self.assertIn("Theme.glyph.power", self.qml)
+        # Ejecucion por los caminos REALES del shell, no por Exec ni systemctl.
+        self.assertIn("SessionManager.logout()", self.qml)
+        self.assertIn("SessionManager.restartShell()", self.qml)
+        self.assertIn("SessionManager.reboot()", self.qml)
+        self.assertIn("SessionManager.powerOff()", self.qml)
+        self.assertIn("LockManager.lock()", self.qml)
+        self.assertNotIn("systemctl", self.qml)
+        self.assertNotIn("loginctl", self.qml)
+        # Sin OK optimista: el error real de la accion se muestra.
+        self.assertIn("lastActionError", self.qml)
+        self.assertIn("SessionManager.lastError", self.qml)
+        # Una accion no se puede fijar al dock desde el clic derecho.
+        self.assertIn('parent.modelData.kind === "action"', self.qml)
         self.assertIn("placeholderText", self.qml)
 
     def test_busqueda_pasa_la_categoria_activa(self):

@@ -26,6 +26,9 @@ OrionSurface {
     property var categoryList: []
     property var favoriteEntries: []
     property string activeCategory: "todos"
+    // Ultimo error REAL de una accion del sistema. No hay OK optimista: si el
+    // camino del shell devuelve false o deja un motivo, se muestra ese texto.
+    property string lastActionError: ""
 
     function reloadCategories() {
         categoryList = AppLauncherModel.categories();
@@ -36,9 +39,55 @@ OrionSurface {
         favoriteEntries = AppLauncherModel.favorites();
     }
 
+    // Ejecuta una accion del sistema por el MISMO camino que el menu de sesion:
+    // SessionManager (systemd/logind) y LockManager (helper PAM setuid). No se
+    // construye ningun comando ni se reimplementa la logica privilegiada.
+    function runAction(entry) {
+        launcher.lastActionError = "";
+        var ok = false;
+        switch (entry.action) {
+        case "lock":
+            if (!LockManager.available) {
+                launcher.lastActionError = LockManager.status;
+                return;
+            }
+            ok = LockManager.lock();
+            if (!ok)
+                launcher.lastActionError = LockManager.status;
+            break;
+        case "logout":
+            ok = SessionManager.logout();
+            break;
+        case "restart-shell":
+            ok = SessionManager.restartShell();
+            break;
+        case "reboot":
+            ok = SessionManager.reboot();
+            break;
+        case "poweroff":
+            ok = SessionManager.powerOff();
+            break;
+        default:
+            launcher.lastActionError = qsTr("Acción desconocida: %1").arg(entry.action);
+            return;
+        }
+        if (!ok && launcher.lastActionError === "")
+            launcher.lastActionError = SessionManager.lastError !== ""
+                    ? SessionManager.lastError
+                    : qsTr("No se pudo ejecutar «%1».").arg(entry.name);
+    }
+
     function openItem(entry) {
         if (!entry)
             return;
+        // Las acciones del sistema no tienen Exec ni fila en el modelo: van por
+        // runAction. Las apps siguen saliendo por AppLauncher::launch.
+        if (entry.kind === "action") {
+            launcher.runAction(entry);
+            if (launcher.lastActionError === "")
+                launcher.closeRequested();
+            return;
+        }
         AppLauncherModel.launch(entry.index);
         launcher.closeRequested();
     }
@@ -237,10 +286,16 @@ OrionSurface {
                     anchors.leftMargin: Theme.spacingS
                     anchors.verticalCenter: parent.verticalCenter
                     size: Theme.iconSize
-                    source: rowItem.modelData.icon !== ""
+                    // Una accion del sistema no tiene icono de app: lleva el
+                    // glifo de encendido, no el icono generico de aplicacion.
+                    source: rowItem.modelData.kind !== "action"
+                            && rowItem.modelData.icon !== ""
                             && rowItem.modelData.icon.charAt(0) === "/"
                             ? "file://" + rowItem.modelData.icon : ""
-                    glyph: Theme.glyph.apps
+                    glyph: rowItem.modelData.kind === "action"
+                           ? Theme.glyph.power : Theme.glyph.apps
+                    color: rowItem.modelData.kind === "action"
+                           ? Theme.electricBlue : Theme.text
                 }
 
                 Column {
@@ -284,7 +339,26 @@ OrionSurface {
                         font.pixelSize: Theme.fontSizeXs
                     }
 
+                    // Marca explicita: esto NO es una aplicacion. Se dice con
+                    // una palabra, no solo con el color.
                     Text {
+                        visible: rowItem.modelData.kind === "action"
+                        text: qsTr("ACCIÓN")
+                        color: Theme.electricBlue
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Math.max(8, Theme.fontSizeXs - 1)
+                        font.letterSpacing: 0.8
+                    }
+
+                    Text {
+                        visible: rowItem.modelData.kind !== "action"
+                        text: rowItem.modelData.categoryLabel
+                        color: Theme.muted
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Math.max(8, Theme.fontSizeXs - 1)
+                    }
+                    Text {
+                        visible: rowItem.modelData.kind === "action"
                         text: rowItem.modelData.categoryLabel
                         color: Theme.muted
                         font.family: Theme.fontFamily
@@ -300,7 +374,11 @@ OrionSurface {
                     onClicked: (mouse) => {
                         // Clic derecho fija o quita del dock y de favoritos: es
                         // el mismo almacen persistido, no un estado paralelo.
+                        // Una accion del sistema no se puede fijar (no tiene
+                        // .desktop ni id en el modelo), asi que ahi no hace nada.
                         if (mouse.button === Qt.RightButton) {
+                            if (parent.modelData.kind === "action")
+                                return;
                             if (parent.modelData.pinned)
                                 AppLauncherModel.unpinFromDock(parent.modelData.id);
                             else
@@ -325,6 +403,19 @@ OrionSurface {
                   ? qsTr("No hay entradas .desktop instaladas en el sistema.")
                   : qsTr("Sin resultados para «%1» en esta categoría.").arg(queryField.text)
             color: Theme.muted
+            wrapMode: Text.WordWrap
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSizeXs
+        }
+
+        // Error real de la ultima accion del sistema ejecutada desde el menu.
+        // Se muestra tal cual lo devuelve SessionManager/LockManager: nunca un
+        // OK falso cuando systemd/logind o el helper PAM rechazan la accion.
+        Text {
+            width: parent.width
+            visible: launcher.lastActionError !== ""
+            text: launcher.lastActionError
+            color: Theme.danger
             wrapMode: Text.WordWrap
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeXs

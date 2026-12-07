@@ -52,9 +52,16 @@ public:
     Q_INVOKABLE void refresh();
     Q_INVOKABLE QStringList filter(const QString &query) const;
     // Busqueda del menu ORION. Los resultados van ordenados por relevancia
-    // (coincidencia exacta > prefijo > contiene > palabra clave > comentario)
-    // y llevan {index, id, name, comment, icon, category, pinned, score}.
-    // `category` vacia o "todos" no filtra; el resto filtra por categoria XDG.
+    // (coincidencia exacta > prefijo > contiene > palabra clave > id >
+    // comentario y, como ultimo recurso, difuso) y llevan
+    // {index, id, name, comment, icon, kind, action, requiresLock, category,
+    // categoryLabel, pinned, score}.
+    // `kind` es "app" (se lanza por `launch(index)`) o "action" (accion del
+    // sistema: `action` trae el verbo lock/logout/reboot/restart-shell/poweroff
+    // e `index` vale -1: el shell la ejecuta por SessionManager/LockManager,
+    // nunca por un Exec).
+    // `category` vacia o "todos" no filtra; el resto filtra por categoria XDG
+    // (las acciones del sistema viven en "sistema").
     Q_INVOKABLE QVariantList searchEntries(const QString &query, const QString &category,
                                            int limit = 60) const;
     // Categorias derivadas de la clave Categories= de los .desktop instalados,

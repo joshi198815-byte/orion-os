@@ -113,15 +113,19 @@ int main(int argc, char *argv[])
               && categories.first().toMap().value(QStringLiteral("id")).toString()
                      == QStringLiteral("todos"),
           "la primera categoria es 'todos'");
-    check(categoryOf(categories, QStringLiteral("todos")) == QStringLiteral("3"),
-          "todos cuenta las 3 entradas");
+    // "Todas" cuenta las 3 apps + las 5 acciones del sistema que tambien
+    // devuelve el buscador: el chip no puede prometer menos de lo que muestra.
+    check(categoryOf(categories, QStringLiteral("todos")) == QStringLiteral("8"),
+          "todos cuenta 3 apps + 5 acciones del sistema");
     check(categoryOf(categories, QStringLiteral("desarrollo")) == QStringLiteral("1"),
           "Development -> desarrollo");
     check(categoryOf(categories, QStringLiteral("internet")) == QStringLiteral("1"),
           "Network -> internet");
     check(categoryOf(categories, QStringLiteral("graficos")) == QStringLiteral("1"),
           "Graphics -> graficos");
-    check(categories.size() == 4, "las categorias vacias no se listan");
+    check(categoryOf(categories, QStringLiteral("sistema")) == QStringLiteral("5"),
+          "sistema cuenta las 5 acciones (sin apps de esa categoria)");
+    check(categories.size() == 5, "las categorias vacias no se listan");
 
     std::printf("== busqueda y ranking ==\n");
     const QVariantList byPrefix = launcher.searchEntries(QStringLiteral("Alpha"), QString(), 60);
@@ -379,6 +383,81 @@ int main(int argc, char *argv[])
           "rechaza un Exec que el modelo no cargo");
     check(failedEmitted, "el rechazo emite launchFailed con motivo");
     check(!launcher.launch(999), "un indice inexistente no lanza nada");
+
+    std::printf("== acciones del sistema desde el buscador ==\n");
+    // "reiniciar" es prefijo de dos acciones: a igual puntaje gana la primera
+    // de la tabla, el equipo (no el shell).
+    const QVariantList rebootQuery = launcher.searchEntries(QStringLiteral("reiniciar"), QString(), 60);
+    check(!rebootQuery.isEmpty()
+              && firstResult(rebootQuery).value(QStringLiteral("kind")).toString()
+                     == QStringLiteral("action"),
+          "«reiniciar» devuelve una accion, no una app");
+    check(firstResult(rebootQuery).value(QStringLiteral("action")).toString()
+              == QStringLiteral("reboot"),
+          "«reiniciar» ejecuta reboot (el sistema)");
+    check(firstResult(rebootQuery).value(QStringLiteral("index")).toInt() == -1,
+          "una accion no tiene fila en el modelo (index = -1)");
+
+    const QVariantList offQuery = launcher.searchEntries(QStringLiteral("apagar"), QString(), 60);
+    check(!offQuery.isEmpty()
+              && firstResult(offQuery).value(QStringLiteral("action")).toString()
+                     == QStringLiteral("poweroff"),
+          "«apagar» ejecuta poweroff");
+
+    // Con tilde y sin tilde: el mismo camino que las apps (foldForSearch).
+    const QVariantList lockPlain = launcher.searchEntries(QStringLiteral("bloquear"), QString(), 60);
+    check(!lockPlain.isEmpty()
+              && firstResult(lockPlain).value(QStringLiteral("action")).toString()
+                     == QStringLiteral("lock"),
+          "«bloquear» ejecuta lock");
+    check(firstResult(lockPlain).value(QStringLiteral("requiresLock")).toBool(),
+          "la accion de bloqueo declara que depende del helper PAM");
+
+    const QVariantList logoutPlain =
+        launcher.searchEntries(QStringLiteral("cerrar sesion"), QString(), 60);
+    const QVariantList logoutAccented =
+        launcher.searchEntries(QStringLiteral("Cerrar Sesión"), QString(), 60);
+    check(!logoutPlain.isEmpty()
+              && firstResult(logoutPlain).value(QStringLiteral("action")).toString()
+                     == QStringLiteral("logout"),
+          "«cerrar sesion» (sin tilde) encuentra la accion");
+    check(!logoutAccented.isEmpty()
+              && firstResult(logoutAccented).value(QStringLiteral("action")).toString()
+                     == QStringLiteral("logout"),
+          "«Cerrar Sesión» (con tilde y mayusculas) encuentra la misma accion");
+
+    // El filtro por categoria se aplica igual a las acciones.
+    const QVariantList onlySystem =
+        launcher.searchEntries(QString(), QStringLiteral("sistema"), 60);
+    check(onlySystem.size() == 5, "la categoria 'sistema' trae las 5 acciones");
+    const QVariantList onlyDev =
+        launcher.searchEntries(QString(), QStringLiteral("desarrollo"), 60);
+    bool anyActionInDev = false;
+    for (const QVariant &value : onlyDev) {
+        if (value.toMap().value(QStringLiteral("kind")).toString() == QStringLiteral("action"))
+            anyActionInDev = true;
+    }
+    check(!anyActionInDev, "una categoria sin acciones no las mezcla");
+    check(launcher.searchEntries(QString(), QStringLiteral("sistema"), 2).size() == 2,
+          "el limit se aplica tambien a las acciones");
+
+    // Una accion no es fijable al dock: no hay id en el modelo detras.
+    check(!launcher.pinToDock(QStringLiteral("accion:apagar")),
+          "una accion del sistema no se puede fijar al dock");
+
+    // Y no desplaza a una app con coincidencia exacta.
+    writeFile(appsDir + "/reiniciar.desktop",
+              entry("reiniciar", "Reiniciar", "Utility;", "reiniciar;"));
+    launcher.refresh();
+    const QVariantList exactWins = launcher.searchEntries(QStringLiteral("Reiniciar"), QString(), 60);
+    check(!exactWins.isEmpty()
+              && firstResult(exactWins).value(QStringLiteral("kind")).toString()
+                     == QStringLiteral("app")
+              && firstResult(exactWins).value(QStringLiteral("id")).toString()
+                     == QStringLiteral("reiniciar"),
+          "una app con match exacto (100) sigue por delante de la accion (80)");
+    check(exactWins.size() >= 3,
+          "las acciones siguen apareciendo despues de la app exacta");
 
     std::printf("\nRESULTADO: %s (%d fallo(s))\n", g_failures == 0 ? "OK" : "FAIL", g_failures);
     return g_failures == 0 ? 0 : 1;

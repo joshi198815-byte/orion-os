@@ -51,6 +51,42 @@ constexpr int kFuzzyCeiling = 19;
 constexpr int kFuzzyMinNeedle = 3;
 constexpr int kFuzzyMaxNeedle = 32;
 
+// Acciones del sistema. NO salen de un .desktop y NUNCA se ejecutan por un
+// Exec: cada una declara un verbo que el QML resuelve contra el camino real
+// del shell (SessionManager / LockManager), el mismo que usa el menu de
+// sesion. Se declaran con el nombre que se muestra y sinonimos sin tilde,
+// para que "cerrar sesion" o "apagar" lleguen a la accion y no a una app.
+struct SystemActionDef {
+    const char *id;       // id estable, con prefijo para no chocar con un .desktop
+    const char *name;     // lo que se muestra y por donde entra el ranking
+    const char *keywords; // sinonimos (sin tilde: el plegado ya empareja)
+    const char *comment;
+    const char *action;   // verbo que el QML resuelve al camino real
+    bool requiresLock;    // depende de LockManager.available
+};
+
+// El orden importa: a igual puntaje gana la primera (stable_sort). "reiniciar"
+// es prefijo de dos acciones y el usuario espera el equipo, no el shell.
+const SystemActionDef kSystemActions[] = {
+    {"accion:bloquear", "Bloquear la pantalla",
+     "bloquear bloqueo pantalla lock lockscreen",
+     "Bloquea la sesion y pide la contrasena", "lock", true},
+    {"accion:cerrar-sesion", "Cerrar sesión",
+     "cerrar sesion salir logout",
+     "Termina la sesion del usuario via logind", "logout", false},
+    {"accion:reiniciar", "Reiniciar el sistema",
+     "reiniciar reinicio reboot restart",
+     "Reinicia el equipo via systemd", "reboot", false},
+    {"accion:reiniciar-shell", "Reiniciar el shell",
+     "reiniciar shell restart reiniciar-shell",
+     "Reinicia solo orion-shell sin cerrar la sesion", "restart-shell", false},
+    {"accion:apagar", "Apagar el sistema",
+     "apagar apagado shutdown poweroff",
+     "Apaga el equipo via systemd", "poweroff", false},
+};
+
+constexpr int kSystemActionCount = int(sizeof(kSystemActions) / sizeof(kSystemActions[0]));
+
 // --- Transliteracion de acentos de la busqueda -----------------------------
 //
 // Criterio explicito (documentado en docs/roadmap/DESKTOP-MVP-STATUS.md §4):
@@ -321,6 +357,56 @@ int fuzzyScore(const QString &needle, const QString &name, const QString &keywor
 }
 } // namespace
 
+namespace {
+
+// Niveles literales del ranking, compartidos por apps y acciones del sistema:
+// exacto 100 > prefijo 80 > contiene 60 > Keywords 40 > id 30 > comentario 20.
+// Devuelve 0 si no hay coincidencia literal; el difuso es decision del llamador
+// porque necesita los cuatro campos por separado.
+int literalScore(const QString &foldedName, const QString &needle,
+                 const QString &foldedKeywords, const QString &foldedId,
+                 const QString &foldedComment)
+{
+    if (needle.isEmpty())
+        return 1;
+    if (foldedName == needle)
+        return 100;
+    if (foldedName.startsWith(needle))
+        return 80;
+    if (foldedName.contains(needle))
+        return 60;
+    if (foldedKeywords.contains(needle))
+        return 40;
+    if (foldedId.contains(needle))
+        return 30;
+    if (foldedComment.contains(needle))
+        return 20;
+    return 0;
+}
+
+// Puntaje completo de un candidato: literal, y solo si no hay literal, difuso
+// con techo. `bonus` (favorito) se aplica igual que siempre: sin poder cruzar
+// el nivel literal mas bajo, y con techo si el match fue difuso.
+int rankScore(const QString &needle, const QString &name, const QString &keywords,
+              const QString &id, const QString &comment, bool bonus)
+{
+    const int literal = literalScore(foldForSearch(name), needle,
+                                     foldForSearch(keywords), foldForSearch(id),
+                                     foldForSearch(comment));
+    if (literal > 0)
+        return bonus ? literal + 5 : literal;
+    if (needle.isEmpty())
+        return 1;
+    int fuzzy = fuzzyScore(needle, name, keywords, id, comment);
+    if (fuzzy <= 0)
+        return 0;
+    if (bonus)
+        fuzzy = qMin(fuzzy + 5, kFuzzyCeiling);
+    return fuzzy;
+}
+
+} // namespace
+
 AppLauncher::AppLauncher(QObject *parent)
     : QAbstractListModel(parent)
 {
@@ -539,71 +625,91 @@ QVariantList AppLauncher::searchEntries(const QString &query, const QString &cat
     // Relevancia: exacto > prefijo > contiene > palabra clave > id > comentario
     // y, solo si ninguno de esos niveles coincide, difuso (<= kFuzzyCeiling).
     // Un favorito suma 5 para que quede por encima de un empate.
-    QList<QPair<int, int>> scored; // (score, row)
+    //
+    // Las ACCIONES DEL SISTEMA compiten con las apps con el MISMO campo de
+    // puntaje (`rankScore`): no hay una tabla de ranking paralela. Lo unico que
+    // se acota es el bonus de favorito, que no aplica porque una accion no se
+    // puede fijar al dock.
+    struct Scored {
+        int score;
+        int row;    // >= 0: indice en m_entries
+        int action; // >= 0: indice en kSystemActions
+    };
+
+    QList<Scored> scored;
     for (int row = 0; row < m_entries.size(); ++row) {
         const Entry &entry = m_entries.at(row);
         if (filterCategory && canonicalCategory(entry) != wanted)
             continue;
 
-        int score = 1;
-        if (!needle.isEmpty()) {
-            const QString foldedName = foldForSearch(entry.name);
-            const QString foldedKeywords = foldForSearch(entry.keywords);
-            const QString foldedId = foldForSearch(entry.id);
-            const QString foldedComment = foldForSearch(entry.comment);
-            if (foldedName == needle)
-                score = 100;
-            else if (foldedName.startsWith(needle))
-                score = 80;
-            else if (foldedName.contains(needle))
-                score = 60;
-            else if (foldedKeywords.contains(needle))
-                score = 40;
-            else if (foldedId.contains(needle))
-                score = 30;
-            else if (foldedComment.contains(needle))
-                score = 20;
-            else {
-                // Sin coincidencia literal: ultimo intento tolerante a typos.
-                score = fuzzyScore(needle, entry.name, entry.keywords, entry.id,
-                                   entry.comment);
-                if (score <= 0)
-                    continue;
-                // El bonus de favorito tampoco puede romper el invariante: con
-                // techo, un difuso fijado (<= 19) sigue por debajo del nivel
-                // literal mas bajo (comentario = 20).
-                if (m_pinned.contains(entry.id, Qt::CaseInsensitive))
-                    score = qMin(score + 5, kFuzzyCeiling);
-                scored.append(qMakePair(score, row));
+        const int score = rankScore(needle, entry.name, entry.keywords, entry.id,
+                                    entry.comment,
+                                    m_pinned.contains(entry.id, Qt::CaseInsensitive));
+        if (score <= 0)
+            continue;
+        scored.append(Scored{score, row, -1});
+    }
+
+    // Acciones del sistema: entran en la categoria "sistema" y en "todas", y
+    // el filtro por categoria las excluye igual que a una app de otra categoria.
+    const QString systemCategory = QStringLiteral("sistema");
+    if (!filterCategory || wanted == systemCategory) {
+        for (int i = 0; i < kSystemActionCount; ++i) {
+            const SystemActionDef &def = kSystemActions[i];
+            const int score = rankScore(needle, QString::fromUtf8(def.name),
+                                        QString::fromUtf8(def.keywords),
+                                        QString::fromLatin1(def.id),
+                                        QString::fromUtf8(def.comment), false);
+            if (score <= 0)
                 continue;
-            }
-            if (m_pinned.contains(entry.id, Qt::CaseInsensitive))
-                score += 5;
+            scored.append(Scored{score, -1, i});
         }
-        scored.append(qMakePair(score, row));
     }
 
     std::stable_sort(scored.begin(), scored.end(),
-                     [](const QPair<int, int> &a, const QPair<int, int> &b) {
-                         return a.first > b.first;
+                     [](const Scored &a, const Scored &b) {
+                         return a.score > b.score;
                      });
 
     QVariantList result;
-    for (const QPair<int, int> &item : scored) {
+    for (const Scored &item : scored) {
         if (result.size() >= limit)
             break;
-        const Entry &entry = m_entries.at(item.second);
+
+        if (item.action >= 0) {
+            const SystemActionDef &def = kSystemActions[item.action];
+            result.append(QVariantMap{
+                {QStringLiteral("index"), -1},
+                {QStringLiteral("id"), QString::fromLatin1(def.id)},
+                {QStringLiteral("name"), QString::fromUtf8(def.name)},
+                {QStringLiteral("comment"), QString::fromUtf8(def.comment)},
+                {QStringLiteral("icon"), QString()},
+                {QStringLiteral("kind"), QStringLiteral("action")},
+                {QStringLiteral("action"), QString::fromLatin1(def.action)},
+                {QStringLiteral("requiresLock"), def.requiresLock},
+                {QStringLiteral("category"), systemCategory},
+                {QStringLiteral("categoryLabel"), categoryLabel(systemCategory)},
+                {QStringLiteral("pinned"), false},
+                {QStringLiteral("score"), item.score},
+            });
+            continue;
+        }
+
+        const Entry &entry = m_entries.at(item.row);
         const QString entryCategory = canonicalCategory(entry);
         result.append(QVariantMap{
-            {QStringLiteral("index"), item.second},
+            {QStringLiteral("index"), item.row},
             {QStringLiteral("id"), entry.id},
             {QStringLiteral("name"), entry.name},
             {QStringLiteral("comment"), entry.comment},
             {QStringLiteral("icon"), entry.icon},
+            {QStringLiteral("kind"), QStringLiteral("app")},
+            {QStringLiteral("action"), QString()},
+            {QStringLiteral("requiresLock"), false},
             {QStringLiteral("category"), entryCategory},
             {QStringLiteral("categoryLabel"), categoryLabel(entryCategory)},
             {QStringLiteral("pinned"), m_pinned.contains(entry.id, Qt::CaseInsensitive)},
-            {QStringLiteral("score"), item.first},
+            {QStringLiteral("score"), item.score},
         });
     }
     return result;
@@ -639,11 +745,16 @@ QVariantList AppLauncher::categories() const
     QHash<QString, int> counts;
     for (const Entry &entry : m_entries)
         counts[canonicalCategory(entry)] += 1;
+    // Las acciones del sistema son resultados del buscador, asi que el conteo
+    // las incluye: "Todas" y "Sistema" son lo que el usuario va a ver de verdad
+    // al entrar en ese chip. No se inventa una categoria nueva.
+    const QString systemCategory = QStringLiteral("sistema");
+    counts[systemCategory] += kSystemActionCount;
 
     QVariantList result;
     result.append(QVariantMap{{QStringLiteral("id"), QStringLiteral("todos")},
                               {QStringLiteral("label"), QStringLiteral("Todas")},
-                              {QStringLiteral("count"), int(m_entries.size())}});
+                              {QStringLiteral("count"), int(m_entries.size()) + kSystemActionCount}});
 
     for (const CategoryDef &def : kCategories) {
         const QString id = QString::fromLatin1(def.id);
