@@ -1,7 +1,8 @@
 # ORION OS — Estado real del Desktop MVP
 
 Inventario de los 15 componentes del escritorio propio, con la evidencia que
-sostiene cada clasificación. Fecha: 2026-12-02. Base verificada: `systemd →
+sostiene cada clasificación. Fecha de esta revisión: **2026-12-07** (tarea T3 del
+backlog P0). Base verificada: `systemd →
 orion-session → kwin_wayland → orion-session-shell → orion-shell`, seis
 superficies layer-shell (`desktop`, `Top Bar`, `Dock`, `Overlay`, `Toast`,
 `Lock`), sin KDE Plasma como escritorio.
@@ -10,23 +11,40 @@ Criterio de clasificación (del brief): **una función no es IMPLEMENTADO porque
 exista un archivo QML o un botón.** Se exige camino real hasta el sistema
 (sysfs / `/proc` / D-Bus / systemd / PAM) y evidencia en `docs/evidence/`.
 
-| # | Componente | Estado |
+**Método de esta revisión.** Los conteos de prueba no son heredados: salen de dos
+corridas hechas el 2026-12-07 en esta sesión y son los que cita la sección
+«Evidencia y verificación».
+
+```
+python -m unittest discover tests
+  → Ran 294 tests in 85.912s · OK (skipped=10) · exit 0
+python .jarvis/scripts/verify-fast.py
+  → MODULOS=7 · Test Files 7 passed · Tests 119 passed · UNITTEST_EXIT=0
+wsl bash tools/testing/orion-desktop-cpp-tests.sh
+  → 7 binarios · 392 checks PASS · 0 fallos · RESULTADO=PASS · exit 0
+```
+
+Donde la clasificación anterior no se pudo sostener con evidencia actual, se
+bajó la categoría y se dice el motivo (ver #9 y los bloqueos declarados). No se
+copiaron estados por inercia: cada fila cita archivo o corrida.
+
+| # | Componente | Estado (2026-12-07) |
 |---|---|---|
 | 1 | Top Bar | IMPLEMENTADO |
-| 2 | Dock | PARCIAL |
+| 2 | Dock | IMPLEMENTADO — medido in-guest con dos ventanas reales (T1) |
 | 3 | Menú ORION | IMPLEMENTADO |
-| 4 | Buscador de aplicaciones | IMPLEMENTADO |
+| 4 | Buscador de aplicaciones | IMPLEMENTADO — incluye difuso, acentos y acciones |
 | 5 | Lanzamiento de aplicaciones | IMPLEMENTADO |
-| 6 | Gestión de ventanas | BLOQUEADO |
+| 6 | Gestión de ventanas | **IMPLEMENTADO PARCIALMENTE** — tracker real en el Dock; falta taskbar/lista completa |
 | 7 | Escritorios virtuales | IMPLEMENTADO (deuda: frame in-guest del selector abierto) |
-| 8 | Notificaciones | IMPLEMENTADO |
-| 9 | Controles rápidos | PARCIAL |
-| 10 | Configuración del sistema | IMPLEMENTADO |
+| 8 | Notificaciones | IMPLEMENTADO — toast único, pila de 3 y acciones con 99 checks |
+| 9 | Controles rápidos | **PARCIAL** — el camino activo nunca se ejercitó en el guest (faltan `wpctl`/`pactl`/`brightnessctl`) |
+| 10 | Configuración del sistema | IMPLEMENTADO (deuda: regla polkit en la imagen) |
 | 11 | Bloqueo de pantalla | IMPLEMENTADO |
 | 12 | Cierre de sesión | IMPLEMENTADO |
 | 13 | Reinicio y apagado | IMPLEMENTADO |
-| 14 | Resolución adaptable y escalado | IMPLEMENTADO (deuda de cobertura) |
-| 15 | Identidad visual y sistema de diseño | IMPLEMENTADO |
+| 14 | Resolución adaptable y escalado | IMPLEMENTADO (deuda de cobertura: Xvfb ≠ framebuffer del guest) |
+| 15 | Identidad visual y sistema de diseño | IMPLEMENTADO (deuda: fuente Inter no empaquetada) |
 
 ---
 
@@ -115,10 +133,9 @@ archivadas como `prev-run-*`).
 **Deuda restante (no de este ítem).** El Dock solo refleja las apps fijadas; no
 es una taskbar: enumerar y cambiar a *cualquier* ventana sigue en §6.
 
-**Qué falta.** Indicador de "aplicación en ejecución". En Wayland ninguna
-aplicación puede enumerar las ventanas de otras sin un protocolo que KWin no
-expone hoy al cliente genérico; el shell no pinta un estado que no puede leer
-(ver #6 y la sección de bloqueos).
+**Qué falta.** Nada del indicador: está resuelto y medido (arriba). El Dock
+sigue limitado a las apps fijadas; enumerar y cambiar a *cualquier* ventana es
+§6, no este ítem.
 
 ## 3. Menú ORION — IMPLEMENTADO (entrega 2026-12-02)
 
@@ -233,12 +250,14 @@ resultados: las acciones del sistema compiten con las apps en la misma lista.
   se lee **en la propia fila** (`requiresLock` + `LockManager.available`), no
   sólo después del clic, y `lastActionError` se limpia al abrir el menú para que
   un fallo viejo no parezca consecuencia de la acción siguiente.
-- **Cobertura.** `tests/cpp/test_applauncher.cpp` (+15 checks: reiniciar→reboot,
-  apagar→poweroff, bloquear→lock con `requiresLock`, cerrar sesión con y sin
-  tilde, filtro por categoría, límite, no fijable al dock, y app con match exacto
-  por delante de la acción) → `RESULTADO: OK (0 fallo(s))`;
-  `tests/unit/test_orion_menu.py` (2 tests nuevos y 2 reescritos sobre el motor
-  compartido) → 25 tests.
+- **Cobertura.** `tests/cpp/test_applauncher.cpp` — hoy **76 checks, 14 de ellos
+  de acciones del sistema** (medido 2026-12-07; el texto anterior decía «+15
+  checks», que era el delta del commit, no el recuento del binario): reiniciar→
+  reboot, apagar→poweroff, bloquear→lock con `requiresLock`, cerrar sesión con y
+  sin tilde, filtro por categoría, límite, no fijable al dock, y app con match
+  exacto por delante de la acción → `RESULTADO: OK (0 fallo(s))`;
+  `tests/unit/test_orion_menu.py` → **25 tests** (contados hoy con
+  `findstr /C:"def test_"`: 25 definiciones).
 
 ## 5. Lanzamiento de aplicaciones — IMPLEMENTADO
 
@@ -247,7 +266,7 @@ cargó (allowlist por construcción), con separación de argumentos por
 `QProcess::splitCommand` y `startDetached` en el home del usuario. Todo fallo
 emite `launchFailed(exec, reason)` y el dock lo muestra 6 s.
 
-## 6. Gestión de ventanas — IMPLEMENTADO en el Dock (T1 CAPTURADO 2026-12-07 20:26Z); falta taskbar completa
+## 6. Gestión de ventanas — IMPLEMENTADO PARCIALMENTE (Dock medido in-guest 2026-12-07; falta taskbar completa)
 
 **Estado.** Las ventanas de las aplicaciones las gestiona KWin (es el
 compositor). El shell ya **sí** tiene fuente de datos de ventanas: la alternativa
@@ -327,7 +346,7 @@ en la imagen (`orion-p5-visual.service` en `orion-graphical.target.wants`), así
 que falta sólo una corrida con la sesión viva. Administrar alta/baja de
 escritorios desde ORION no se expone a propósito.
 
-## 8. Notificaciones — IMPLEMENTADO
+## 8. Notificaciones — IMPLEMENTADO (99 checks del servidor en bus D-Bus privado, medido 2026-12-07)
 
 Servidor D-Bus propio `org.freedesktop.Notifications` (`src/notifications.*`):
 `Notify`, `CloseNotification`, `GetCapabilities`, `GetServerInformation`,
@@ -396,9 +415,9 @@ entrada con un `Repeater`, del mas nuevo (arriba) al mas viejo.
   solo el aviso de ese id (`dropToast(id)`), asi que expirar uno no toca a los
   demas y no queda ningun temporizador duplicado. Un `replacesId` refresca su
   entrada en el lugar en vez de duplicarla.
-- **Acciones y descarte:** cada entrada viaja con su `actions`, su `id` y su
-  su `id` y su resumen: los botones invocan sobre ESE id y el cierre apaga solo ese aviso
-  (`hideToast(id)`); la notificacion sigue en el centro.
+- **Acciones y descarte:** cada entrada viaja con sus `actions`, su `id` y su
+  resumen original: los botones invocan sobre ESE id y el cierre apaga solo ese
+  aviso (`hideToast(id)`); la notificacion sigue en el centro.
 - **Superficie:** el QWindow layer-shell reacomoda su tamanio en
   `onWidthChanged`/`onHeightChanged` del toast (`root.syncToast()`); antes se
   fijaba una sola vez al crear la ventana y el segundo aviso habria quedado
@@ -406,7 +425,16 @@ entrada con un `Repeater`, del mas nuevo (arriba) al mas viejo.
 - **Compatibilidad:** `toastVisible` / `toastId` / `toastSummary` / … siguen
   existiendo y describen el toast de arriba.
 
-## 9. Controles rápidos — PARCIAL
+## 9. Controles rápidos — PARCIAL (categoría sostenida como PARCIAL, no IMPLEMENTADO)
+
+**Por qué no sube de categoría (revisión 2026-12-07).** El panel es completo
+(`QuickSettings.qml`) y aplica el criterio del brief a la inversa: el control se
+deshabilita con el motivo en pantalla cuando el backend falta, así que no hay
+estado simulado. Pero el camino activo —subir/bajar volumen y brillo— **nunca se
+ejercitó en el guest**: la imagen de laboratorio no trae `wpctl`/`pactl` ni
+`brightnessctl`. Sin una corrida que mueva el volumen real (`wpctl get-volume`
+antes/después) esto no llega a IMPLEMENTADO; queda en PARCIAL y la deuda se
+cierra en T4 del backlog.
 
 **Qué funciona.** Wi-Fi (`nmcli`), volumen/mute (`wpctl`/`pactl`), brillo
 (`brightnessctl` + lectura de `/sys/class/backlight`), resumen de batería. Toda
@@ -544,39 +572,65 @@ paleta ORION es la siguiente pasada de identidad.
 
 ## Bloqueos declarados (con causa)
 
-1. **Indicador de apps en ejecución y lista de ventanas** — Wayland no ofrece al
-   shell una fuente de verdad para enumerar superficies ajenas; la alternativa
-   es scripting de KWin por D-Bus (no implementada, ver #6).
+1. **Taskbar / lista completa de ventanas** — el shell ya tiene fuente de datos
+   real (§6: script de KWin por D-Bus, medido in-guest), pero enumerar *todas*
+   las ventanas (no sólo las apps fijadas) y operarlas desde el shell sigue
+   pendiente: es trabajo de shell sobre `WindowTracker`, no un bloqueo de
+   protocolo. El bloqueo anterior («scripting de KWin no implementada») quedó
+   refutado por el commit `5ca9b44` y por la captura de T1.
 2. **Controles de audio y brillo activos en el laboratorio** — faltan los
    binarios `wpctl`/`pactl`/`brightnessctl` en la imagen; los controles se
-   deshabilitan con el motivo en pantalla.
+   deshabilitan con el motivo en pantalla (T4 del backlog).
 3. **Greeter/login gráfico** — la imagen no tiene display-manager: la sesión
    entra por `orion-graphical.target` y `orion.desktop` es la única sesión
    Wayland ofrecida.
+4. **Vuelta a `fbcon` ~1 min después de arrancar la sesión** — la corrida de T1
+   quedó `session=UP_POR_MARCAS` hasta el veredicto, pero el `session=DOWN`
+   previo no tiene causa raíz documentada (T2 del backlog). Condiciona cualquier
+   verificación in-guest larga.
 
 ## Evidencia y verificación
 
-- `python .jarvis/scripts/verify-fast.py` → 7 módulos, 113 tests (contrato del
-  Desktop MVP, dock, sistema de diseño, menú, layer surfaces, sesión, escritorio).
-- `python -m unittest discover tests` → **`Ran 294 tests in 76.609s`, `OK (skipped=10)`**
-  (medido 2026-12-07, HEAD `969c325`; el valor previo `Ran 216 tests` era del 2026-12-02).
-  (75 s en el host Windows). `tests/unit/test_lab.py` simula arranques de QEMU
-  con `sleep` y tarda ~50 s: con un timeout por módulo menor aparece como
-  "timeout" aunque termine bien. `suite-by-module.py` sirve para aislar uno
-  concreto con un límite holgado.
-- `tests/cpp/test_applauncher.cpp` → 31 comprobaciones funcionales del lanzador
-  contra `.desktop` de prueba (categorías, ranking, favoritos, persistencia,
-  allowlist). Ejecutado con `bash tools/testing/orion-desktop-cpp-tests.sh`.
-- `tests/cpp/test_notifications.cpp` → 58 comprobaciones del servidor de
-  notificaciones contra un bus D-Bus privado (toast, expiración con razón 1,
-  descarte con razón 2, cierre por llamada con razón 3, acciones, contador).
-  Mismo runner: `TEST_EXIT_NOTIFICATIONS=0`.
+Números de la corrida de hoy (**2026-12-07**), no heredados del 2026-12-02:
+
+- `python -m unittest discover tests` → **`Ran 294 tests in 85.912s`**,
+  `OK (skipped=10)`, exit 0 (host Windows). El valor previo `Ran 216 tests` era
+  de 2026-12-02. `tests/unit/test_lab.py` simula arranques de QEMU con `sleep` y
+  se lleva ~50 s: con un timeout por módulo menor aparece como "timeout" aunque
+  termine bien; `suite-by-module.py` sirve para aislar uno con holgura.
+- `python .jarvis/scripts/verify-fast.py` → `MODULOS=7`,
+  `Test Files 7 passed (7)`, `Tests 119 passed (119)`, `UNITTEST_EXIT=0`
+  (el texto previo decía 113 tests).
+- `wsl bash tools/testing/orion-desktop-cpp-tests.sh` → **392 checks PASS,
+  0 fallos, `RESULTADO=PASS`**, todos los `TEST_EXIT_*=0`:
+
+| Binario | Checks |
+|---|---|
+| `test-applauncher` | 76 |
+| `test-virtualdesktops` | 72 |
+| `test-virtualdesktops-dbus` | 28 |
+| `test-windowtracker` | 37 |
+| `test-kwinwindows-dbus` | 42 |
+| `test-kwin-script-provider` | 38 |
+| `test-notifications` | 99 |
+
+  Contraste con lo que decía este documento: `test_applauncher` figuraba con
+  **31** comprobaciones (hoy 76) y `test_notifications` con **58** (hoy 99).
+  Desglose del lanzador medido hoy: catálogo 2, categorías 7, búsqueda y ranking 7,
+  difuso 13, acentos 17, favoritos 9, persistencia 2, difuso+favoritos 2,
+  allowlist 3, acciones del sistema 14.
+- `python tools/testing/validate_repo.py` → 7/7 categorías.
 - `bash .jarvis/scripts/orion-shell-build.sh` → `BUILD_EXIT=0`,
   `SMOKE=PASS (vivo y con superficies)` con 5 superficies y ninguna advertencia
-  QML.
+  QML (última corrida registrada: no re-ejecutada en esta revisión).
 - `bash tools/testing/orion-shell-screenshots.sh` y
   `...-screenshots-res.sh` → PNG a 800×800, 1280×800, 1024×768 y 1920×1080 en
   `docs/evidence/desktop-mvp/menu-orion/`.
-- `python tools/testing/validate_repo.py` → 7/7 categorías.
-- Capturas y sondas in-guest previas: `docs/evidence/desktop-mvp/{1280x800,
-  1024x768,dock-favs,dock-favs-1280,edid-test,geo-1280}/`.
+- Capturas y sondas in-guest: `docs/evidence/desktop-mvp/{1280x800,1024x768,
+  dock-favs,dock-favs-1280,edid-test,geo-1280,p6-dock}/` (esta última es la de
+  T1 con la ventana real).
+
+**Nota de método.** Esta regeneración no volvió a correr QEMU: las afirmaciones
+in-guest son las de la corrida 2026-12-07T20:21:48Z documentada en
+`docs/evidence/desktop-mvp/p6-dock/`, y las de build/smoke son la última corrida
+registrada, marcada como tal.
