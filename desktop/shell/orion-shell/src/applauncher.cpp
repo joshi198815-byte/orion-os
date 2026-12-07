@@ -51,6 +51,120 @@ constexpr int kFuzzyCeiling = 19;
 constexpr int kFuzzyMinNeedle = 3;
 constexpr int kFuzzyMaxNeedle = 32;
 
+// --- Transliteracion de acentos de la busqueda -----------------------------
+//
+// Criterio explicito (documentado en docs/roadmap/DESKTOP-MVP-STATUS.md §4):
+//   * Se pliegan a su letra base los acentos vocales y la DIERESIS
+//     (á à â ä ã å -> a, é è ê ë -> e, í ì î ï -> i, ó ò ô ö õ -> o,
+//      ú ù û ü -> u) y la cedilla (ç -> c). Asi "camara" encuentra "Cámara",
+//     "configuracion" -> "Configuración" y "musica" -> "Música".
+//   * La ENIE NO se pliega: en espanol es una letra propia, no una "n con
+//     tilde". "munoz" no obtiene match literal contra "Muñoz"; solo puede
+//     llegar por el nivel difuso (que tolera un error de tipeo).
+//   * La tabla es cerrada y explicita en vez de una descomposicion NFKD: el
+//     criterio se lee en el codigo y no depende de la base Unicode del sistema.
+//   * El plegado es SIMETRICO: se aplica igual a la consulta y a los campos
+//     comparados, asi el match funciona en los dos sentidos (con y sin tilde).
+QChar foldChar(QChar ch)
+{
+    switch (ch.unicode()) {
+    case 0x00E1:
+    case 0x00C1: // á Á
+    case 0x00E0:
+    case 0x00C0: // à À
+    case 0x00E2:
+    case 0x00C2: // â Â
+    case 0x00E4:
+    case 0x00C4: // ä Ä
+    case 0x00E3:
+    case 0x00C3: // ã Ã
+    case 0x00E5:
+    case 0x00C5: // å Å
+    case 0x0101:
+    case 0x0100: // ā Ā
+        return QLatin1Char('a');
+    case 0x00E9:
+    case 0x00C9: // é É
+    case 0x00E8:
+    case 0x00C8: // è È
+    case 0x00EA:
+    case 0x00CA: // ê Ê
+    case 0x00EB:
+    case 0x00CB: // ë Ë
+    case 0x0113:
+    case 0x0112: // ē Ē
+        return QLatin1Char('e');
+    case 0x00ED:
+    case 0x00CD: // í Í
+    case 0x00EC:
+    case 0x00CC: // ì Ì
+    case 0x00EE:
+    case 0x00CE: // î Î
+    case 0x00EF:
+    case 0x00CF: // ï Ï
+    case 0x012B:
+    case 0x012A: // ī Ī
+        return QLatin1Char('i');
+    case 0x00F3:
+    case 0x00D3: // ó Ó
+    case 0x00F2:
+    case 0x00D2: // ò Ò
+    case 0x00F4:
+    case 0x00D4: // ô Ô
+    case 0x00F6:
+    case 0x00D6: // ö Ö
+    case 0x00F5:
+    case 0x00D5: // õ Õ
+    case 0x014D:
+    case 0x014C: // ō Ō
+        return QLatin1Char('o');
+    case 0x00FA:
+    case 0x00DA: // ú Ú
+    case 0x00F9:
+    case 0x00D9: // ù Ù
+    case 0x00FB:
+    case 0x00DB: // û Û
+    case 0x00FC:
+    case 0x00DC: // ü Ü (dieresis: misma letra base)
+    case 0x016B:
+    case 0x016A: // ū Ū
+        return QLatin1Char('u');
+    case 0x00E7:
+    case 0x00C7: // ç Ç
+        return QLatin1Char('c');
+    case 0x00FD:
+    case 0x00DD: // ý Ý
+    case 0x00FF:
+    case 0x0178: // ÿ Ÿ
+        return QLatin1Char('y');
+    case 0x00F1:
+    case 0x00D1: // ñ Ñ (letra propia: se queda como enie)
+        return QChar(0x00F1);
+    default:
+        return ch;
+    }
+}
+
+// Plegado de mayusculas + acentos. Con el mismo criterio a ambos lados de la
+// comparacion, "camara" y "Cámara" caen en la misma clave.
+QString foldForSearch(const QString &text)
+{
+    QString folded;
+    folded.reserve(text.size());
+    for (const QChar ch : text) {
+        const ushort code = ch.unicode();
+        // Diacritico combinante suelto (un .desktop en NFD): sobre una 'n' es
+        // la enie; sobre cualquier otra letra ya cumplio su funcion.
+        if (code >= 0x0300 && code <= 0x036F) {
+            if (code == 0x0303 && folded.endsWith(QLatin1Char('n')))
+                folded[folded.size() - 1] = QChar(0x00F1);
+            continue;
+        }
+        folded.append(foldChar(ch).toCaseFolded());
+    }
+    return folded;
+}
+
 // Distancia de Levenshtein acotada: devuelve maxDistance + 1 apenas sabe que la
 // distancia supera el tope (corte por fila y por diferencia de longitudes), asi
 // comparar la consulta contra cientos de tokens no cuesta.
@@ -118,10 +232,19 @@ int fuzzyScore(const QString &needle, const QString &name, const QString &keywor
     if (len < kFuzzyMinNeedle || len > kFuzzyMaxNeedle)
         return 0;
 
+    // Mismo criterio de normalizacion que los niveles literales: acentos y
+    // dieresis plegados a la letra base, enie preservada. La distancia de
+    // Levenshtein se mide sobre el texto plegado.
+    const QString foldedNeedle = foldForSearch(needle);
+    const QString foldedName = foldForSearch(name);
+    const QString foldedKeywords = foldForSearch(keywords);
+    const QString foldedId = foldForSearch(id);
+    const QString foldedComment = foldForSearch(comment);
+
     // Tolerancia proporcional: una consulta corta no admite dos erres.
     const int queryTolerance = len <= 4 ? 1 : (len <= 7 ? 2 : 3);
     static const QRegularExpression separators(QStringLiteral("[^\\p{L}\\p{N}+]+"));
-    const QStringList needleTokens = needle.split(separators, Qt::SkipEmptyParts);
+    const QStringList needleTokens = foldedNeedle.split(separators, Qt::SkipEmptyParts);
     if (needleTokens.isEmpty())
         return 0;
 
@@ -139,10 +262,10 @@ int fuzzyScore(const QString &needle, const QString &name, const QString &keywor
         int subseq;    // puntaje si aparece como subsecuencia compacta
     };
     const Field fields[] = {
-        {&name, 15, 3, 6},
-        {&keywords, 13, 3, 5},
-        {&id, 11, 3, 4},
-        {&comment, 8, 2, 3},
+        {&foldedName, 15, 3, 6},
+        {&foldedKeywords, 13, 3, 5},
+        {&foldedId, 11, 3, 4},
+        {&foldedComment, 8, 2, 3},
     };
 
     int best = 0;
@@ -188,7 +311,7 @@ int fuzzyScore(const QString &needle, const QString &name, const QString &keywor
         // La subsecuencia solo tiene sentido con una consulta de una palabra:
         // con varias, ya se exige que cada una encuentre su token.
         if (needleTokens.size() == 1 && best < field.subseq
-            && isLooseSubsequence(needle, *field.text))
+            && isLooseSubsequence(foldedNeedle, *field.text))
             best = field.subseq;
     }
 
@@ -388,13 +511,14 @@ QString AppLauncher::sanitizeExec(const QString &exec)
 
 QStringList AppLauncher::filter(const QString &query) const
 {
-    const QString needle = query.trimmed();
+    // Misma normalizacion que searchEntries(): acentos plegados a ambos lados.
+    const QString needle = foldForSearch(query.trimmed());
     QStringList result;
     for (int row = 0; row < m_entries.size(); ++row) {
         const Entry &entry = m_entries.at(row);
-        if (needle.isEmpty() || entry.name.contains(needle, Qt::CaseInsensitive)
-            || entry.comment.contains(needle, Qt::CaseInsensitive)
-            || entry.id.contains(needle, Qt::CaseInsensitive)) {
+        if (needle.isEmpty() || foldForSearch(entry.name).contains(needle)
+            || foldForSearch(entry.comment).contains(needle)
+            || foldForSearch(entry.id).contains(needle)) {
             result << entry.name;
         }
     }
@@ -404,7 +528,11 @@ QStringList AppLauncher::filter(const QString &query) const
 QVariantList AppLauncher::searchEntries(const QString &query, const QString &category,
                                         int limit) const
 {
-    const QString needle = query.trimmed();
+    // Normalizacion simetrica: se pliega la consulta UNA vez y cada campo una
+    // vez por entrada, asi "camara" y "Cámara" comparan sobre la misma clave.
+    // Todos los niveles (literal, keywords, id, comentario y difuso) usan las
+    // versiones plegadas; los resultados devuelven el texto ORIGINAL.
+    const QString needle = foldForSearch(query.trimmed());
     const QString wanted = category.trimmed().toLower();
     const bool filterCategory = !wanted.isEmpty() && wanted != QStringLiteral("todos");
 
@@ -419,17 +547,21 @@ QVariantList AppLauncher::searchEntries(const QString &query, const QString &cat
 
         int score = 1;
         if (!needle.isEmpty()) {
-            if (entry.name.compare(needle, Qt::CaseInsensitive) == 0)
+            const QString foldedName = foldForSearch(entry.name);
+            const QString foldedKeywords = foldForSearch(entry.keywords);
+            const QString foldedId = foldForSearch(entry.id);
+            const QString foldedComment = foldForSearch(entry.comment);
+            if (foldedName == needle)
                 score = 100;
-            else if (entry.name.startsWith(needle, Qt::CaseInsensitive))
+            else if (foldedName.startsWith(needle))
                 score = 80;
-            else if (entry.name.contains(needle, Qt::CaseInsensitive))
+            else if (foldedName.contains(needle))
                 score = 60;
-            else if (entry.keywords.contains(needle, Qt::CaseInsensitive))
+            else if (foldedKeywords.contains(needle))
                 score = 40;
-            else if (entry.id.contains(needle, Qt::CaseInsensitive))
+            else if (foldedId.contains(needle))
                 score = 30;
-            else if (entry.comment.contains(needle, Qt::CaseInsensitive))
+            else if (foldedComment.contains(needle))
                 score = 20;
             else {
                 // Sin coincidencia literal: ultimo intento tolerante a typos.

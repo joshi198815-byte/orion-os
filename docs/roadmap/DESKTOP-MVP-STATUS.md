@@ -118,8 +118,28 @@ de favorito) → `RESULTADO: OK (0 fallo(s))`, `TEST_EXIT=0`. Contrato estático
 `tests/unit/test_orion_menu.py::test_busqueda_difusa_solo_como_ultimo_recurso`
 (el difuso cuelga del `else` final y su techo es < 20).
 
-**Qué falta (mejora, no requisito).** Búsqueda separada de acciones del sistema
-y transliteración de acentos (hoy "camara" no encuentra "Cámara": sólo typos).
+**Transliteración de acentos (2026-12-07).** La búsqueda ya no depende de que el
+usuario escriba la tilde: "camara" encuentra "Cámara", "configuracion" encuentra
+"Configuración" y "musica" encuentra "Música", en nombre, `Keywords`, id y
+comentario.
+
+- **Criterio**: `foldForSearch()` pliega mayúsculas y **acentos vocales +
+  diéresis** a la letra base (á à â ä ã å→a, é è ê ë→e, í ì î ï→i,
+  ó ò ô ö õ→o, ú ù û ü→u) y la **cedilla** (ç→c).
+- **La ñ NO se pliega**: en español es una letra propia, no una "n con tilde".
+  "munoz" no obtiene match literal contra "Muñoz"; sólo llega por el nivel
+  difuso (un error de tipeo). Un diacrítico suelto (NFD) sobre una `n` sí se
+  recompone como ñ.
+- **Simetría**: el plegado se aplica igual a la consulta y a los campos
+  comparados, así que funciona en ambos sentidos ("música" ↔ "Musica") y el
+  ranking no cambia de forma: exacto 100 > prefijo 80 > contiene 60 >
+  `Keywords` 40 > id 30 > comentario 20 > difuso ≤ 19, con el bonus de favorito
+  acotado por techo en la rama difusa. El `score` no se toca: plegar sólo cambia
+  qué entra al nivel literal, nunca cuánto vale.
+- La tabla es cerrada y explícita (no una descomposición NFKD) para que el
+  criterio se lea en el código y no dependa de la base Unicode del sistema.
+- El difuso compara sobre el texto plegado (`fuzzyScore`), así "Cámara" y
+  "camara" se miden sobre la misma clave.
 
 ## 5. Lanzamiento de aplicaciones — IMPLEMENTADO
 
