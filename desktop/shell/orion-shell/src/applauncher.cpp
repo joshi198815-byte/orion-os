@@ -394,7 +394,7 @@ int rankScore(const QString &needle, const QString &name, const QString &keyword
                                      foldForSearch(keywords), foldForSearch(id),
                                      foldForSearch(comment));
     if (literal > 0)
-        return bonus ? literal + 5 : literal;
+        return bonus && !needle.isEmpty() ? literal + 5 : literal;
     if (needle.isEmpty())
         return 1;
     int fuzzy = fuzzyScore(needle, name, keywords, id, comment);

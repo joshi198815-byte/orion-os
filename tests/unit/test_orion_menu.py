@@ -228,6 +228,13 @@ class OrionMenuUiTest(unittest.TestCase):
         self.assertIn("SessionManager.lastError", self.qml)
         # Una accion no se puede fijar al dock desde el clic derecho.
         self.assertIn('parent.modelData.kind === "action"', self.qml)
+        # El motivo real de una accion bloqueada se lee en la fila.
+        self.assertIn("LockManager.status", self.qml)
+        self.assertIn("requiresLock", self.qml)
+        # Y el error viejo no sobrevive a la reapertura del menu.
+        opening = self.qml.split("onVisibleChanged", 1)[1].split("}", 1)[0]
+        self.assertIn('launcher.lastActionError = ""', opening,
+                      "abrir el menu debe limpiar el error de la sesion anterior")
         self.assertIn("placeholderText", self.qml)
 
     def test_busqueda_pasa_la_categoria_activa(self):

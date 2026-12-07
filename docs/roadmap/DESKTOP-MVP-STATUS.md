@@ -169,7 +169,10 @@ resultados: las acciones del sistema compiten con las apps en la misma lista.
   5 acciones = 8) para que el conteo no prometa menos de lo que muestra.
 - **Sin OK falso.** `runAction()` reutiliza el `lastError`/`status` real de
   `SessionManager` y `LockManager`; si el helper PAM no está instalado, el menú
-  muestra ese motivo en vez de cerrarse como si hubiera bloqueado.
+  muestra ese motivo en vez de cerrarse como si hubiera bloqueado. Ese motivo
+  se lee **en la propia fila** (`requiresLock` + `LockManager.available`), no
+  sólo después del clic, y `lastActionError` se limpia al abrir el menú para que
+  un fallo viejo no parezca consecuencia de la acción siguiente.
 - **Cobertura.** `tests/cpp/test_applauncher.cpp` (+15 checks: reiniciar→reboot,
   apagar→poweroff, bloquear→lock con `requiresLock`, cerrar sesión con y sin
   tilde, filtro por categoría, límite, no fijable al dock, y app con match exacto

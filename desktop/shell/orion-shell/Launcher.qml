@@ -112,6 +112,9 @@ OrionSurface {
         if (visible) {
             queryField.text = "";
             launcher.activeCategory = "todos";
+            // El error de la sesion anterior no sobrevive a la reapertura: si no,
+            // un fallo viejo se leeria como consecuencia de la proxima accion.
+            launcher.lastActionError = "";
             reloadCategories();
             refresh();
             queryField.forceActiveFocus();
@@ -316,8 +319,14 @@ OrionSurface {
                     Text {
                         width: parent.width
                         visible: text !== ""
-                        text: rowItem.modelData.comment
-                        color: Theme.muted
+                        // Una accion que no puede ejecutarse dice POR QUE en la
+                        // propia fila: si el helper PAM no esta, se lee su
+                        // status real en vez de dejar un boton que parece activo.
+                        readonly property bool blocked:
+                            rowItem.modelData.kind === "action"
+                            && rowItem.modelData.requiresLock && !LockManager.available
+                        text: blocked ? LockManager.status : rowItem.modelData.comment
+                        color: blocked ? Theme.danger : Theme.muted
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeXs
                         elide: Text.ElideRight
