@@ -158,6 +158,55 @@ int main(int argc, char *argv[])
         launcher.searchEntries(QStringLiteral("zzzz"), QString(), 60);
     check(unknown.isEmpty(), "una busqueda sin coincidencias devuelve lista vacia");
 
+    std::printf("== busqueda difusa (tolerancia a typos) ==\n");
+    // Un solo caracter cambiado: "Gamme" -> Gamma.
+    const QVariantList typo = launcher.searchEntries(QStringLiteral("Gamme"), QString(), 60);
+    check(!typo.isEmpty()
+              && firstResult(typo).value(QStringLiteral("id")).toString()
+                     == QStringLiteral("gamma"),
+          "un typo de una letra sigue encontrando la app");
+    check(typo.size() == 1, "el difuso no arrastra entradas ajenas");
+    const int typoScore = firstResult(typo).value(QStringLiteral("score")).toInt();
+    check(typoScore > 0 && typoScore <= 19,
+          "el puntaje difuso queda por debajo del nivel literal (20)");
+
+    // Transposicion de dos letras: "Alhpa" -> Alpha.
+    const QVariantList transposed = launcher.searchEntries(QStringLiteral("Alhpa"), QString(), 60);
+    check(!transposed.isEmpty()
+              && firstResult(transposed).value(QStringLiteral("id")).toString()
+                     == QStringLiteral("alpha"),
+          "dos letras invertidas siguen encontrando la app");
+
+    // Typo en la primera palabra de una consulta de varias palabras.
+    const QVariantList multiWord =
+        launcher.searchEntries(QStringLiteral("Alpho Editor"), QString(), 60);
+    check(!multiWord.isEmpty()
+              && firstResult(multiWord).value(QStringLiteral("id")).toString()
+                     == QStringLiteral("alpha"),
+          "typo en una palabra de la consulta se tolera");
+
+    // Subsecuencia: letras salteadas pero en orden ("AlpEd" ~ Alpha Editor).
+    const QVariantList loose = launcher.searchEntries(QStringLiteral("AlpEd"), QString(), 60);
+    check(!loose.isEmpty()
+              && firstResult(loose).value(QStringLiteral("id")).toString()
+                     == QStringLiteral("alpha"),
+          "una subsecuencia compacta del nombre entra en el resultado");
+
+    // La coincidencia literal sigue puntuando por encima de la difusa.
+    const QVariantList literal = launcher.searchEntries(QStringLiteral("Gamma"), QString(), 60);
+    check(firstResult(literal).value(QStringLiteral("score")).toInt() > typoScore,
+          "literal > difuso en el mismo catalogo");
+
+    // El filtro por categoria se aplica antes del puntaje difuso.
+    check(launcher.searchEntries(QStringLiteral("Gamme"), QStringLiteral("internet"), 60).isEmpty(),
+          "el difuso no cruza el filtro de categoria");
+    check(launcher.searchEntries(QStringLiteral("Gamme"), QStringLiteral("graficos"), 60).size() == 1,
+          "el difuso respeta la categoria correcta");
+
+    // El limite de resultados se aplica tambien cuando el puntaje es difuso.
+    const QVariantList limited = launcher.searchEntries(QStringLiteral("Gamme"), QString(), 1);
+    check(limited.size() == 1, "el limite de resultados se sigue respetando");
+
     std::printf("== favoritos (mismo almacen que el dock) ==\n");
     check(launcher.favorites().isEmpty(), "arranca sin favoritos propios");
     check(launcher.pinToDock(QStringLiteral("beta")), "fija una entrada instalada");

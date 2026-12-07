@@ -8,9 +8,12 @@
 #include <QJsonObject>
 #include <QPair>
 #include <QProcess>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <QStandardPaths>
+#include <QStringList>
 #include <QTextStream>
+#include <QVector>
 
 #include <algorithm>
 
@@ -40,6 +43,145 @@ const CategoryDef kCategories[] = {
     {"Game", "juegos", "Juegos"},
     {"Education", "educacion", "Educación"},
 };
+
+// Techo del puntaje difuso: queda siempre por debajo del nivel mas bajo del
+// ranking exacto (comentario = 20), asi un match difuso nunca adelanta a uno
+// literal. Ver AppLauncher::searchEntries.
+constexpr int kFuzzyCeiling = 19;
+constexpr int kFuzzyMinNeedle = 3;
+constexpr int kFuzzyMaxNeedle = 32;
+
+// Distancia de Levenshtein acotada: devuelve maxDistance + 1 apenas sabe que la
+// distancia supera el tope (corte por fila y por diferencia de longitudes), asi
+// comparar la consulta contra cientos de tokens no cuesta.
+int boundedDistance(const QString &a, const QString &b, int maxDistance)
+{
+    const int n = a.size();
+    const int m = b.size();
+    if (n - m > maxDistance || m - n > maxDistance)
+        return maxDistance + 1;
+
+    QVector<int> prev(m + 1);
+    QVector<int> cur(m + 1);
+    for (int j = 0; j <= m; ++j)
+        prev[j] = j;
+
+    for (int i = 1; i <= n; ++i) {
+        cur[0] = i;
+        int rowBest = cur[0];
+        const QChar ca = a.at(i - 1).toCaseFolded();
+        for (int j = 1; j <= m; ++j) {
+            const int cost = (ca == b.at(j - 1).toCaseFolded()) ? 0 : 1;
+            int value = prev[j] + 1;
+            if (cur[j - 1] + 1 < value)
+                value = cur[j - 1] + 1;
+            if (prev[j - 1] + cost < value)
+                value = prev[j - 1] + cost;
+            cur[j] = value;
+            if (value < rowBest)
+                rowBest = value;
+        }
+        if (rowBest > maxDistance)
+            return maxDistance + 1;
+        prev.swap(cur);
+    }
+    return prev[m] > maxDistance ? maxDistance + 1 : prev[m];
+}
+
+// True si `needle` aparece como subsecuencia de `text` ocupando un tramo
+// acotado: cubre letras salteadas o faltantes sin aceptar coincidencias
+// desperdigadas por todo el nombre.
+bool isLooseSubsequence(const QString &needle, const QString &text)
+{
+    const int budget = qMax(needle.size() * 2, needle.size() + 3);
+    int from = 0;
+    int first = -1;
+    int last = -1;
+    for (const QChar ch : needle) {
+        const int found = text.indexOf(ch, from, Qt::CaseInsensitive);
+        if (found < 0)
+            return false;
+        if (first < 0)
+            first = found;
+        last = found;
+        from = found + 1;
+    }
+    return (last - first + 1) <= budget;
+}
+
+// Puntaje difuso (0 = sin coincidencia). Se calcula SOLO cuando la consulta no
+// cae en ninguno de los niveles literales, y nunca alcanza kFuzzyCeiling.
+int fuzzyScore(const QString &needle, const QString &name, const QString &keywords,
+               const QString &id, const QString &comment)
+{
+    const int len = needle.size();
+    if (len < kFuzzyMinNeedle || len > kFuzzyMaxNeedle)
+        return 0;
+
+    // Tolerancia proporcional: una consulta corta no admite dos erres.
+    const int maxDistance = len <= 4 ? 1 : (len <= 7 ? 2 : 3);
+    static const QRegularExpression separators(QStringLiteral("[^\\p{L}\\p{N}+]+"));
+    const QStringList needleTokens = needle.split(separators, Qt::SkipEmptyParts);
+    if (needleTokens.isEmpty())
+        return 0;
+
+    struct Field {
+        const QString *text;
+        int base;      // puntaje con un solo error de tipeo
+        int step;      // cuanto baja por error adicional
+        int subseq;    // puntaje si aparece como subsecuencia compacta
+    };
+    const Field fields[] = {
+        {&name, 15, 3, 6},
+        {&keywords, 13, 3, 5},
+        {&id, 11, 3, 4},
+        {&comment, 8, 2, 3},
+    };
+
+    int best = 0;
+    for (const Field &field : fields) {
+        if (field.text->isEmpty())
+            continue;
+
+        // Cada palabra de la consulta debe encontrar su token mas parecido.
+        const QStringList tokens = field.text->split(separators, Qt::SkipEmptyParts);
+        int totalDistance = 0;
+        bool matched = true;
+        for (const QString &needleToken : needleTokens) {
+            int bestDistance = maxDistance + 1;
+            for (const QString &token : tokens) {
+                const int distance = boundedDistance(needleToken, token, maxDistance);
+                if (distance < bestDistance)
+                    bestDistance = distance;
+            }
+            // Un token de 1-2 letras solo vale exacto: evita falsos positivos.
+            if (needleToken.size() < 3 && bestDistance > 0) {
+                matched = false;
+                break;
+            }
+            if (bestDistance > maxDistance) {
+                matched = false;
+                break;
+            }
+            totalDistance += bestDistance;
+        }
+
+        if (matched) {
+            int value = field.base - (totalDistance - 1) * field.step;
+            if (value < 1)
+                value = 1;
+            if (value > best)
+                best = value;
+        }
+
+        if (best < field.subseq && isLooseSubsequence(needle, *field.text))
+            best = field.subseq;
+    }
+
+    if (best > kFuzzyCeiling)
+        best = kFuzzyCeiling;
+    return best;
+}
 } // namespace
 
 AppLauncher::AppLauncher(QObject *parent)
@@ -252,7 +394,8 @@ QVariantList AppLauncher::searchEntries(const QString &query, const QString &cat
     const QString wanted = category.trimmed().toLower();
     const bool filterCategory = !wanted.isEmpty() && wanted != QStringLiteral("todos");
 
-    // Relevancia: exacto > prefijo > contiene > palabra clave > id > comentario.
+    // Relevancia: exacto > prefijo > contiene > palabra clave > id > comentario
+    // y, solo si ninguno de esos niveles coincide, difuso (<= kFuzzyCeiling).
     // Un favorito suma 5 para que quede por encima de un empate.
     QList<QPair<int, int>> scored; // (score, row)
     for (int row = 0; row < m_entries.size(); ++row) {
@@ -274,8 +417,13 @@ QVariantList AppLauncher::searchEntries(const QString &query, const QString &cat
                 score = 30;
             else if (entry.comment.contains(needle, Qt::CaseInsensitive))
                 score = 20;
-            else
-                continue;
+            else {
+                // Sin coincidencia literal: ultimo intento tolerante a typos.
+                score = fuzzyScore(needle, entry.name, entry.keywords, entry.id,
+                                   entry.comment);
+                if (score <= 0)
+                    continue;
+            }
             if (m_pinned.contains(entry.id, Qt::CaseInsensitive))
                 score += 5;
         }
