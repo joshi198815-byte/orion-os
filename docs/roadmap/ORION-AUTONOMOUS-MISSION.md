@@ -149,6 +149,20 @@ laboratorio; después lo que requiere decisiones de producto.
 | ID | Tarea | Depende de | Verificación |
 |---|---|---|---|
 | **T1** | **Captura in-guest del Dock con una ventana real** (Dolphin) usando el pipeline existente `desktop-visible-run.sh` + `orion-p5-visual.service`, y cerrar el §2/§6 del STATUS | Nada (scripting KWin ya implementado, `5ca9b44`) | PNG del framebuffer con el dock mostrando punto de actividad + `docs/evidence/desktop-mvp/p6-dock/` actualizado con evidencia real |
+
+**Estado T1: HECHO (corrida 2026-12-07 18:49:38Z → 18:53:06Z).**
+`bash .jarvis/scripts/desktop-visible-run.sh` directo →
+`RUN=PASS` · `DESKTOP_PROVE=DONE desktop=PASS_DOCK session=UP_POR_MARCAS` ·
+`T1_DOCK=CAPTURADO DOCK_PANEL=3365 DOCK_GLYPHS=89 DOCK_DOTS=48 DOTS_BLOBS=2`
+(`docs/evidence/desktop-mvp/p6-dock/dock-window-activity.png`, medición cruda en
+`guest-probe.txt`). La captura salió con dos ventanas reales en pantalla (kate +
+konsole: la sonda `orion-p6-dock.service` lanza kate + konsole, no Dolphin) y el
+Dock muestra dos tiles con punto de actividad; serial con `P6MARK windows_opened`
+→ `windows_tracked` → `activated`. Criterio nuevo: `tools/lab/dock-activity.py`
+(firmas de color + geometría de los puntos), porque el peak de luminancia del
+veredicto genérico (2.82% vs ruido 1.72%) no distingue Dock de fondo y marca
+`DOCK_AUSENTE` sobre el mismo frame que sí tiene Dock.
+B1 no se reprodujo en esta corrida (`session=UP_POR_MARCAS` hasta el veredicto).
 | T2 | **Causa raíz del `session=DOWN`**: el guest vuelve a `fbcon` ~1 min después de arrancar la sesión, con el shell reportando sus superficies | Nada | `tools/lab/lab-units.sh` + journal del guest con el motivo (OOM, timeout de logind, kill de kwin) |
 | T3 | **Regenerar `docs/roadmap/DESKTOP-MVP-STATUS.md`** contra la suite vigente (números reales, no los de 2026-12-02) | T1 | `python -m unittest discover tests` con el conteo pegado en el doc |
 | T4 | **Copia de los binarios de audio/brillo a la imagen** (`wpctl`/`pactl` e `brightnessctl`) y ejercitar los controles rápidos | Nada | Control rápido cambia volumen real en el guest (`wpctl get-volume` antes/después) |

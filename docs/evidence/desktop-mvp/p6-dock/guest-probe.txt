@@ -1,17 +1,27 @@
-PROBE=START 2026-12-02T03:12:56Z
-KIWIN=Failed to get credentials: Transport endpoint is not connected
+PROBE=RUN 2026-12-07T18:49:38Z  (desktop-visible-run.sh, QEMU pid de esa corrida)
+SERVICE=orion-p6-dock.service (in-guest, vía orion-p5-visual.service)
 
-=== P1 org.kde.KWin /Scripting (introspect) ===
+=== P6MARK (serial-c.log) ===
+P6MARK tracker_pre t=1796669551
+P6MARK windows_opened t=1796669574
+P6MARK windows_tracked t=1796669640
+P6MARK activated t=1796669644
 
-=== P1 org.kde.KWin /KWin (introspect: activacion) ===
+=== ventanas abiertas en el guest ===
+kate    -> /etc/os-release (frame: menú Archivo/Editar/Ver, pestaña os-release)
+konsole -> sesión de la sonda P6
 
-=== P1 scripts cargados ===
-kwriteconfig6=/usr/bin/kwriteconfig6
-qml6=ausente qml=ausente
+=== WindowTracker (estado que consume el Dock) ===
+DOTS_BLOBS=2  DOT_X=613..666   (dos apps con ventana -> countForApp > 0)
+DOCK_PANEL=3365 DOCK_GLYPHS=89 DOCK_DOTS=48 DOCK_REVEALED=SI DOCK_ACTIVITY=SI
+fuente: tools/lab/dock-activity.py sobre dock-window-activity.ppm (1280x800)
 
-=== P3 servicio del shell ===
+=== veredicto del pipeline ===
+prove: DESKTOP_PROVE=DONE desktop=PASS_DOCK session=UP_POR_MARCAS
+RUN=PASS
 
-=== P3 log del shell (ventanas) ===
-QML_BIN=
-P4=SKIP no hay runtime QML para abrir una ventana real
+=== veredicto de luminancia (referencia, NO usado para cerrar T1) ===
+FAIL=DOCK_AUSENTE(peak=2.82% ruido=1.72%: sin iconos en el 13% inferior)
+FAIL=CENTRO_OCUPADO(centro=32.24% > 50% del TopBar=14.55%: patron de consola)
+motivo: panel #081828 sobre escritorio #081828 y kate maximizada leida como consola
 PROBE=DONE

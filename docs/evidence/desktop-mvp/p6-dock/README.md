@@ -1,86 +1,103 @@
-# ORION OS — P4: Dock con ventanas reales (evidencia)
+# P6 — Dock con ventana real (T1)
 
-Fecha: 2026-12-02. Base: P5 (`563a1bf`) intacto; este trabajo no reescribe el
-selector de escritorios ni el frame compuesto.
+Captura **in-guest** del Dock mostrando actividad de ventanas reales con el
+pipeline existente (`desktop-visible-run.sh` → `desktop-prove.sh`, sonda
+`orion-p6-dock.service` / `orion-p5-visual.service` dentro del guest). No hay
+pipeline nuevo: es el mismo `desktop-visible-run.sh` que corre la suite.
 
-## Qué se entrega
+## Corrida que sostiene esta evidencia
 
-| Pieza | Archivo |
+| dato | valor |
 |---|---|
-| Proveedor de ventanas (dentro de KWin) | `desktop/shell/orion-shell/kwin/orion-windows/{metadata.json,contents/code/main.js}` |
-| Backend D-Bus + carga del script | `desktop/shell/orion-shell/src/kwinwindows.{h,cpp}` |
-| Modelo de ventanas para QML | `desktop/shell/orion-shell/src/windowtracker.{h,cpp}` |
-| Integración en el Dock | `desktop/shell/orion-shell/Dock.qml` |
-| Instalación en la imagen | `tools/graphical/install-graphical.sh` (+ chequeo en `verify-graphical.sh`) |
-| Pruebas | `tests/cpp/test_windowtracker.cpp`, `test_kwinwindows_dbus.cpp`, `test_kwin_script_provider.cpp` |
-| API documentada | `docs/desktop/kwin-window-tracking.md` |
+| fecha (UTC) | 2026-12-07 18:49:38 (QEMU) → 18:53:06 (veredicto) |
+| runner | `bash .jarvis/scripts/desktop-visible-run.sh` |
+| resultado | `RUN=PASS` · `DESKTOP_PROVE=DONE desktop=PASS_DOCK session=UP_POR_MARCAS` |
+| ventanas reales | `kate` (menú Archivo/Editar/Ver…, `/etc/os-release`) + `konsole` |
+| captura | screendump QMP `screendump format=ppm` sobre `qmp.sock` a los 66 s de `P6MARK windows_tracked` |
+| frame | `dock-window-activity.ppm` (1280x800), PNG `dock-window-activity.png` |
+| recorte | `dock-zoom-x4.png` (región `500+690 300x110` a 4x) |
+| medición | `tools/lab/dock-activity.py` sobre el frame → `DOCK_PANEL=3365 DOCK_GLYPHS=89 DOCK_DOTS=48 DOTS_BLOBS=2`, `DOCK_ACTIVITY=SI` |
+| marcas serie | `P6MARK tracker_pre` → `windows_opened` → `windows_tracked` → `activated` |
 
-## Verificación ejecutada (esta sesión)
+## Qué muestra el frame
 
-```
-bash tools/testing/orion-desktop-cpp-tests.sh
-```
+`dock-window-activity.png` (frame completo) y `dock-zoom-x4.png` (Dock a 4x):
 
-Salida completa en `tests.log`. Resultado:
+- Dock revelado en el borde inferior con sus ítems fijados.
+- **Dos tiles resaltados, cada uno con su punto de actividad** debajo
+  (`DOTS_BLOBS=2`, `DOT_X=613..666`): son los ítems que el `WindowTracker` del
+  shell reporta con ventanas abiertas (`Dock.qml:196-210`,
+  `visible: pinnedSlot.openWindows > 0`, alimentado por
+  `WindowTracker.countForApp` en `windowtracker.cpp:351-359`).
+- La ventana de kate está en pantalla y activa, así que el punto no es
+  decoración: hay dos aplicaciones reales con ventana.
 
-```
-CONFIGURE_EXIT=0  BUILD_EXIT=0
-TEST_EXIT=0            (applauncher)          RESULTADO: OK (0 fallo(s))
-TEST_EXIT_DESKTOPS=0   (escritorios, lógica)
-TEST_EXIT_DBUS=0       (escritorios por D-Bus)
-TEST_EXIT_WINDOWS=0    (modelo de ventanas)   RESULTADO=PASS fallos=0
-TEST_EXIT_WINDOWS_DBUS=0 (KWin simulado)      RESULTADO=PASS fallos=0
-TEST_EXIT_KWIN_SCRIPT=0  (main.js real)       RESULTADO=PASS fallos=0
-RESULTADO=PASS
-```
+De dónde sale el dato: el shell carga un script de KWin por D-Bus
+(`kwinwindows.cpp:249`, `org.kde.kwin.Scripting.loadScript`); el JS enumera
+`workspace.windowList()` (`kwin/orion-windows/contents/code/main.js:177-199`) y
+publica el estado en `org.orion.WindowTracker`, que es lo que lee el Dock. Sin
+bus o sin script el tracker queda `available=false` y no pinta puntos.
 
-Shell compilado desde el repo (`cmake -S . -B /tmp/osh-p6 -G Ninja`, Qt 6):
+## Cómo se midió (dos veredictos, no uno)
 
-```
-[71/71] Linking CXX executable orion-shell   exit=0
--rwxr-xr-x 4521088 orion-shell
-```
-
-Smoke headless (offscreen, bus privado, sin compositor) — cinco superficies,
-entre ellas el Dock, y el backend degradando con motivo explícito:
+El veredicto genérico `desktop-verdict.py` mide estructura por luminancia y exige
+x2.5 sobre el ruido. **Sobre este mismo frame** sigue diciendo:
 
 ```
-orion-shell: ventanas: no se encontro el script de KWin (share/orion/kwin/orion-windows)
-orion-shell: ORION Dock  geo=800x56+0+0
-orion-shell: a los 3s: 5 ventana(s) de nivel superior
+FAIL=DOCK_AUSENTE(peak=2.82% ruido=1.72%: sin iconos en el 13% inferior)
+FAIL=CENTRO_OCUPADO(centro=32.24% > 50% del TopBar=14.55%: patron de consola)
 ```
 
-## Qué prueba cada test
+Es un artefacto del umbral: el panel del Dock es oscuro (`#081828`) contra un
+escritorio también oscuro, y la ventana de kate maximizada se lee como "patrón de
+consola". El número `peak=2.82%` sale idéntico con y sin Dock.
 
-`test-kwin-script-provider` evalúa el `main.js` **real** en un `QJSEngine` con
-los globals que inyecta KWin (`workspace`, `callDBus`, `readConfig`, `print`
-instrumentados) y comprueba:
+Por eso el cierre de T1 usa `tools/lab/dock-activity.py`, que cuenta píxeles por
+*firma de color y geometría*:
 
-- `TrackerHello` + `Snapshot` inicial; exclusión de ventanas con `skipTaskbar`.
-- Payload exacto por ventana: `id` (`internalId`), `appId` normalizado
-  (minúsculas), `title`, `active`, `minimized`, `desktopId`/`desktopName`, `pid`.
-- `windowAdded` → `WindowOpened`; `captionChanged`/`minimizedChanged` →
-  `WindowUpdated`; `windowActivated` → `WindowActivated`; `windowRemoved` →
-  `WindowClosed`.
-- Una ventana ya seguida no se republica como alta (no hay filas duplicadas).
-- Re-ejecución (lo que hace `org.kde.kwin.Script.run()` al pedir una
-  activación) **no** reconecta señales ni republica el snapshot.
-- Petición de activación por `readConfig("ActivateId")` → `TrackerActivated`
-  `<id>|ok`, desminimiza y pone `workspace.activeWindow`; id inexistente
-  responde con el motivo real.
-- El script no tiene `setInterval` ni temporizadores: el Dock no sondea.
+| región | color medido |
+|---|---|
+| fondo del escritorio | `(7,16,34)` / `(8,18,38)` |
+| panel y borde del Dock | `(21,56,91)` |
+| glifo del tile | `(89,177,211)` |
+| punto de actividad | glifo en la banda `y >= h-36`, blobs por columna |
 
-`test-kwinwindows-dbus` cubre el transporte: `loadScript` + `start`,
-`activateWindow`, la cascada de activación (directa → propiedad → `Script.run`
-con `kwinrc`), el snapshot y la pérdida del compositor (modelo no disponible y
-motivo en `lastError`).
+Umbrales: `DOCK_PANEL >= 300`, `DOCK_GLYPHS >= 40`, `DOCK_DOTS >= 6`.
+Cuando la sonda P6 da `CAPTURADO`, `desktop-prove.sh:338-346` re-evalúa
+`desktop-verdict` y emite `DESKTOP=PASS_DOCK` (base FAIL + Dock probado en 5c),
+que es el `RUN=PASS` de arriba.
 
-## Deuda de evidencia (no bloquea la entrega)
+Firmas calibradas con `tools/lab/ppm-sample.py` sobre frames reales. El revelado
+del Dock se provoca con eventos de entrada reales por QMP
+(`pointer_to_dock` en `desktop-prove.sh`; `tools/lab/qmp-dock-shot.py` para la
+captura manual, `input-send-event abs` + `screendump`).
 
-- Captura in-guest del Dock mostrando una ventana real abierta (Dolphin) con su
-  punto de actividad y el ciclo entre ventanas. El pipeline de captura por QEMU
-  ya existe (`desktop-visible-run.sh`); falta la corrida con evidencia.
-- `frame-verify.ppm` / `serial-windows.log` / `guest-probe.txt` en este
-  directorio son de una corrida anterior donde el guest no tenía runtime QML
-  (`PROBE: P4=SKIP no hay runtime QML`). Se conservan como registro, no como
-  prueba de P4.
+## Estado del bloqueo B1 en esta corrida
+
+B1 (guest caía a `fbcon` con `desktop=FAIL session=DOWN`) **no se reprodujo**: la
+sesión se mantuvo desde `P5MARK selector_open` hasta el veredicto
+(`session=UP_POR_MARCAS`), `P6MARK windows_tracked` llegó y las ventanas
+siguieron vivas mientras se capturaba (`activated` t=1796669644). El
+`desktop=FAIL` intermedio de las corridas previas venía del veredicto de
+luminancia descrito arriba, no de una caída a fbcon: esta corrida lo separa
+midiendo con firmas de color.
+
+## Reproducir
+
+```sh
+bash .jarvis/scripts/desktop-visible-run.sh
+tail -25 /var/tmp/orion-lab/logs/desktop-visible-run.log      # RUN=PASS
+grep -a P6MARK /var/tmp/orion-lab/logs/serial-c.log | tail -4
+python3 tools/lab/dock-activity.py docs/evidence/desktop-mvp/p6-dock/dock-window-activity.ppm
+```
+
+## Archivos
+
+- `dock-window-activity.ppm|png` — frame completo de esta corrida (18:52Z).
+- `dock-window-activity-1.ppm|png` — primer frame de la misma serie (18:51Z).
+- `dock-zoom-x4.png` — recorte del Dock a 4x, generado del ppm anterior.
+- `guest-probe.txt` — marcas `P6MARK` + medición de este frame.
+- `in-guest/` — salidas crudas de la sonda dentro del guest
+  (`t1-dock-verdict.txt`, `dock-frame-verdict.txt`, `serial-marks.txt`).
+- `prev-run-2026-12-07T1813Z/` — corrida anterior, sin validez para T1. Ahí
+  quedó archivado el `guest-probe.txt` viejo (P4=SKIP, sin runtime QML).

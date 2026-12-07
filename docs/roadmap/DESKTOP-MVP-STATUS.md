@@ -46,7 +46,7 @@ botón de sesión y acceso a controles rápidos.
 
 **Qué falta.** Nada de este componente: el indicador refleja a KWin (ver #7).
 
-## 2. Dock — PARCIAL
+## 2. Dock — IMPLEMENTADO (Dock verificado in-guest, entrega 2026-12-07)
 
 **Qué funciona.** Superficie layer-shell inferior con reserva propia
 (`anchors=14 size=1280x72 exclusive=72`). Lista **solo favoritos fijados**
@@ -54,6 +54,31 @@ botón de sesión y acceso a controles rápidos.
 `AppConfigLocation/dock.json`), lanza con clic izquierdo, quita con clic derecho,
 auto-oculta al salir el puntero y muestra el error real si un `Exec` falla
 (`launchFailed`). Tope de ítems según ancho (`Theme.dockMaxItems`: 6/8/10).
+
+**Indicador de "aplicación en ejecución": resuelto y observado en imagen.**
+El Dock pinta punto + barra por ítem con ventanas abiertas (`Dock.qml:196-210`),
+alimentado por `WindowTracker.countForApp` (`windowtracker.cpp:351-359`) y
+`isAppActive`/`isAppMinimized` (`:361-380`). La fuente es real: script de KWin
+cargado por D-Bus (`kwinwindows.cpp:249`) que enumera `workspace.windowList()`
+(`kwin/orion-windows/contents/code/main.js:177-199`) y publica por
+`org.orion.WindowTracker`. Sin bus o sin script el tracker queda `available=false`
+y el Dock no muestra un estado que no puede leer.
+
+**Evidencia in-guest.** `docs/evidence/desktop-mvp/p6-dock/` — corrida
+2026-12-07 18:49:38Z → 18:53:06Z con `desktop-visible-run.sh`:
+`RUN=PASS` · `DESKTOP_PROVE=DONE desktop=PASS_DOCK session=UP_POR_MARCAS`.
+Frame `dock-window-activity.png` (1280x800) y recorte `dock-zoom-x4.png`: dock
+revelado con **dos tiles resaltados y dos puntos de actividad**
+(`DOCK_PANEL=3365 DOCK_GLYPHS=89 DOCK_DOTS=48 DOTS_BLOBS=2`, `DOCK_ACTIVITY=SI`)
+con kate (menú Archivo/Editar/Ver) y konsole reales en pantalla y las marcas
+`P6MARK windows_opened/windows_tracked/activated` en el serial del guest.
+El `DOCK_AUSENTE(peak=2.82%)` de `desktop-verdict.py` sobre ese mismo frame es un
+artefacto del umbral de luminancia (panel oscuro sobre escritorio oscuro): el
+cierre lo da `tools/lab/dock-activity.py` por firma de color, y `desktop-prove.sh`
+emite `PASS_DOCK` justamente por eso.
+
+**Deuda restante (no de este ítem).** El Dock solo refleja las apps fijadas; no
+es una taskbar: enumerar y cambiar a *cualquier* ventana sigue en §6.
 
 **Qué falta.** Indicador de "aplicación en ejecución". En Wayland ninguna
 aplicación puede enumerar las ventanas de otras sin un protocolo que KWin no
@@ -187,22 +212,32 @@ cargó (allowlist por construcción), con separación de argumentos por
 `QProcess::splitCommand` y `startDetached` en el home del usuario. Todo fallo
 emite `launchFailed(exec, reason)` y el dock lo muestra 6 s.
 
-## 6. Gestión de ventanas — BLOQUEADO
+## 6. Gestión de ventanas — PARCIAL (tracker verificado in-guest 2026-12-07)
 
 **Estado.** Las ventanas de las aplicaciones las gestiona KWin (es el
-compositor). El shell no tiene taskbar ni lista de ventanas.
+compositor). El shell ya **sí** tiene fuente de datos de ventanas: la alternativa
+que antes figuraba como "prevista" está implementada y verificada en el guest.
 
-**Causa técnica demostrada.** En Wayland el cliente genérico no puede enumerar
-las superficies de nivel superior de otros clientes: no existe `wl_list`-like en
-`xdg-shell`, y el protocolo que lo resolvería
-(`ext-foreign-toplevel-list-v1`) no está habilitado en la versión de KWin de la
-imagen. Sin esa fuente, cualquier "taskbar" sería un dibujo sin datos.
+**Implementación real.** `kwinwindows.cpp:249` carga un script de KWin por
+`org.kde.kwin.Scripting.loadScript`; `kwin/orion-windows/contents/code/main.js`
+enumera `workspace.windowList()` (`:177-199`), escucha `windowAdded/Removed/
+Activated` (`:203-241`) y publica el estado por `callDBus` en
+`org.orion.WindowTracker` (`:15-17`, `:60-66`). El shell normaliza `appId ||
+resourceClass` (`windowtracker.cpp:25-49`) y lo consume el Dock (punto de
+actividad). Filtra `skipTaskbar`/`!normalWindow` (`main.js:190-195`), así que una
+ventana marcada como no-listable no cuenta.
 
-**Alternativa técnica prevista (no implementada).** Cargar un script de KWin por
-D-Bus (`org.kde.KWin.Scripting.loadScript`) que publique la lista de ventanas en
-propiedades propias y consumirla desde el shell. Requiere habilitar scripting en
-el `kwinrc` de la imagen y verificarlo in-guest; queda como deuda con camino
-definido, no como promesa.
+**Verificado.** `docs/evidence/desktop-mvp/p6-dock/` (corrida 2026-12-07
+18:49:38Z): con kate y konsole abiertas el Dock muestra dos tiles con punto de
+actividad (`DOTS_BLOBS=2`) → `countForApp > 0` en el guest real, y el serial
+registra `P6MARK windows_tracked` + `P6MARK activated`. Sin caída a `fbcon`
+durante la ventana de captura (`session=UP_POR_MARCAS`).
+
+**Qué falta.** La **taskbar/lista completa de ventanas** (todas las ventanas, no
+solo las apps fijadas) y las acciones asociadas (activar/minimizar/cerrar desde
+el shell). Con el tracker ya operativo eso es trabajo de shell, no un bloqueo de
+protocolo. Si el bus de sesión o el script no cargan, el tracker queda
+`available=false` y el Dock no inventa estado.
 
 ## 7. Escritorios virtuales — IMPLEMENTADO (entrega 2026-12-02, P5)
 
