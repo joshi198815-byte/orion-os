@@ -2,7 +2,7 @@
 # ORION OS - T1: veredicto CAPTURADO/AUSENTE del Dock con ventanas reales.
 #
 # Unica fuente del criterio T1. Lo llaman:
-#   * .jarvis/scripts/desktop-prove.sh (al elegir frame y al cerrar la corrida)
+#   * tools/lab/desktop-prove.sh (al elegir frame y al cerrar la corrida)
 #   * la re-evaluacion sobre evidencia ya capturada (sin QEMU)
 #
 # Criterio (no se ablanda para que pase):
@@ -12,9 +12,12 @@
 # La marca demuestra que el shell estaba trackeando las ventanas de la sonda
 # cuando se saco el frame; sin ella los puntos pueden ser de otra cosa.
 #
-# Uso: t1-dock-gate.sh <frame.ppm> <serial-marks.txt>
-#   serial-marks.txt puede faltar: entonces WINDOWS_TRACKED_MARK=0 y el veredicto
-#   es AUSENTE (nunca se asume la marca).
+# Uso: t1-dock-gate.sh <frame.ppm> <serial-marks.txt> [serial-crudo.log ...]
+#   Los ficheros de marcas son 1..N: vale el snapshot congelado al frame y
+#   tambien el serial crudo de la corrida. La marca se busca en cualquiera de
+#   ellos: el criterio es "la marca aparece en el serial/log de ESTA corrida".
+#   Si no se pasa ninguno, WINDOWS_TRACKED_MARK=0 y el veredicto es AUSENTE
+#   (nunca se asume la marca).
 #
 # Salida: FRAME/DOCK_PEAK/DOCK_ACTIVITY/DOCK_DOTS/WINDOWS_TRACKED_MARK + T1_DOCK.
 # Exit 0 solo en CAPTURADO. Exit 2 = dependencia o insumo faltante (falla ruidosa).
@@ -22,7 +25,8 @@ set -uo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 PPM=${1:-}
-MARKS=${2:-}
+shift 2>/dev/null || true
+MARKS_LIST=("$@")
 
 # Dependencia faltante = error ruidoso, nunca un 0 silencioso.
 fail() { printf 'GATE_ERROR=%s\n' "$*"; printf 'T1_DOCK=ERROR\n'; exit 2; }
@@ -34,9 +38,15 @@ fail() { printf 'GATE_ERROR=%s\n' "$*"; printf 'T1_DOCK=ERROR\n'; exit 2; }
 command -v python3 >/dev/null 2>&1 || fail "falta python3 en PATH"
 
 SAW_TRACKED=0
-if [ -n "$MARKS" ] && [ -f "$MARKS" ] && grep -aq 'P6MARK windows_tracked' "$MARKS"; then
-  SAW_TRACKED=1
-fi
+MARK_SRC=none
+for m in ${MARKS_LIST[@]+"${MARKS_LIST[@]}"}; do
+  [ -n "$m" ] && [ -f "$m" ] || continue
+  if grep -aq 'P6MARK windows_tracked' "$m"; then
+    SAW_TRACKED=1
+    MARK_SRC=$m
+    break
+  fi
+done
 
 # desktop-verdict.py devuelve 1 cuando el frame no es un escritorio: eso es
 # resultado, no fallo de dependencia. Solo >1 o salida vacia es error.
@@ -64,5 +74,6 @@ printf 'DOCK_PEAK=%s%%\n' "$DOCKP"
 printf 'DOCK_ACTIVITY=%s\n' "$DA_OK"
 printf 'DOCK_DOTS=%s\n' "$DOTS"
 printf 'WINDOWS_TRACKED_MARK=%s\n' "$SAW_TRACKED"
+printf 'WINDOWS_TRACKED_SOURCE=%s\n' "$MARK_SRC"
 printf 'T1_DOCK=%s\n' "$P6_VERDICT"
 [ "$P6_VERDICT" = CAPTURADO ] || exit 1

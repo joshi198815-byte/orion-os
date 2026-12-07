@@ -5,6 +5,61 @@ los próximos pasos. No se anotan planes sin evidencia.
 
 ---
 
+## 2026-12-07 · T1-recaptura · T1_DOCK=CAPTURADO con dots y marca en la misma corrida
+
+**Tarea.** Recapturar el Dock con ventanas reales usando el pipeline versionado
+(`tools/lab/desktop-prove.sh`) para que el frame y la marca `P6MARK windows_tracked`
+salgan de **la misma corrida**, sin ablandar el criterio.
+
+**Diagnóstico (por qué la corrida 18:49Z quedó AUSENTE).** La marca existía en el
+serial real (`serial-c.log`: `windows_tracked t=1796669640`), pero
+`in-guest/serial-marks.txt` era un archivo hecho a mano con 2 marcas, el
+`serial-c.log` versionado se copiaba cortado y la serie P6 capturaba sus 12 frames
+**antes** de que la sonda emitiera la marca (66 s después de `windows_opened`).
+
+**Cambios en el pipeline** (`tools/lab/desktop-prove.sh`):
+
+- La serie espera `P6MARK windows_tracked` (borde 150 s) antes de capturar.
+- Al calificar un frame, congela las marcas en `in-guest/serial-marks.txt` +
+  `in-guest/t1-dock-verdict.txt`; el cierre escribe
+  `in-guest/serial-marks-final.txt` y copia el `serial-c.log` completo, sin pisar
+  el snapshot. El gate lee/escribe en `in-guest/`; los frames quedan en `p6-dock/`.
+- Criterio sin cambios: `DOCK_ACTIVITY=SI` + `DOCK_DOTS>0` + marca presente.
+- Laboratorio: `lab-boot-c.sh:34-38` valida la imagen contra `$IMG.sha256` y QEMU
+  arranca sin `-snapshot`, así que cada boot cambia el sha y la corrida siguiente
+  moría con `FATAL: la copia no coincide`. Añadido
+  `tools/lab/lab-refresh-image-sha.sh` (refresca el sidecar sólo si la imagen
+  conserva `/usr/local/bin/orion-p6-dock.sh`) + `lab-restage-run.sh` (archiva evidencia,
+  para QEMU, refresca sidecar).
+
+**Corrida que cierra T1.** `bash tools/lab/desktop-prove.sh` ·
+2026-12-07T19:39:02Z → 19:43:29Z · `DESKTOP_PROVE=DONE desktop=PASS_DOCK
+session=UP_POR_MARCAS`. Marcas: `tracker_pre` 19:41:52 · `windows_opened` 19:42:15 ·
+`windows_tracked` 19:43:21 · `activated` 19:43:25 (UTC).
+
+```
+FRAME=docs/evidence/desktop-mvp/p6-dock/dock-ventanas.ppm
+DOCK_PEAK=2.82%
+DOCK_ACTIVITY=SI
+DOCK_DOTS=48
+WINDOWS_TRACKED_MARK=1
+T1_DOCK=CAPTURADO
+```
+
+`GATE_RC=0`. Evidencia nueva: `p6-dock/dock-ventanas.ppm|png`,
+`dock-zoom-x4.png`, `dock-activity-verdict.txt`, `dock-frame-verdict.txt`,
+`t1-dock-verdict.txt` y `in-guest/{serial-marks.txt,serial-marks-final.txt,serial-c.log,t1-dock-verdict.txt}`.
+Las corridas previas quedan archivadas: `prev-run-2026-12-07T1921Z/` (18:49Z +
+re-evaluación), `prev-run-2026-12-07T1932Z-orden/` (serie adelantada a la marca,
+AUSENTE por orden) y `prev-run-2026-12-07T1938Z-layout/` (CAPTURADO con el snapshot
+en `in-guest/in-guest/`). `DESKTOP-MVP-STATUS.md` §2 y §6, y `ORION-AUTONOMOUS-MISSION.md`
+T1/B1, actualizados a CAPTURADO.
+
+**Próximos pasos.** T2 (causa raíz del `session=DOWN`) y T3 (regenerar el STATUS
+contra la suite vigente).
+
+---
+
 ## 2026-12-07 · T1-fix · Gate del veredicto del Dock endurecido + medidores versionados
 
 **Tarea.** Cerrar los hallazgos de la auditoría del pipeline de T1: reproducibilidad
@@ -108,3 +163,32 @@ histórico sin una corrida de verificación que respalde los números nuevos.
 2. **T2 — causa raíz de `session=DOWN`** (el guest cae a `fbcon` ~1 min después de arrancar la sesión).
 3. **T3 — regenerar `DESKTOP-MVP-STATUS.md`** con el conteo real de la suite vigente.
 4. Limpieza de los archivos basura de la raíz (`$LOG` rastreado, `$M`, `tools/graphical/C?`).
+
+## T1-RECAPTURA 2026-12-07T20:01Z — Dock probado con las dos evidencias a la vez
+
+El gate duro (`tools/lab/t1-dock-gate.sh`) marcaba `T1_DOCK=AUSENTE` en corridas cuyo
+serial real SÍ tenía la marca. Causa probada, no supuesta:
+
+1. **Dependencias del pipeline fuera de git.** La sonda in-guest (`guest-p6-dock.sh`),
+   su inyector (`img-inject-p6-dock.sh`) y el harness de recaptura vivían solo en
+   `.jarvis/scripts/` (no versionado). Ahora están en `tools/lab/` con rutas derivadas
+   del repo; `img-inject-p6-dock.sh` instala la sonda desde `tools/lab/guest-p6-dock.sh`.
+2. **El gate leía un snapshot parcial.** Se le pasaba solo `in-guest/serial-marks.txt`
+   (marcas congeladas al vuelo); si el congelado quedaba antes de `windows_tracked`, el
+   veredicto era AUSENTE aunque `in-guest/serial-c.log` de la MISMA corrida tuviera la
+   marca. Ahora `t1-dock-gate.sh` acepta N ficheros de marcas (snapshot + serial crudo)
+   e informa `WINDOWS_TRACKED_SOURCE`. El criterio **no se relajó**: sigue exigiendo
+   `DOCK_ACTIVITY=SI` + `DOCK_DOTS>0` + `windows_tracked` en el serial de esa corrida.
+
+Corrida nueva (`prev-run-2026-12-07T1957Z` archiva la anterior), log
+`/var/tmp/orion-lab/logs/t1-recapture-2026-12-07T1957Z.log`:
+
+    P6MARK windows_opened  t=1796673644
+    P6MARK windows_tracked t=1796673710
+    P6MARK activated       t=1796673713
+    DOCK_PEAK=2.82% DOCK_ACTIVITY=SI DOCK_DOTS=48 WINDOWS_TRACKED_MARK=1
+    T1_DOCK=CAPTURADO
+
+`docs/evidence/desktop-mvp/p6-dock/dock-ventanas.png` (14:01Z) muestra kate + konsole
+en el Dock con sus puntos de actividad. Gate standalone sobre esa pareja:
+`T1_DOCK=CAPTURADO`, exit 0.

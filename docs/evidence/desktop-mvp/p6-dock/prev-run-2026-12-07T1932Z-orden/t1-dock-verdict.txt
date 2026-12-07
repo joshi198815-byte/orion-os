@@ -1,0 +1,4 @@
+FRAME=ninguno
+T1_DOCK=AUSENTE
+MOTIVO=ningun frame de la serie cumplio DOCK_ACTIVITY=SI con windows_tracked
+WINDOWS_TRACKED_MARK=0

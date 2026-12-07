@@ -1,0 +1,7 @@
+PPM=/var/tmp/orion-lab/logs/shots/desk-p6-1.ppm
+SIZE=1280x800
+NOISE=0.782%
+TOPBAR=0y..72y peak=14.55%(y14) xnoise=18.6
+DOCK=696y..800y peak=2.82%(y754) xnoise=3.6
+MID=240y..496y peak=0.78% vs TOP=5%
+DESKTOP=PASS

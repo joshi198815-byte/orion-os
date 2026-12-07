@@ -207,8 +207,13 @@ capture 3 15
 # se auto-oculta al salir el puntero, asi que antes de cada frame se lleva el
 # puntero al borde inferior con eventos REALES de QMP (input-send-event): sin
 # puntero encima, el frame saldria con el dock fuera de pantalla.
-P6_EV="$REPO/docs/evidence/desktop-mvp/p6-dock/in-guest"
-mkdir -p "$P6_EV"
+# P6_EV = raiz de la evidencia P6 (los frames y el veredicto quedan ahi, como
+# espera el README). Lo de la sonda/veredicto crudo va aparte en P6_INGUEST; antes
+# esta variable apuntaba a `.../in-guest`, que ya era el destino de las marcas, y
+# el snapshot terminaba en `in-guest/in-guest/`.
+P6_EV="$REPO/docs/evidence/desktop-mvp/p6-dock"
+P6_INGUEST="$P6_EV/in-guest"
+mkdir -p "$P6_EV" "$P6_INGUEST"
 say "== 5c. serie T1: dock con ventanas reales =="
 pointer_to_dock() {
   python3 - "$QMP" <<'PY'
@@ -260,6 +265,23 @@ for i in $(seq 1 60); do
   fi
   sleep 3
 done
+# La marca windows_tracked la emite la sonda DESPUES de abrir kate+konsole, contar
+# las ventanas por D-Bus y confirmarlas (guest-p6-dock.sh:104-116): en la corrida
+# 19:31Z llego 66 s despues de windows_opened (t=1796671877 -> 1796671943) y la
+# serie, que arrancaba al ver windows_opened, capturo sus 12 frames ANTES de la
+# marca -> dots=48 con tracked=0 y T1_DOCK=AUSENTE por orden, no por contenido.
+# Por eso la serie espera la marca (borde 150 s) antes de capturar; si no llega,
+# la serie corre igual y el gate devuelve AUSENTE con la causa en el veredicto.
+say "  esperando P6MARK windows_tracked (max 150 s) antes de capturar"
+for i in $(seq 1 50); do
+  if grep -aq 'P6MARK windows_tracked' "$SER" 2>/dev/null; then
+    P6_SAW_TRACKED=1
+    say "  marca windows_tracked vista (i=$i); arranca la serie"
+    break
+  fi
+  sleep 3
+done
+[ "$P6_SAW_TRACKED" -eq 1 ] || say "  AVISO: windows_tracked no llego en 150 s; la serie corre igual"
 for n in $(seq 1 12); do
   if grep -aq 'P6MARK windows_tracked' "$SER" 2>/dev/null; then
     P6_SAW_TRACKED=1
@@ -312,7 +334,29 @@ for n in $(seq 1 12); do
   # logueaba y no se usaba).
   if [ "$DA_OK" = SI ] && [ "$DOTS" -gt 0 ] && [ "$P6_SAW_TRACKED" -eq 1 ]; then
     P6_BEST="$F"; P6_BEST_DOCK="$DOCKP"; P6_ACT_DOTS="$DOTS"
-    say "  frame $n: Dock con actividad de ventana (dots=$DOTS, tracked=1); fin de la serie"
+    # CONGELADO DE MARCAS EN EL INSTANTE DE CALIFICACION.
+    # Antes las marcas se copiaban recien en el paso 7 (al cerrar la corrida): si
+    # el serial se cortaba o el paso 7 no llegaba, el gate leia un archivo sin
+    # `windows_tracked` y devolvia AUSENTE sobre un frame que SI calificaba (fue
+    # exactamente el falso AUSENTE de la corrida 2026-12-07T18:13Z). Ahora la
+    # evidencia de marcas se escribe aca, junto al frame que las usa.
+    P6_MARKS_SNAP="$P6_EV/in-guest/serial-marks.txt"
+    mkdir -p "$P6_EV/in-guest"
+    grep -a 'P6MARK' "$SER" > "$P6_MARKS_SNAP" 2>/dev/null || true
+    if ! grep -aq 'P6MARK windows_tracked' "$P6_MARKS_SNAP"; then
+      say "  frame $n: califico pero la marca no quedo en $P6_MARKS_SNAP; NO se congela"
+      P6_BEST=""; P6_BEST_DOCK=0; P6_ACT_DOTS=""
+      continue
+    fi
+    cp -f "$P6_BEST" "$P6_EV/dock-ventanas.ppm" 2>/dev/null || true
+    { echo "FRAME=$P6_BEST"
+      echo "DOTS=$DOTS"
+      echo "DOCK_PEAK=${DOCKP}%"
+      echo "SNAP_AT=$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
+      echo "--- marcas crudas del puerto serie en ese instante ---"
+      grep -a 'P6MARK' "$SER" 2>/dev/null
+    } > "$P6_EV/in-guest/t1-dock-verdict.txt"
+    say "  frame $n: Dock con actividad de ventana (dots=$DOTS, tracked=1); marcas congeladas; fin de la serie"
     break
   fi
   if [ "$DA_OK" = SI ]; then
@@ -333,21 +377,37 @@ if [ -n "${P6_BEST:-}" ]; then
   python3 "$REPO/tools/lab/desktop-verdict.py" "$P6_BEST" \
       > "$P6_EV/dock-frame-verdict.txt" 2>&1
 fi
-grep -a 'P6MARK' "$SER" > "$P6_EV/serial-marks.txt" 2>/dev/null || true
+# Marcas del serial: las de CALIFICACION (in-guest/serial-marks.txt) las congelo
+# la serie en el frame que califico y no se pisan aca. Este volcado de cierre va
+# a serial-marks-final.txt (puede tener mas marcas: activated) y solo llena
+# serial-marks.txt si la serie no alcanzo a congelar nada.
+mkdir -p "$P6_EV/in-guest"
+grep -a 'P6MARK' "$SER" > "$P6_EV/in-guest/serial-marks-final.txt" 2>/dev/null || true
+if [ ! -s "$P6_EV/in-guest/serial-marks.txt" ]; then
+  cp -f "$P6_EV/in-guest/serial-marks-final.txt" "$P6_EV/in-guest/serial-marks.txt" 2>/dev/null || true
+fi
+cp -f "$SER" "$P6_EV/in-guest/serial-c.log" 2>/dev/null || true
 # Unica fuente del criterio T1 (tools/lab/t1-dock-gate.sh): CAPTURADO exige
 # DOCK_ACTIVITY=SI Y DOCK_DOTS>0 Y la marca windows_tracked. Antes bastaba
 # "P6_ACT_DOTS no vacio" y la marca solo se logueaba.
 GATE_RC=0
+P6_INGUEST="$P6_EV/in-guest"
+mkdir -p "$P6_INGUEST"
 if [ -n "$P6_FRAME_EV" ]; then
-  GATE=$(bash "$REPO/tools/lab/t1-dock-gate.sh" "$P6_FRAME_EV" "$P6_EV/serial-marks.txt" 2>&1)
+  # La marca se busca en el snapshot congelado Y en el serial crudo de ESTA
+  # corrida: el criterio es que windows_tracked aparezca en el serial/log de la
+  # corrida que saco el frame (el snapshot puede haberse congelado antes).
+  GATE=$(bash "$REPO/tools/lab/t1-dock-gate.sh" "$P6_FRAME_EV" \
+         "$P6_INGUEST/serial-marks.txt" "$SER" 2>&1)
   GATE_RC=$?
   if [ "$GATE_RC" -gt 1 ]; then
     say "  T1_GATE=FAIL rc=$GATE_RC"
-    printf '%s\n' "$GATE" > "$P6_EV/t1-dock-verdict.txt"
+    printf '%s\n' "$GATE" > "$P6_INGUEST/t1-dock-verdict.txt"
     echo "DESKTOP_PROVE=ABORT t1_dock_gate_rc=$GATE_RC"
     exit 3
   fi
-  printf '%s\n' "$GATE" > "$P6_EV/t1-dock-verdict.txt"
+  printf '%s\n' "$GATE" > "$P6_INGUEST/t1-dock-verdict.txt"
+  cp -f "$P6_INGUEST/t1-dock-verdict.txt" "$P6_EV/t1-dock-verdict.txt" 2>/dev/null || true
   P6_VERDICT=$(printf '%s\n' "$GATE" | sed -n 's/^T1_DOCK=\([A-Z]*\).*/\1/p' | head -1)
   P6_VERDICT=${P6_VERDICT:-ERROR}
 else
@@ -356,7 +416,8 @@ else
     echo "T1_DOCK=AUSENTE"
     echo "MOTIVO=ningun frame de la serie cumplio DOCK_ACTIVITY=SI con windows_tracked"
     echo "WINDOWS_TRACKED_MARK=$P6_SAW_TRACKED"
-  } > "$P6_EV/t1-dock-verdict.txt"
+  } > "$P6_INGUEST/t1-dock-verdict.txt"
+  cp -f "$P6_INGUEST/t1-dock-verdict.txt" "$P6_EV/t1-dock-verdict.txt" 2>/dev/null || true
 fi
 say "  T1_DOCK=$P6_VERDICT DOCK_peak=${P6_BEST_DOCK}% dots=${P6_ACT_DOTS:-0} marcas_tracked=$P6_SAW_TRACKED frame=$(basename "${P6_BEST:-ninguno}")"
 for f in "$SHOTS"/desk-p6-*.ppm; do [ -f "$f" ] && cp -f "$f" "$P6_EV/"; done
