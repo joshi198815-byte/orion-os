@@ -282,3 +282,68 @@ de derivados), así que se corrige en el mismo tema.
 
 **Próximos pasos.** T2 (causa raíz del `session=DOWN`) y T4 (binarios de audio/brillo en la
 imagen + control de volumen ejercitado en el guest).
+
+---
+
+## 2026-12-07 — T4: audio real en el guest; brillo bloqueado por el laboratorio
+
+**Resultado.** El control rápido mueve el volumen **real** dentro de la imagen.
+Corrida in-guest 2026-12-07T22:46Z (`docs/evidence/desktop-mvp/t4-audio-brightness/
+guest-t4.txt`, 363 líneas, sella `T4=DONE` a los 150 s):
+
+```
+wpctl inspect @DEFAULT_AUDIO_SINK@  rc=0   id 48, alsa.card_name = "HDA Intel"
+VOLUME_BEFORE=[Volume: 0.40]  AFTER_42=[Volume: 0.42]  AFTER_73=[Volume: 0.73]
+VOLUME_RESTORED_42=[Volume: 0.42]   VOLUME_RESTORE_OK=SI
+MUTE_RAW_ON=[Volume: 0.42 [MUTED]]  MUTE_TOGGLED=SI
+AUDIO_FALLBACK_STACK=no             T4_VERDICT=AUDIO_OK
+```
+
+**Causas raíz medidas y corregidas** (ninguna era "falta el binario"):
+
+1. **`libspa-0.2-modules` ausente** → no existía `spa-0.2/alsa/libspa-alsa.so`,
+   WirePlumber no veía la tarjeta y `wpctl get-volume @DEFAULT_AUDIO_SINK@` salía
+   `rc=2` "no default sink". Se declara explícito en
+   `platform/system-base/config/packages-graphical.txt` (el manifiesto se instala
+   con `--no-install-recommends`, así que las recomendaciones no alcanzan).
+2. **Grupo `audio` sin miembros** (`audio:x:29:`) → sin acceso a `/dev/snd/*`.
+   Resuelto por el alta de usuario del build; la sonda lo verifica
+   (`grupo_audio_miembros=[orion]`).
+3. **`/run/user/1000` inexistente** — el bloqueo real de la primera corrida:
+   PipeWire fallaba con `Failed to connect to session bus: … /run/user/1000/bus` y
+   `pactl` con `Failed to create secure directory (/run/user/1000/pulse)`. Se
+   habilita `loginctl enable-linger orion` (`var/lib/systemd/linger/orion`) y las
+   unidades de usuario (`pipewire.socket`, `pipewire-pulse.socket`,
+   `wireplumber.service`) en `etc/systemd/user/default.target.wants`
+   (`tools/build/build-base-image.sh`, paso *audio de sesion*). En el arranque
+   aparece `Started user@1000.service - User Manager for UID 1000` y la sonda ve
+   el socket **a los 6 s**.
+4. **`orion-session` duplicaba la pila** — ahora detecta
+   `systemctl --user is-active pipewire.socket` y sólo arranca pipewire/wireplumber/
+   pipewire-pulse como fallback (`audio de sesion: pila gestionada por el user
+   manager`); en esta corrida `FALLBACK=no`.
+
+**Brillo: bloqueo de laboratorio, no del control.** `brightnessctl 0.5.1-3.1build1`
+está en la imagen y se instala la regla udev
+`platform/system-base/config/90-orion-backlight.rules` (nodo de backlight al grupo
+`video`, 0664, sin setuid). Pero QEMU no expone backlight:
+`sysfs_backlight=[]`, `brightnessctl list` sólo muestra `input1::numlock` (clase
+leds), `BRIGHTNESS_BACKLIGHT_DEVICES=0`, `/proc/acpi/video: ausente`. Sin nodo no
+hay lectura ni escritura que medir: pasa a T7 (`orion-hardware`).
+
+**Cadena de laboratorio (repetible).** `.jarvis/scripts/t4-chain3.sh`: verifica
+prerequisitos del rootfs → empaqueta la imagen con log fresco y exige
+`BUILD_DONE_OK` + `mtime` nuevo → verifica el contenido **dentro** de la imagen con
+`debugfs`/`blkid` (linger, unidades, `wpctl`, plugin ALSA, regla udev) →
+`boot-prepare` → `t4-probe-verify.sh` (QEMU con `intel-hda` + `audiodev none`,
+virtio-gpu 1280x800) → extrae `/var/log/orion-t4.txt` por `debugfs`.
+Trampa encontrada: la corrida anterior arrancó sin sesión porque
+`boot-prepare` copió una imagen vieja y el serial mostraba el panic de systemd
+(`LABEL=ORIONROOT does not exist`); por eso la cadena ahora mide `BOOT_DEST_SHA`
+contra la imagen recién construida. `BOOT_RESULT=FAIL` del guard es esperado: el
+script compara contra el sha prístino registrado (30/11), no contra el build nuevo.
+
+**Docs.** `DESKTOP-MVP-STATUS.md` §9 pasa a IMPLEMENTADO (audio) con el límite de
+brillo explícito y se reescribe el bloqueo nº2; `ORION-AUTONOMOUS-MISSION.md` marca
+T4 como HECHO (audio), actualiza B2 y deja T2 como próxima tarea.
+

@@ -195,7 +195,7 @@ veredicto genérico (2.82% vs ruido 1.72%) no distingue Dock de fondo y marca
 B1 no se reprodujo en esta corrida (`session=UP_POR_MARCAS` hasta el veredicto).
 | T2 | **Causa raíz del `session=DOWN`**: el guest vuelve a `fbcon` ~1 min después de arrancar la sesión, con el shell reportando sus superficies | Nada | `tools/lab/lab-units.sh` + journal del guest con el motivo (OOM, timeout de logind, kill de kwin) |
 | T3 | **Regenerar `docs/roadmap/DESKTOP-MVP-STATUS.md`** contra la suite vigente (números reales, no los de 2026-12-02) | T1 | **HECHO 2026-12-07**: `Ran 294 tests in 85.912s` / `OK (skipped=10)` y suite C++ `392 checks` / `RESULTADO=PASS`, ambos pegados en el doc con su comando |
-| T4 | **Copia de los binarios de audio/brillo a la imagen** (`wpctl`/`pactl` e `brightnessctl`) y ejercitar los controles rápidos | Nada | Control rápido cambia volumen real en el guest (`wpctl get-volume` antes/después) |
+| T4 | **Copia de los binarios de audio/brillo a la imagen** (`wpctl`/`pactl` e `brightnessctl`) y ejercitar los controles rápidos | Nada | **HECHO 2026-12-07 (audio)**: in-guest `VOLUME_BEFORE=0.40 → 0.42 → 0.73 → RESTORED 0.42`, `MUTE_TOGGLED=SI`, `T4_VERDICT=AUDIO_OK` (`docs/evidence/desktop-mvp/t4-audio-brightness/guest-t4.txt`). Brillo sigue bloqueado por el laboratorio: QEMU no expone `/sys/class/backlight` (`BRIGHTNESS_BACKLIGHT_DEVICES=0`) |
 
 ### P1 — Plataforma que falta para que el escritorio sea un sistema
 
@@ -242,7 +242,7 @@ B1 no se reprodujo en esta corrida (`session=UP_POR_MARCAS` hasta el veredicto).
 | # | Bloqueo | Causa real | Tipo | Salida |
 |---|---|---|---|---|
 | B1 | **Captura in-guest del Dock/selector con contenido vivo** | El guest vuelve a `fbcon` ~1 min tras arrancar la sesión (`desktop=FAIL session=DOWN`) aunque el shell reporte sus superficies; el pipeline de captura depende de la sesión viva | LIMITACIÓN DEL LABORATORIO | T2 (causa raíz) → T1 |
-| B2 | **Controles de audio y brillo activos** | Faltan `wpctl`/`pactl`/`brightnessctl` en la imagen: los controles se deshabilitan con el motivo | DEPENDENCIA | T4 |
+| B2 | **Controles de audio y brillo activos** | Audio RESUELTO 2026-12-07 (pila PipeWire+WirePlumber con linger, medido 0.40→0.42→0.73→0.42 in-guest). Brillo: binarios y regla udev presentes, pero QEMU no expone `/sys/class/backlight` | CERRADO (audio) / DEPENDENCIA DE LAB (brillo) | T7 (brillo real) |
 | B3 | **Login/greeter gráfico** | La imagen no tiene display-manager; la sesión entra por `orion-graphical.target` y `orion.desktop` es la única sesión Wayland | DEPENDENCIA (decisión de producto) | Empaquetar display-manager propio o declarar el modelo `target` como definitivo |
 | B4 | **Volumen sin aceleración gráfica real** | `virtio-vga` fija 640x480 por el head VGA legacy del firmware y `-vga std` no publica `/dev/dri/renderD128`; con `virtio-gpu-pci` el render cae a `kms_swrast` (CPU) | LIMITACIÓN DEL LABORATORIO | Corridas VirGL documentadas (`docs/roadmap/PHASE4-WSL2-LAB-REPORT.md`) |
 | B5 | **Sin aceleración GPU de hardware ni perfil servidor** | No hay matriz de hardware ni equipos de prueba; todo lo verificado es QEMU | HARDWARE (fuera del lab) | T15 |
@@ -301,16 +301,26 @@ B1 no se reprodujo en esta corrida (`session=UP_POR_MARCAS` hasta el veredicto).
 
 ## 10. Próxima tarea
 
-**T4 — Copia de los binarios de audio/brillo a la imagen y ejercicio real de los controles rápidos.**
+**T2 — Causa raíz del `session=DOWN`.**
 
-Es la siguiente de P0 (T1 cerrado, T3 cerrado; T2 —causa raíz de `session=DOWN`— es
-diagnóstico de laboratorio y quedó sin corrida nueva en este turno).
+T4 quedó cerrado en su parte medible el 2026-12-07: la imagen lleva la pila de
+audio, el sink HDA existe y el control mueve el volumen real
+(`0.40 → 0.42 → 0.73 → 0.42`, `T4_VERDICT=AUDIO_OK`). El brillo no se puede
+ejercitar en QEMU (no hay `/sys/class/backlight`): pasa a T7, que necesita un
+servicio `orion-hardware` con fuente propia.
 
-Criterio de cierre:
+Con T1, T3 y T4 cerrados, la siguiente de P0 es T2: el guest vuelve a `fbcon`
+~1 min después de arrancar la sesión aunque el shell reporte sus superficies.
 
-1. `wpctl`, `pactl`/`pulseaudio-utils` y `brightnessctl` presentes en la imagen
-   (script de construcción + chequeo de presencia).
-2. En el guest: `wpctl get-volume` antes y después de mover el control en
-   `QuickSettings.qml`, con el valor distinto y el mismo número en pantalla.
-3. Brillo: lectura de `/sys/class/backlight/*/brightness` antes/después.
-4. El §9 del STATUS pasa de PARCIAL a IMPLEMENTADO sólo con ese registro pegado.
+Criterio de cierre de T2:
+
+1. Journal del guest con el motivo exacto (OOM, timeout de logind, kill de kwin,
+   caída de la unidad de sesión) capturado con `tools/lab/lab-units.sh`.
+2. `session=UP` estable durante toda la ventana de la sonda (hoy la corrida T4
+   sí se mantuvo: el informe sella a los 150 s con `T4=DONE`).
+3. El §4 y el bloqueo nº4 del STATUS se actualizan con el número medido.
+
+Deuda arrastrada de T4 (no bloquea): la regla udev
+`platform/system-base/config/90-orion-backlight.rules` sólo se puede validar con
+un dispositivo de backlight real; en QEMU queda instalada y sin nodo que la
+dispare.

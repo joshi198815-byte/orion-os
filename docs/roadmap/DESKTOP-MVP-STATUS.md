@@ -425,25 +425,59 @@ entrada con un `Repeater`, del mas nuevo (arriba) al mas viejo.
 - **Compatibilidad:** `toastVisible` / `toastId` / `toastSummary` / … siguen
   existiendo y describen el toast de arriba.
 
-## 9. Controles rápidos — PARCIAL (categoría sostenida como PARCIAL, no IMPLEMENTADO)
+## 9. Controles rápidos — IMPLEMENTADO en audio, brillo bloqueado por el laboratorio
 
-**Por qué no sube de categoría (revisión 2026-12-07).** El panel es completo
-(`QuickSettings.qml`) y aplica el criterio del brief a la inversa: el control se
-deshabilita con el motivo en pantalla cuando el backend falta, así que no hay
-estado simulado. Pero el camino activo —subir/bajar volumen y brillo— **nunca se
-ejercitó en el guest**: la imagen de laboratorio no trae `wpctl`/`pactl` ni
-`brightnessctl`. Sin una corrida que mueva el volumen real (`wpctl get-volume`
-antes/después) esto no llega a IMPLEMENTADO; queda en PARCIAL y la deuda se
-cierra en T4 del backlog.
+**Medido in-guest el 2026-12-07 (T4 del backlog).** La imagen de trabajo lleva la
+pila de audio completa y el control cambia el volumen real. Evidencia:
+`docs/evidence/desktop-mvp/t4-audio-brightness/guest-t4.txt` (§7, corrida
+2026-12-07T22:46Z) y la corrida previa sin linger, archivada como
+`guest-t4-audio-ok.txt`.
+
+```
+socket de PipeWire de la sesion a los 6s      (FALLBACK=no, pila del user manager)
+wpctl inspect @DEFAULT_AUDIO_SINK@ rc=0       id 48, alsa.card_name = "HDA Intel"
+VOLUME_BEFORE=[Volume: 0.40]
+VOLUME_AFTER_42=[Volume: 0.42]
+VOLUME_AFTER_73=[Volume: 0.73]
+VOLUME_RESTORED_42=[Volume: 0.42]             VOLUME_RESTORE_OK=SI
+MUTE_RAW_ON=[Volume: 0.42 [MUTED]]            MUTE_RAW_OFF=[Volume: 0.42]
+T4_VERDICT=AUDIO_OK
+```
+
+Los tres argv ejercitados son exactamente los del shell
+(`SystemStatus::setVolume` → `wpctl set-volume @DEFAULT_AUDIO_SINK@ <n>%`,
+`toggleMute` → `wpctl set-mute … toggle`, `probeAudio` → `wpctl get-volume`).
+
+**Qué se cambió para llegar ahí** (`platform/system-base/config/packages-graphical.txt`,
+`tools/build/build-base-image.sh`, `desktop/session/orion-session`):
+
+| Causa medida | Corrección |
+|---|---|
+| Sin `libspa-0.2-modules` no existe `spa-0.2/alsa/libspa-alsa.so`: WirePlumber no ve la tarjeta y no publica sink | paquete declarado explícito en el manifiesto |
+| `/run/user/1000` no existía: PipeWire fallaba con `Failed to connect to session bus` y `pactl` con `Failed to create secure directory (/run/user/1000/pulse)` | `loginctl enable-linger orion` (fichero `var/lib/systemd/linger/orion`) + `pipewire.socket`/`pipewire-pulse.socket`/`wireplumber.service` en `etc/systemd/user/default.target.wants` |
+| Grupo `audio` sin miembros y sin plugin: sin acceso a `/dev/snd/*` | `orion` queda en `audio` (lo hace el alta de usuario) y el manifiesto trae el plugin |
+| La sesión no arrancaba la pila si el user manager no la tenía | `orion-session` detecta `systemctl --user is-active pipewire.socket` y sólo lanza la pila como fallback (en esta corrida: `pila gestionada por el user manager`, `FALLBACK=no`) |
 
 **Qué funciona.** Wi-Fi (`nmcli`), volumen/mute (`wpctl`/`pactl`), brillo
 (`brightnessctl` + lectura de `/sys/class/backlight`), resumen de batería. Toda
 acción devuelve el error real a `SystemStatus.lastError` y el control se
 deshabilita con el motivo cuando el backend no existe.
 
-**Qué falta.** En la imagen de laboratorio no están instalados
-`wpctl`/`pactl`/`brightnessctl`, así que volumen y brillo aparecen deshabilitados
-(comportamiento correcto, no simulado). Empaquetarlos es trabajo de imagen.
+**Brillo — bloqueado por el laboratorio, no por el control.** `brightnessctl`
+está en la imagen (`pkg brightnessctl 0.5.1-3.1build1`, `/usr/bin/brightnessctl`)
+y la regla udev `90-orion-backlight.rules` deja escribible el nodo para el grupo
+`video`, pero **QEMU no expone ningún dispositivo de backlight**:
+
+```
+sysfs_backlight=[]            brightnessctl list → sólo 'input1::numlock' (clase leds)
+BRIGHTNESS_BACKLIGHT_DEVICES=0
+brightnessctl set 40% → rc=1 "Can't modify brightness: Permission denied"
+/proc/acpi/video: ausente
+```
+
+Sin `/sys/class/backlight/*` no hay lectura ni escritura que medir; el veredicto
+`T4_VERDICT` cubre audio. Cerrar brillo exige un guest con `acpi_video`/`amdgpu_bl0`
+o un `leds` de teclado real (T7: servicio `orion-hardware`).
 
 ## 10. Configuración del sistema — IMPLEMENTADO (entrega 2026-12-07)
 
@@ -578,9 +612,12 @@ paleta ORION es la siguiente pasada de identidad.
    pendiente: es trabajo de shell sobre `WindowTracker`, no un bloqueo de
    protocolo. El bloqueo anterior («scripting de KWin no implementada») quedó
    refutado por el commit `5ca9b44` y por la captura de T1.
-2. **Controles de audio y brillo activos en el laboratorio** — faltan los
-   binarios `wpctl`/`pactl`/`brightnessctl` en la imagen; los controles se
-   deshabilitan con el motivo en pantalla (T4 del backlog).
+2. **Brillo real en el laboratorio** — el control y los binarios están
+   (`brightnessctl` + regla udev `90-orion-backlight.rules`, que pasa el nodo al
+   grupo `video`), pero QEMU no expone `/sys/class/backlight/*`: no hay nodo que
+   mover (`BRIGHTNESS_BACKLIGHT_DEVICES=0`, ver §9 y
+   `docs/evidence/desktop-mvp/t4-audio-brightness/guest-t4.txt` §6). El audio ya
+   no es bloqueo: se midió `0.40 → 0.42 → 0.73 → 0.42` in-guest.
 3. **Greeter/login gráfico** — la imagen no tiene display-manager: la sesión
    entra por `orion-graphical.target` y `orion.desktop` es la única sesión
    Wayland ofrecida.
