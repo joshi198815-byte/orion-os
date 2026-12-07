@@ -273,5 +273,12 @@ corrida T1 (no se volvió a correr QEMU en este turno) y que las de build/smoke 
 recuento `.jarvis/scripts/t3-cpp-counts.sh`, también fuera de git por diseño. Árbol
 rastreado: sólo los tres `.md`.
 
+**Revisión posterior de la propia entrega (mismo día).** Al releer `§3.1` se encontró que el
+recuento del inventario no cerraba: decía 42 ítems con `17/11/1/10/1/2/0`, pero las tablas
+`§3.2` + `§3.3` enumeran 21 + 15 = **36**, y el Dock ya no es `PARCIAL`. Recalculado a mano
+contra los estados de las tablas y publicado como `18 / 10 / 1 / 7 / 0` con la lista de qué
+ítem cae en cada fila. Es el mismo tipo de defecto que motivó T3 (números de memoria en vez
+de derivados), así que se corrige en el mismo tema.
+
 **Próximos pasos.** T2 (causa raíz del `session=DOWN`) y T4 (binarios de audio/brillo en la
 imagen + control de volumen ejercitado en el guest).

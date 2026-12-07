@@ -58,20 +58,29 @@ por `tools/lab/t1-dock-gate.sh`.
 
 ---
 
-## 3. Inventario clasificado (42 ítems)
+## 3. Inventario clasificado (36 ítems enumerados)
 
 ### 3.1 Conteo por categoría
 
-| Categoría | Ítems |
-|---|---|
-| IMPLEMENTADO Y VERIFICADO | 17 |
-| IMPLEMENTADO PARCIALMENTE | 11 |
-| IMPLEMENTADO SIN PRUEBA REAL | 1 |
-| PENDIENTE | 10 |
-| BLOQUEADO POR DEPENDENCIA | 1 |
-| BLOQUEADO POR LIMITACIÓN DEL LABORATORIO | 2 |
-| BLOQUEADO POR HARDWARE | 0 |
-| **Total** | **42** |
+Recalculado a mano el 2026-12-07 (T3) contra las dos tablas de abajo: `§3.2` = 21 ítems
+(P1–P21), `§3.3` = 15 componentes. La cuenta anterior decía **42 ítems** con
+`17 / 11 / 1 / 10 / 1 / 2 / 0`; esa suma no reconcilia contra lo que enumeran las tablas
+(36), ni contra los estados reales: los 3 ítems que figuraban como BLOQUEADO eran el Dock
+(§6 en la tabla vieja) y el par de limitaciones del laboratorio que hoy están en §6 de este
+documento, no como ítems del inventario.
+
+| Categoría | Ítems | Cuáles |
+|---|---|---|
+| IMPLEMENTADO Y VERIFICADO | 18 | P1, P2, P5, P9, P20 · #1, #2, #3, #4, #5, #7, #8, #10, #11, #12, #13, #14, #15 |
+| IMPLEMENTADO PARCIALMENTE | 10 | P3, P7, P8, P10, P11, P12, P13, P19, P21 · #6 |
+| IMPLEMENTADO SIN PRUEBA REAL | 1 | #9 (es el `PARCIAL` del `DESKTOP-MVP-STATUS.md`: mismo ítem, dos nombres) |
+| PENDIENTE | 7 | P4, P6, P14, P15, P16, P17, P18 |
+| BLOQUEADO | 0 | ninguno: los bloqueos transversales (taskbar, polkit, greeter, `session=DOWN`) están en §6 |
+| **Total enumerado** | **36** | 21 de plataforma + 15 de escritorio |
+
+Si se suman los cuatro bloqueos transversales de §6 como ítems, el total vuelve a 40, no a
+42: el número original tenía además ítems ya absorbidos por otros. Se deja 36 y se corrige
+el encabezado en vez de mantener una suma que no cierra.
 
 ### 3.2 Plataforma y sistema
 
