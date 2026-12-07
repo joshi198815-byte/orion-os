@@ -331,7 +331,8 @@ está en la imagen y se instala la regla udev
 leds), `BRIGHTNESS_BACKLIGHT_DEVICES=0`, `/proc/acpi/video: ausente`. Sin nodo no
 hay lectura ni escritura que medir: pasa a T7 (`orion-hardware`).
 
-**Cadena de laboratorio (repetible).** `.jarvis/scripts/t4-chain3.sh`: verifica
+**Cadena de laboratorio (repetible).** `tools/testing/t4-chain3.sh` (copia
+versionada de la usada en la corrida): verifica
 prerequisitos del rootfs → empaqueta la imagen con log fresco y exige
 `BUILD_DONE_OK` + `mtime` nuevo → verifica el contenido **dentro** de la imagen con
 `debugfs`/`blkid` (linger, unidades, `wpctl`, plugin ALSA, regla udev) →

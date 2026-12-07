@@ -12,9 +12,9 @@ imagen de ORION OS, y dejar la evidencia de la corrida in-guest.
 | `platform/system-base/config/90-orion-backlight.rules` | Regla udev: nodo de backlight al grupo `video` con 0664 para que `brightnessctl set` funcione sin privilegios (en QEMU no hay nodo que la dispare). |
 | `tools/build/build-base-image.sh` | `loginctl enable-linger orion` (`var/lib/systemd/linger/orion`), unidades de usuario de PipeWire en `etc/systemd/user/default.target.wants` e instalación de la regla udev. Sin linger no existe `/run/user/1000` y la pila no tiene bus ni socket. |
 | `desktop/session/orion-session` | La sesión detecta `systemctl --user is-active pipewire.socket`; sólo si el user manager no la gestiona lanza `pipewire`, `wireplumber` y `pipewire-pulse`, y registra en `session.log` qué quedó activo. |
-| `.jarvis/scripts/t4-guest-audio.sh` | Sonda in-guest: ejercita el mismo argv que `SystemStatus` (`wpctl set-volume @DEFAULT_AUDIO_SINK@ N%`, `wpctl set-mute … toggle`, `brightnessctl set N%`) y verifica con `wpctl get-volume`. |
-| `.jarvis/scripts/t4-probe-verify.sh` | Stagea sesión + sonda en la copia de trabajo de la imagen, arranca QEMU con HDA (`-audiodev none`) y extrae el informe. |
-| `.jarvis/scripts/t4-chain3.sh` | Cadena completa: rootfs → imagen con log fresco → verificación del contenido dentro de la imagen (`debugfs`/`blkid`) → `boot-prepare` → sonda. |
+| `.jarvis/scripts/t4-guest-audio.sh` → `tools/testing/t4-guest-audio.sh` | Sonda in-guest: ejercita el mismo argv que `SystemStatus` (`wpctl set-volume @DEFAULT_AUDIO_SINK@ N%`, `wpctl set-mute … toggle`, `brightnessctl set N%`) y verifica con `wpctl get-volume` (copia versionada en `tools/testing/`). |
+| `.jarvis/scripts/t4-probe-verify.sh` → `tools/testing/t4-probe-verify.sh` | Stagea sesión + sonda en la copia de trabajo de la imagen, arranca QEMU con HDA (`-audiodev none`) y extrae el informe. |
+| `.jarvis/scripts/t4-chain3.sh` → `tools/testing/t4-chain3.sh` | Cadena completa: rootfs → imagen con log fresco → verificación del contenido dentro de la imagen (`debugfs`/`blkid`) → `boot-prepare` → sonda. |
 
 ## Cómo se ejercita el control (mismo camino que el shell)
 
