@@ -112,12 +112,18 @@ Item {
     function syncToast() {
         if (root.notificationsOpen || LockManager.locked)
             root.toastOpen = false;
-        const wanted = root.toastOpen && Notifications.toastVisible;
-        if (wanted && !toastWindow.visible) {
-            toastWindow.width = Math.max(1, toastItem.width);
-            toastWindow.height = Math.max(1, toastItem.height);
-            toastWindow.show();
-        } else if (!wanted && toastWindow.visible) {
+        const wanted = root.toastOpen && Notifications.toastCount > 0;
+        if (wanted) {
+            // La superficie es del tamanio de la PILA, no de un aviso suelto: al
+            // entrar o salir uno, el QWindow se reacomoda en el acto (ver
+            // onWidthChanged/onHeightChanged de toastItem). Si el tamanio se
+            // fijara solo al crear la ventana, el segundo aviso quedaria cortado.
+            if (toastWindow.width !== Math.max(1, toastItem.width))
+                toastWindow.width = Math.max(1, toastItem.width);
+            if (toastWindow.height !== Math.max(1, toastItem.height))
+                toastWindow.height = Math.max(1, toastItem.height);
+                toastWindow.show();
+        } else if (toastWindow.visible) {
             toastWindow.hide();
         }
     }
@@ -126,23 +132,26 @@ Item {
 
     Connections {
         target: Notifications
-        // La llegada de una notificacion enciende el toast; la salida del
-        // modelo (por cualquier razon) lo apaga.
-        function onToastChanged() {
-            if (Notifications.toastVisible)
+        // La llegada de una notificacion enciende el toast; la salida de un
+        // aviso de la pila (expirado, descartado o invocado) reacomoda el resto.
+        function onToastsChanged() {
+            if (Notifications.toastCount > 0)
                 root.toastOpen = true;
             root.syncToast();
         }
         function onCountChanged() { root.syncToast() }
     }
 
-    // Clic sobre el cuerpo del toast: abre el centro. Si la notificacion declaro
-    // una accion implicita ("default"), esa accion se ejecuta antes con su clave
-    // real; el servidor decide si eso cierra la notificacion (resident) o no.
-    function openNotificationsFromToast() {
-        const row = Notifications.indexForId(Notifications.toastId);
+    // Clic sobre el cuerpo de un aviso de la pila: abre el centro. Si esa
+    // notificacion declaro una accion implicita ("default"), esa accion se
+    // ejecuta antes con su clave real; el servidor decide si eso cierra la
+    // notificacion (resident) o no. El id identifica CUAL aviso se toco: con la
+    // pila, el de arriba no es necesariamente el que recibio el clic.
+    function openNotificationsFromToast(id) {
+        const row = Notifications.indexForId(id);
         if (row >= 0)
             Notifications.invokeDefaultAction(row);
+        Notifications.hideToast(id);
         root.toastOpen = false;
         root.closeOverlays();
         root.notificationsOpen = true;
@@ -454,6 +463,25 @@ Item {
             id: toastItem
             x: 0
             y: 0
+
+            // Con la pila, el alto (y el ancho) cambia cuando entra o sale un
+            // aviso. El QWindow es layer-shell y su superficie toma el tamanio de
+            // la ventana: sin estas dos lineas, el segundo aviso se dibujaria
+            // fuera de la superficie y el resto de la pila quedaria invisible.
+            onWidthChanged: root.syncToast()
+            onHeightChanged: root.syncToast()
+
+            // Cerrar (✕) apaga ESE aviso, no la notificacion: sigue en el centro.
+            onCloseRequested: function(id) {
+                Notifications.hideToast(id);
+                root.syncToast();
+            }
+            onActivated: function(id) { root.openNotificationsFromToast(id) }
+            onActionRequested: function(id, key) {
+                Notifications.invokeAction(Notifications.indexForId(id), key);
+                Notifications.hideToast(id);
+                root.syncToast();
+            }
         }
 
         Component.onCompleted: {

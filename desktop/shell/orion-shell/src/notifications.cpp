@@ -229,7 +229,7 @@ uint NotificationServer::Notify(const QString &appName, uint replacesId, const Q
         item.timeoutMs = lifetime;
         item.resident = resident;
         emit dataChanged(index(existing), index(existing));
-        showToast(item);
+        pushToast(item);
         armExpiry(item);
         return id;
     }
@@ -251,7 +251,7 @@ uint NotificationServer::Notify(const QString &appName, uint replacesId, const Q
     m_items.append(item);
     endInsertRows();
     emit countChanged();
-    showToast(m_items.last());
+    pushToast(m_items.last());
     armExpiry(m_items.last());
     return id;
 }
@@ -302,35 +302,91 @@ void NotificationServer::expireNotification(uint id)
     broadcastClosed(id, Expired);
 }
 
-void NotificationServer::showToast(const Item &item)
+QVariantList NotificationServer::toasts() const
 {
-    m_toastVisible = !item.summary.isEmpty() || !item.body.isEmpty();
-    m_toastId = static_cast<int>(item.id);
-    m_toastAppName = item.appName;
-    m_toastSummary = item.summary;
-    m_toastBody = item.body;
-    m_toastActions = item.actions;
-    m_toastTimeout = resolveTimeout(item.timeoutMs == 0 ? 0 : item.timeoutMs, item.urgency);
-    emit toastChanged();
+    // Del mas nuevo al mas viejo: es el orden en que se lee un popup apilado y el
+    // que espera NotificationToast.qml (indice 0 = el de arriba).
+    QVariantList list;
+    for (int i = m_toasts.size() - 1; i >= 0; --i) {
+        const Toast &toast = m_toasts.at(i);
+        QVariantMap entry;
+        entry.insert(QStringLiteral("id"), static_cast<int>(toast.id));
+        entry.insert(QStringLiteral("appName"), toast.appName);
+        entry.insert(QStringLiteral("summary"), toast.summary);
+        entry.insert(QStringLiteral("body"), toast.body);
+        entry.insert(QStringLiteral("actions"), toast.actions);
+        entry.insert(QStringLiteral("hasActions"), !toast.actions.isEmpty());
+        entry.insert(QStringLiteral("timeoutMs"), toast.timeoutMs);
+        list.append(entry);
+    }
+    return list;
 }
 
-void NotificationServer::clearToast()
+void NotificationServer::pushToast(const Item &item)
 {
-    if (!m_toastVisible)
+    // Aviso sin texto no se dibuja. Importante: NO se agrega una entrada vacia a
+    // la pila (antes se ponia toastVisible=false, que es lo mismo pero con un
+    // solo toast; con pila, una entrada vacia taparia el turno de otro aviso).
+    if (item.summary.isEmpty() && item.body.isEmpty())
         return;
-    m_toastVisible = false;
-    m_toastId = 0;
-    m_toastAppName.clear();
-    m_toastSummary.clear();
-    m_toastBody.clear();
-    m_toastActions.clear();
-    m_toastTimeout = 0;
-    emit toastChanged();
+
+    Toast toast;
+    toast.id = item.id;
+    toast.appName = item.appName;
+    toast.summary = item.summary;
+    toast.body = item.body;
+    toast.actions = item.actions;
+    toast.timeoutMs = resolveTimeout(item.timeoutMs == 0 ? 0 : item.timeoutMs, item.urgency);
+
+    // Un replacesId (o un refresco) no duplica: reemplaza el aviso de ese id.
+    for (int i = 0; i < m_toasts.size(); ++i) {
+        if (m_toasts.at(i).id == toast.id) {
+            m_toasts[i] = toast;
+            emit toastsChanged();
+            return;
+        }
+    }
+
+    m_toasts.append(toast);
+    // Cap visible: se descartan los avisos mas viejos, NO la notificacion. Los
+    // que no entran en pantalla no se encolan: cuando su fila venza, moririan
+    // sin haberse mostrado nunca.
+    while (m_toasts.size() > kMaxVisibleToasts)
+        m_toasts.removeFirst();
+    emit toastsChanged();
 }
 
-void NotificationServer::hideToast()
+bool NotificationServer::dropToast(uint id)
 {
-    clearToast();
+    for (int i = 0; i < m_toasts.size(); ++i) {
+        if (m_toasts.at(i).id == id) {
+            m_toasts.removeAt(i);
+            emit toastsChanged();
+            return true;
+        }
+    }
+    return false;
+}
+
+void NotificationServer::clearToasts()
+{
+    if (m_toasts.isEmpty())
+        return;
+    m_toasts.clear();
+    emit toastsChanged();
+}
+
+bool NotificationServer::hideToast(int id)
+{
+    // id 0 (sin argumento) = el aviso de arriba, el ultimo que llego.
+    if (id == 0) {
+        if (m_toasts.isEmpty())
+            return false;
+        m_toasts.removeLast();
+        emit toastsChanged();
+        return true;
+    }
+    return dropToast(static_cast<uint>(id));
 }
 
 bool NotificationServer::invokeDefaultAction(int row)
@@ -341,8 +397,7 @@ bool NotificationServer::invokeDefaultAction(int row)
         return invokeAction(row, QStringLiteral("default"));
     // Sin accion implicita el clic en el toast solo abre el centro: no se emite
     // ActionInvoked con una clave que la aplicacion no declaro.
-    if (m_toastVisible && static_cast<uint>(m_toastId) == m_items.at(row).id)
-        clearToast();
+    dropToast(m_items.at(row).id);
     return false;
 }
 
@@ -365,8 +420,7 @@ bool NotificationServer::invokeAction(int row, const QString &actionKey)
     const bool isDefault = actionKey == QStringLiteral("default");
     const bool resident = item.resident;
 
-    if (m_toastVisible && static_cast<uint>(m_toastId) == id)
-        clearToast();
+    dropToast(id);
 
     broadcastActionInvoked(id, actionKey);
 
@@ -434,8 +488,9 @@ void NotificationServer::removeRow(int row, uint reason)
     m_items.removeAt(row);
     endRemoveRows();
     emit countChanged();
-    if (m_toastVisible && static_cast<uint>(m_toastId) == id)
-        clearToast();
+    // La fila murio: su aviso tambien. Los demas toasts de la pila no se tocan
+    // (cada uno tiene su propio id y su propia vida en el modelo).
+    dropToast(id);
 }
 
 bool NotificationServer::dismiss(int row)

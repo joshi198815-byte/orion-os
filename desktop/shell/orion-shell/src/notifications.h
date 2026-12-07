@@ -11,8 +11,8 @@
 //   descarte del usuario    -> NotificationClosed(id, 2)  (DismissedByUser)
 //   CloseNotification()     -> NotificationClosed(id, 3)  (ClosedByCall)
 // El toast transitorio usa el mismo camino que el centro: no tiene copia de los
-// datos ni un temporizador propio, solo muestra la notificacion que ya esta en
-// el modelo.
+// datos ni un temporizador propio, solo muestra las notificaciones que ya estan
+// en el modelo.
 
 #pragma once
 
@@ -21,6 +21,7 @@
 #include <QList>
 #include <QString>
 #include <QStringList>
+#include <QVariantList>
 #include <QVariantMap>
 
 class QTimer;
@@ -34,17 +35,23 @@ class NotificationServer : public QAbstractListModel, protected QDBusContext
     Q_PROPERTY(QString status READ status NOTIFY availableChanged)
     Q_PROPERTY(QString lastError READ lastError NOTIFY availableChanged)
 
-    // Estado del popup transitorio (toast). Hay un solo toast a la vez: si llega
-    // otra notificacion reemplaza el contenido. El toast NO es una cola aparte:
-    // muestra la notificacion que esta en el modelo, asi el contador del centro
-    // y el popup no pueden discrepar.
-    Q_PROPERTY(bool toastVisible READ toastVisible NOTIFY toastChanged)
-    Q_PROPERTY(int toastId READ toastId NOTIFY toastChanged)
-    Q_PROPERTY(QString toastAppName READ toastAppName NOTIFY toastChanged)
-    Q_PROPERTY(QString toastSummary READ toastSummary NOTIFY toastChanged)
-    Q_PROPERTY(QString toastBody READ toastBody NOTIFY toastChanged)
-    Q_PROPERTY(QVariantList toastActions READ toastActions NOTIFY toastChanged)
-    Q_PROPERTY(int toastTimeout READ toastTimeout NOTIFY toastChanged)
+    // Pila de popups transitorios (toasts). Se muestran hasta
+    // `kMaxVisibleToasts` a la vez, ordenados del mas nuevo al mas viejo (el
+    // primero de la lista es el que se dibuja arriba). El toast NO es una cola
+    // aparte: cada entrada apunta a una notificacion que esta en el modelo, asi
+    // el contador del centro y el popup no pueden discrepar.
+    Q_PROPERTY(QVariantList toasts READ toasts NOTIFY toastsChanged)
+    Q_PROPERTY(int toastCount READ toastCount NOTIFY toastsChanged)
+
+    // Compatibilidad con el toast unico anterior: estas propiedades describen
+    // al toast de arriba (el ultimo que llego).
+    Q_PROPERTY(bool toastVisible READ toastVisible NOTIFY toastsChanged)
+    Q_PROPERTY(int toastId READ toastId NOTIFY toastsChanged)
+    Q_PROPERTY(QString toastAppName READ toastAppName NOTIFY toastsChanged)
+    Q_PROPERTY(QString toastSummary READ toastSummary NOTIFY toastsChanged)
+    Q_PROPERTY(QString toastBody READ toastBody NOTIFY toastsChanged)
+    Q_PROPERTY(QVariantList toastActions READ toastActions NOTIFY toastsChanged)
+    Q_PROPERTY(int toastTimeout READ toastTimeout NOTIFY toastsChanged)
 
 public:
     enum Roles {
@@ -69,6 +76,14 @@ public:
     };
     Q_ENUM(CloseReason)
 
+    // Cuantos avisos caben en pantalla. Tres es lo que el sistema de diseno
+    // admite sin tapar el dock ni el borde inferior del escritorio (medido:
+    // cada aviso ronda los 90 px a escala 1.0). El cuarto y siguientes NO
+    // esperan turno: se omite solo el aviso, la notificacion ya esta en el
+    // centro y conserva su propia vida, asi que un aviso en espera podria
+    // aparecer cuando la notificacion ya expiro.
+    static constexpr int kMaxVisibleToasts = 3;
+
     explicit NotificationServer(QObject *parent = nullptr);
     ~NotificationServer() override;
 
@@ -81,13 +96,21 @@ public:
     QString status() const { return m_status; }
     QString lastError() const { return m_lastError; }
 
-    bool toastVisible() const { return m_toastVisible; }
-    int toastId() const { return m_toastId; }
-    QString toastAppName() const { return m_toastAppName; }
-    QString toastSummary() const { return m_toastSummary; }
-    QString toastBody() const { return m_toastBody; }
-    QVariantList toastActions() const { return m_toastActions; }
-    int toastTimeout() const { return m_toastTimeout; }
+    // Pila de toasts, del mas nuevo al mas viejo. Cada elemento:
+    // {id, appName, summary, body, actions, hasActions, timeoutMs}.
+    QVariantList toasts() const;
+    int toastCount() const { return m_toasts.size(); }
+
+    bool toastVisible() const { return !m_toasts.isEmpty(); }
+    int toastId() const { return m_toasts.isEmpty() ? 0 : static_cast<int>(m_toasts.last().id); }
+    QString toastAppName() const { return m_toasts.isEmpty() ? QString() : m_toasts.last().appName; }
+    QString toastSummary() const { return m_toasts.isEmpty() ? QString() : m_toasts.last().summary; }
+    QString toastBody() const { return m_toasts.isEmpty() ? QString() : m_toasts.last().body; }
+    QVariantList toastActions() const
+    {
+        return m_toasts.isEmpty() ? QVariantList() : m_toasts.last().actions;
+    }
+    int toastTimeout() const { return m_toasts.isEmpty() ? 0 : m_toasts.last().timeoutMs; }
 
     // --- Reglas puras (publicas para poder verificarlas sin bus ni GUI) ------
     //
@@ -111,29 +134,27 @@ public:
     Q_INVOKABLE bool dismiss(int row);
     Q_INVOKABLE void dismissAll();
 
-    // Cierra el toast sin tocar su notificacion: solo deja de mostrarlo.
-    Q_INVOKABLE void hideToast();
+    // Cierra el aviso `id` sin tocar su notificacion: solo deja de mostrarlo.
+    // Sin argumento (id = 0) retira el toast de arriba. El resto de la pila se
+    // reacomoda solo: no hay temporizadores que reprogramar.
+    Q_INVOKABLE bool hideToast(int id = 0);
 
     // Invoca una accion de la notificacion `row`. La clave se valida contra las
     // acciones REALES de esa notificacion: una clave inventada no se emite y
     // devuelve false. Modo de cierre (spec 1.2, Actions):
     //   accion "default" y hint resident=false -> se cierra con razon 2
-    //   accion "default" y resident=true       -> queda en el centro
-    //   accion etiquetada                      -> queda en el centro
+    //   accion "default" y resident=true       -> la notificacion sigue viva
+    //   cualquier otra accion                  -> la notificacion sigue viva
     Q_INVOKABLE bool invokeAction(int row, const QString &actionKey);
-
-    // Invoca la accion implicita ("default") que trae la notificacion `row`.
-    // El clic sobre el toast usa este camino: abre el centro y, si la
-    // notificacion declaro una accion implicita, tambien la dispara.
     Q_INVOKABLE bool invokeDefaultAction(int row);
 
-    // Notificacion emitida por el propio shell (uso interno, p. ej. al arrancar
-    // la sesion). Pasa por el mismo camino que una externa.
-    Q_INVOKABLE uint post(const QString &appName, const QString &summary, const QString &body,
-                          int urgency = 1, int expireTimeout = 6000);
+    // Inserta una notificacion de prueba en el modelo (sin pasar por D-Bus).
+    // Devuelve el id asignado, o 0 si el servicio no esta disponible.
+    uint post(const QString &appName, const QString &summary, const QString &body, int urgency,
+              int expireTimeout);
 
 public slots:
-    // --- interfaz org.freedesktop.Notifications -----------------------------
+    // --- org.freedesktop.Notifications -------------------------------------
     uint Notify(const QString &appName, uint replacesId, const QString &appIcon,
                 const QString &summary, const QString &body, const QStringList &actions,
                 const QVariantMap &hints, int expireTimeout);
@@ -148,7 +169,7 @@ signals:
 
     void availableChanged();
     void countChanged();
-    void toastChanged();
+    void toastsChanged();
 
 private:
     struct Item {
@@ -168,13 +189,31 @@ private:
         QTimer *expiry = nullptr;
     };
 
+    // Entrada de la pila de toasts. Es una vista sobre la fila del modelo: sin
+    // copia de la vida ni temporizador propio, asi el aviso y la razon que viaja
+    // por D-Bus no pueden discrepar.
+    struct Toast {
+        uint id = 0;
+        QString appName;
+        QString summary;
+        QString body;
+        QVariantList actions;
+        int timeoutMs = 0;
+    };
+
     int rowForId(uint id) const;
     void removeRow(int row, uint reason);
     void setError(const QString &message);
-    void showToast(const Item &item);
+    // Agrega (o refresca) el aviso de `item` como el mas nuevo de la pila y
+    // recorta los que sobran. No arma ningun timer: la vida la lleva el modelo.
+    void pushToast(const Item &item);
+    // Saca el aviso `id` de la pila. La notificacion sigue viva en el centro y
+    // los demas avisos no se tocan.
+    bool dropToast(uint id);
+    // Vacia la pila entera (solo para teardown).
+    void clearToasts();
     void armExpiry(Item &item);
     void expireNotification(uint id);
-    void clearToast();
     // Publican NotificationClosed / ActionInvoked en el bus. Se emiten a mano
     // porque el objeto se registra sin ExportAllSignals: relaying las senales
     // de QAbstractItemModel hacia QtDBus falla en cada cambio de fila.
@@ -187,11 +226,6 @@ private:
     QString m_status = QStringLiteral("sin registrar");
     QString m_lastError;
 
-    bool m_toastVisible = false;
-    int m_toastId = 0;
-    QString m_toastAppName;
-    QString m_toastSummary;
-    QString m_toastBody;
-    QVariantList m_toastActions;
-    int m_toastTimeout = 0;
+    // Del mas viejo (first) al mas nuevo (last).
+    QList<Toast> m_toasts;
 };

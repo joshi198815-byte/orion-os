@@ -57,7 +57,10 @@ class ToastSurfaceTest(unittest.TestCase):
         self.assertNotIn("Notify()", self.toast)
 
     def test_toast_appears_without_opening_the_center(self):
-        self.assertIn("Notifications.toastVisible", self.main)
+        # Con la pila, la señal que enciende el popup es toastsChanged y la
+        # condicion es "hay algun aviso en la pila".
+        self.assertIn("function onToastsChanged()", self.main)
+        self.assertIn("Notifications.toastCount > 0", self.main)
         self.assertIn("root.toastOpen = true", self.main)
 
     def test_toast_click_opens_the_center(self):
@@ -92,6 +95,11 @@ class ActionButtonsTest(unittest.TestCase):
             self.center,
             r"visible:\s*actionButtons\.count > 0|visible:\s*toast\.buttons\.length > 0",
         )
+        # El toast apilado dibuja la fila de botones de CADA aviso: si esa
+        # notificación no declara acciones, la fila no reserva alto.
+        toast_qml = read(SHELL / "NotificationToast.qml")
+        self.assertRegex(toast_qml, r"visible:\s*card\.buttons\.length > 0")
+        self.assertRegex(toast_qml, r"height:\s*card\.buttons\.length > 0")
 
     def test_model_exposes_actions_and_the_implicit_one(self):
         for role in ("ActionsRole", "HasActionsRole", "DefaultActionRole"):
@@ -146,6 +154,63 @@ class CloseReasonTest(unittest.TestCase):
         self.assertIn("QDBusMessage::createSignal", self.impl)
         self.assertIn('QStringLiteral("NotificationClosed")', self.impl)
         self.assertIn('QStringLiteral("ActionInvoked")', self.impl)
+
+
+class ToastStackTest(unittest.TestCase):
+    """El toast apila varios avisos; el cap y la vida viven en el servidor."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.main = read(SHELL / "Main.qml")
+        cls.toast = read(SHELL / "NotificationToast.qml")
+        cls.header = read(SHELL / "src" / "notifications.h")
+        cls.impl = read(SHELL / "src" / "notifications.cpp")
+
+    def test_max_visible_is_a_named_constant(self):
+        # Tres avisos caben sin tapar el dock. El resto no se encola: se omite el
+        # aviso y la notificación sigue en el centro con su propia vida.
+        self.assertIn("static constexpr int kMaxVisibleToasts = 3;", self.header)
+        self.assertIn("while (m_toasts.size() > kMaxVisibleToasts)", self.impl)
+        self.assertIn("m_toasts.removeFirst();", self.impl)
+
+    def test_stack_is_exposed_to_qml_as_a_list(self):
+        self.assertIn("Q_PROPERTY(QVariantList toasts READ toasts NOTIFY toastsChanged)",
+                      self.header)
+        self.assertIn("QVariantList NotificationServer::toasts() const", self.impl)
+        self.assertIn('entry.insert(QStringLiteral("id"), static_cast<int>(toast.id));',
+                      self.impl)
+
+    def test_toast_qml_renders_one_surface_per_entry(self):
+        self.assertIn("model: toast.stack", self.toast)
+        self.assertIn("Notifications.toasts", self.toast)
+        self.assertIn("required property var modelData", self.toast)
+        self.assertIn("OrionSurface", self.toast)
+
+    def test_each_toast_keeps_its_own_id_and_actions(self):
+        self.assertIn("signal closeRequested(int id)", self.toast)
+        self.assertIn("signal activated(int id)", self.toast)
+        self.assertIn("signal actionRequested(int id, string key)", self.toast)
+        self.assertIn("Notifications.hideToast(id)", self.main)
+        self.assertIn("Notifications.indexForId(id)", self.main)
+
+    def test_a_dying_row_removes_only_its_own_toast(self):
+        # La pila es una vista del modelo: la fila que muere se lleva SU aviso y
+        # los demás no se tocan.
+        remove_row = self.impl.split("void NotificationServer::removeRow", 1)[1]
+        remove_row = remove_row.split("bool NotificationServer::dismiss", 1)[0]
+        self.assertIn("dropToast(id);", remove_row)
+        self.assertNotIn("clearToasts()", remove_row)
+
+    def test_stacking_does_not_add_a_second_timer(self):
+        # Si cada toast trajera su propio Timer, expirar uno reprogramaría al otro
+        # y podría cerrar un id ya muerto. La vida la lleva la fila del modelo.
+        self.assertNotIn("Timer {", self.toast)
+        self.assertNotIn("QTimer", self.header.split("struct Toast {", 1)[1])
+
+    def test_surface_follows_the_stack_size(self):
+        self.assertIn("onWidthChanged: root.syncToast()", self.main)
+        self.assertIn("onHeightChanged: root.syncToast()", self.main)
+        self.assertIn("Notifications.toastCount", self.main)
 
 
 class TimeoutPolicyTest(unittest.TestCase):

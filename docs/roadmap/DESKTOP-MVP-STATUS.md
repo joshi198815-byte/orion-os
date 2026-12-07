@@ -292,15 +292,42 @@ sin `resident` descarta con razón 2; con `resident=true` la notificación sigue
 **Razones de cierre**: expirada = 1, descartada por el usuario = 2,
 `CloseNotification` = 3 (constantes `CloseReason`).
 
-**Cobertura.** `tests/cpp/test_notifications.cpp` (58 checks, bus D-Bus privado
-con `dbus-run-session`, `QTimer` reales) →
-`RESULTADO: OK (0 fallo(s))`, `TEST_EXIT_NOTIFICATIONS=0`. Contrato estático en
-`tests/unit/test_notifications.py` (superficie, tiempo, acciones, razones).
+**Cobertura.** `tests/cpp/test_notifications.cpp` (bus D-Bus privado con
+`dbus-run-session`, `QTimer` reales; incluye la pila de toasts: dos avisos
+visibles a la vez, expiracion independiente, descarte independiente y el cap de
+3) → `RESULTADO: OK (0 fallo(s))`, `TEST_EXIT_NOTIFICATIONS=0` (suite C++
+completa: 393 checks `PASS`). Contrato estatico en
+`tests/unit/test_notifications.py` (superficie, tiempo, acciones, razones, pila y
+cap) → `Ran 28 tests … OK`; `tests/unit` completo → 302 tests OK.
 `bash .jarvis/scripts/orion-shell-build.sh` → `BUILD_EXIT=0`,
 `SMOKE=PASS` con las 6 superficies (`ORION Toast` incluida).
 
-**Qué falta.** El toast no apila varias notificaciones simultáneas (muestra la
-última) y no hay sonido ni imagenes (`image-path` ignorado).
+**Qué falta.** No hay sonido ni imagenes (`image-path` ignorado).
+
+**Pila de toasts (2026-12-07).** El toast ya no muestra solo la ultima: el
+servidor mantiene una pila (`NotificationServer::m_toasts`, expuesta a QML como
+`toasts` / `toastCount`) y `NotificationToast.qml` dibuja un `OrionSurface` por
+entrada con un `Repeater`, del mas nuevo (arriba) al mas viejo.
+
+- **Criterio de apilado:** cap duro `kMaxVisibleToasts = 3` avisos visibles. El
+  cuarto y siguientes **no hacen cola**: se omite solo el aviso, la notificacion
+  ya esta en el centro y conserva su propia vida, asi que un aviso "en espera"
+  podria aparecer cuando la notificacion ya expiro. El contador del centro sigue
+  siendo el total real de vivas (`count`), independiente de la pila.
+- **Vida y salida por aviso:** ninguna entrada de la pila tiene timer propio; la
+  vida sigue siendo la de la fila del modelo (`armExpiry`). `removeRow` retira
+  solo el aviso de ese id (`dropToast(id)`), asi que expirar uno no toca a los
+  demas y no queda ningun temporizador duplicado. Un `replacesId` refresca su
+  entrada en el lugar en vez de duplicarla.
+- **Acciones y descarte:** cada entrada viaja con su `actions`, su `id` y su
+  su `id` y su resumen: los botones invocan sobre ESE id y el cierre apaga solo ese aviso
+  (`hideToast(id)`); la notificacion sigue en el centro.
+- **Superficie:** el QWindow layer-shell reacomoda su tamanio en
+  `onWidthChanged`/`onHeightChanged` del toast (`root.syncToast()`); antes se
+  fijaba una sola vez al crear la ventana y el segundo aviso habria quedado
+  fuera de la superficie.
+- **Compatibilidad:** `toastVisible` / `toastId` / `toastSummary` / … siguen
+  existiendo y describen el toast de arriba.
 
 ## 9. Controles rápidos — PARCIAL
 

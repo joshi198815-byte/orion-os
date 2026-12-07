@@ -324,6 +324,102 @@ int main(int argc, char *argv[])
     check(wire.closed == 1 && wire.closedId == idWire && wire.closedReason == 2,
           "NotificationClosed llega por el bus con la razon 2");
 
+    // --- 13. Pila de toasts: varias a la vez, cap y salidas independientes --
+    // El servidor mantiene hasta kMaxVisibleToasts avisos visibles. Cada entrada
+    // apunta a una notificacion del modelo: su vida la lleva la fila, no el toast.
+    rec.clear();
+    server.dismissAll();
+    rec.clear();
+    check(server.toastCount() == 0, "sin notificaciones vivas la pila de toasts esta vacia");
+    check(NotificationServer::kMaxVisibleToasts == 3,
+          "el maximo visible documentado es 3");
+
+    const uint idPilaUno = server.Notify(QStringLiteral("Uno"), 0, QString(),
+                                         QStringLiteral("Primera viva"),
+                                         QStringLiteral("cuerpo uno"), QStringList(),
+                                         hint("urgency", 1), 6000);
+    const uint idPilaDos = server.Notify(
+        QStringLiteral("Dos"), 0, QString(), QStringLiteral("Segunda viva"),
+        QStringLiteral("cuerpo dos"),
+        {QStringLiteral("open"), QStringLiteral("Abrir")}, hint("urgency", 1), 6000);
+    check(server.count() == 2, "dos notificaciones vivas -> el contador del centro es 2");
+    check(server.toastCount() == 2, "dos notificaciones vivas -> dos toasts a la vez");
+    check(server.toasts().size() == 2, "toasts() expone la pila completa al QML");
+    const QVariantMap topToast = server.toasts().first().toMap();
+    const QVariantMap bottomToast = server.toasts().last().toMap();
+    check(topToast.value(QStringLiteral("id")).toInt() == static_cast<int>(idPilaDos),
+          "el toast mas nuevo se dibuja arriba");
+    check(bottomToast.value(QStringLiteral("id")).toInt() == static_cast<int>(idPilaUno),
+          "el toast mas viejo queda abajo, no se pierde");
+    check(topToast.value(QStringLiteral("summary")).toString() == QStringLiteral("Segunda viva")
+              && bottomToast.value(QStringLiteral("summary")).toString()
+                     == QStringLiteral("Primera viva"),
+          "cada toast conserva SU resumen");
+    check(topToast.value(QStringLiteral("actions")).toList().size() == 1
+              && bottomToast.value(QStringLiteral("actions")).toList().isEmpty(),
+          "cada toast conserva SUS acciones");
+    check(server.toastId() == static_cast<int>(idPilaDos) && server.toastVisible(),
+          "toastId sigue siendo el de arriba (compatibilidad con el toast unico)");
+
+    // Descartar el de arriba no toca al de abajo.
+    check(server.dismiss(server.indexForId(idPilaDos)),
+          "se descarta la notificacion del toast de arriba");
+    check(server.toastCount() == 1, "descartar uno deja el otro en la pila");
+    check(server.toastId() == static_cast<int>(idPilaUno),
+          "el toast de abajo toma el lugar sin desaparecer");
+    check(rec.closed.size() == 1 && rec.closed.first().second == 2,
+          "ese descarte emite NotificationClosed con la razon 2");
+    check(server.count() == 1, "el contador del centro baja a 1: total real de vivas");
+
+    // La primera expira con su propio timer y no arrastra a la pila.
+    server.dismissAll();
+    rec.clear();
+    const uint idExp1 = server.Notify(QStringLiteral("Corta"), 0, QString(),
+                                      QStringLiteral("Vence pronto"), QString(), QStringList(),
+                                      hint("urgency", 1), 200);
+    const uint idExp2 = server.Notify(QStringLiteral("Larga"), 0, QString(),
+                                      QStringLiteral("Sigue viva"), QString(), QStringList(),
+                                      hint("urgency", 1), 6000);
+    check(server.toastCount() == 2, "entran dos avisos a la pila a la vez");
+    waitMs(400); // solo el primero tenia 200 ms de vida
+    check(server.count() == 1 && server.indexForId(idExp1) < 0,
+          "la primera expiro sin tocar a la segunda");
+    check(rec.closed.size() == 1 && rec.closed.first().first == idExp1
+              && rec.closed.first().second == 1,
+          "la expiracion usa la razon 1 y solo afecta a su id");
+    check(server.toastCount() == 1 && server.toastId() == static_cast<int>(idExp2),
+          "la que sigue viva conserva su aviso con su propio timer");
+
+    // Cap visible: la cuarta notificacion no agranda la pila, pero SI cuenta en
+    // el centro (no se pierde: solo se omite el aviso).
+    server.dismissAll();
+    rec.clear();
+    const uint idCap1 = server.Notify(QStringLiteral("C1"), 0, QString(), QStringLiteral("Cap 1"),
+                                      QString(), QStringList(), hint("urgency", 1), 6000);
+    const uint idCap2 = server.Notify(QStringLiteral("C2"), 0, QString(), QStringLiteral("Cap 2"),
+                                      QString(), QStringList(), hint("urgency", 1), 6000);
+    const uint idCap3 = server.Notify(QStringLiteral("C3"), 0, QString(), QStringLiteral("Cap 3"),
+                                      QString(), QStringList(), hint("urgency", 1), 6000);
+    const uint idCap4 = server.Notify(QStringLiteral("C4"), 0, QString(), QStringLiteral("Cap 4"),
+                                      QString(), QStringList(), hint("urgency", 1), 6000);
+    check(server.count() == 4, "cuatro vivas -> el contador del centro es 4");
+    check(server.toastCount() == NotificationServer::kMaxVisibleToasts,
+          "la pila se corta en el maximo visible (3), no crece con el contador");
+    const QVariantMap capTop = server.toasts().first().toMap();
+    const QVariantMap capBottom = server.toasts().last().toMap();
+    check(capTop.value(QStringLiteral("id")).toInt() == static_cast<int>(idCap4)
+              && capBottom.value(QStringLiteral("id")).toInt() == static_cast<int>(idCap2),
+          "los 3 visibles son los mas nuevos; el que no entra no se encola");
+    check(server.indexForId(idCap1) >= 0 && server.indexForId(idCap2) >= 0,
+          "las que no entran en pantalla siguen vivas en el centro");
+
+    // hideToast(id) retira solo ese aviso.
+    check(server.hideToast(static_cast<int>(idCap4)), "hideToast(id) retira el aviso indicado");
+    check(server.toastCount() == 2 && server.indexForId(idCap4) >= 0,
+          "retirar el aviso no descarta la notificacion");
+    server.dismissAll();
+    check(server.toastCount() == 0, "dismissAll vacia la pila entera");
+
     std::printf("\nRESULTADO: %s (%d fallo(s))\n", g_failures == 0 ? "OK" : "FAIL", g_failures);
     return g_failures == 0 ? 0 : 1;
 }
