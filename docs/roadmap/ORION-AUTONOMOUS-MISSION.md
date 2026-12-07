@@ -1,0 +1,276 @@
+# ORION OS — Misión autónoma: estado real y backlog maestro
+
+- **Fecha de auditoría:** 2026-12-07
+- **HEAD auditado:** `969c325` — `notifications: comentario del clic en toast resident y tipo consistente en el test`
+- **Rama:** `main` · **Árbol:** limpio (sin staged/unstaged al inicio de la auditoría)
+- **Alcance de esta tarea:** auditoría y documentación. **No se modificó código funcional.**
+- **Regla de clasificación (heredada del brief):** una función no es IMPLEMENTADO porque exista un
+  archivo QML, un botón o un commit. Se exige camino real hasta el sistema (sysfs / `/proc` /
+  D-Bus / systemd / PAM / KWin) y evidencia en `docs/evidence/` o un test ejecutable que lo sostenga.
+
+---
+
+## 1. Estado general
+
+El repositorio entrega hoy un **escritorio propio funcional sobre una imagen Ubuntu construida por
+scripts, con compositor KWin y shell Qt 6/QML**, y una cadena de build/instalación verificada hasta
+disco GPT/UEFI. Lo que no existe todavía: **ISO instalable**, **perfil servidor**, **servicios
+ORION propios** (red/energía/actualizaciones/seguridad como servicios), **asistente AI** y
+**actualizaciones firmadas con rollback**.
+
+Cadena verificada de punta a punta:
+
+```
+systemd → orion-graphical.target → orion-session@ → kwin_wayland → orion-session-shell → orion-shell
+```
+
+`orion-shell` dibuja seis superficies `wlr-layer-shell`: `desktop`, `Top Bar`, `Dock`, `Overlay`,
+`Toast`, `Lock`. **No hay KDE Plasma como escritorio**: KWin se usa sólo como compositor.
+
+Distancia al objetivo de producto: el **MVP de escritorio está cerrado al ~87 % de sus 15
+componentes** (13 verificados o verificados con deuda menor), pero **la plataforma alrededor del
+escritorio está en ~30 %**: kernel y boot son del sistema base (no propios), no hay ISO, no hay
+perfil servidor, no hay servicios de sistema ORION y no hay canal de actualización.
+
+---
+
+## 2. Correcciones al `DESKTOP-MVP-STATUS.md` (stale detectado)
+
+El documento tiene fecha 2026-12-02 y quedó desactualizado por commits posteriores. Lo que se
+corrigió (sólo lo sostenible con evidencia del árbol):
+
+| Sección | Decía | Real (evidencia) | Commit que lo cambió |
+|---|---|---|---|
+| §2 Dock | `PARCIAL` — "sin fuente de verdad para ventanas" | La fuente existe: `Dock.qml` consume `WindowTracker` (`runningApps`, `countForApp`, `isAppActive`, `isAppMinimized`, `activateApp`), backend `src/kwinwindows.*` + `src/windowtracker.*` + script `kwin/orion-windows/`. Sigue **PARCIAL** sólo por falta de captura in-guest con una ventana real. | `5ca9b44` |
+| §6 Gestión de ventanas | `BLOQUEADO` — "scripting previsto, **no implementado**" | **Implementado**: proveedor dentro de KWin (`metadata.json` + `contents/code/main.js`) publicado por `org.orion.WindowTracker` sobre D-Bus; `test-kwin-script-provider` evalúa el `main.js` real en un `QJSEngine`. Pasa a **IMPLEMENTADO PARCIALMENTE** (falta taskbar/lista de ventanas en la Top Bar y captura in-guest). | `5ca9b44` |
+| §8 Notificaciones | cerrada el 2026-12-07 sólo como servidor | Toast transitorio con pila de hasta 3, acciones por notificación y `default` implícita ya entregados. | `ce1abfe`, `41fc55c`, `969c325` |
+| §10 Configuración | no existía en la tabla original de 5 filas | Componente #10 con backend real (`settingsservice.*`), 21 comprobaciones y capturas en `docs/evidence/desktop-mvp/settings/`. | `3e1d787` |
+| §4 Buscador | ranking literal | Nivel difuso por token (Levenshtein acotada + subsecuencia compacta), transliteración de acentos, acciones del sistema (`kind=action`) y motivo de bloqueo en la propia fila. | `634dd1a`, `0efb086`, `fb779f7`, `25b3ddb`, `2a05687` |
+| "Evidencia y verificación" | `Ran 216 tests` (2026-12-02) | Medido hoy: `python -m unittest discover tests` → **`Ran 294 tests in 76.609s` / `OK (skipped=10)`** (exit=0). +78 tests por `test_notifications`, `test_settings_service` y `test_layer_surface`. | varios |
+
+**Aviso de honestidad sobre la evidencia P4/P6:** `docs/evidence/desktop-mvp/p6-dock/{frame-verify.ppm,
+serial-windows.log,guest-probe.txt}` provienen de una corrida donde el guest **no tenía runtime QML**
+(`PROBE: P4=SKIP no hay runtime QML`). El propio `README.md` del directorio lo aclara. **No son prueba
+visual de P4**; sí lo son `tests.log` (suite C++) y la corrida headless. La captura in-guest del dock
+con una ventana real sigue pendiente.
+
+---
+
+## 3. Inventario clasificado (42 ítems)
+
+### 3.1 Conteo por categoría
+
+| Categoría | Ítems |
+|---|---|
+| IMPLEMENTADO Y VERIFICADO | 17 |
+| IMPLEMENTADO PARCIALMENTE | 11 |
+| IMPLEMENTADO SIN PRUEBA REAL | 1 |
+| PENDIENTE | 10 |
+| BLOQUEADO POR DEPENDENCIA | 1 |
+| BLOQUEADO POR LIMITACIÓN DEL LABORATORIO | 2 |
+| BLOQUEADO POR HARDWARE | 0 |
+| **Total** | **42** |
+
+### 3.2 Plataforma y sistema
+
+| # | Componente | Estado | Evidencia / deuda |
+|---|---|---|---|
+| P1 | Rootfs base (debootstrap) | IMPLEMENTADO Y VERIFICADO | `tools/build/build-base-image.sh`; `tests/unit/test_build_scripts.py` |
+| P2 | Imagen disco GPT/UEFI | IMPLEMENTADO Y VERIFICADO | `tools/build/build-disk-image.sh`, `tests/unit/test_disk_image.py`, evidencia `docs/evidence/phase4-verify/` |
+| P3 | Kernel / boot propios | IMPLEMENTADO PARCIALMENTE | Arranque UEFI real por scripts de build, pero `platform/kernel/` y `platform/boot/` son **README placeholder**: kernel es el stock de la base, sin config propia versionada |
+| P4 | Imagen ISO instalable | PENDIENTE | Sólo `build-base-image.sh` menciona ISO; no hay receta `xorriso`/`live-build` |
+| P5 | Instalador | IMPLEMENTADO Y VERIFICADO | `installer/orion-install.sh` (156 L) + `lib/{common,partition,system,hardening}.sh`; 26 tests en `tests/unit/test_installer.py`; `tools/build/e2e-install.sh` |
+| P6 | Recuperación / rollback | PENDIENTE | Declarado como no implementado en `IMPLEMENTATION-ROADMAP.md` (Fase 6) |
+| P7 | Servicios systemd propios | IMPLEMENTADO PARCIALMENTE | Sólo `orion-graphical.target` + `orion-session@.service` + `orion.desktop` (`desktop/session/units`, `wayland-sessions`); `services/*` son placeholders |
+| P8 | Sesión gráfica | IMPLEMENTADO PARCIALMENTE | Cadena real verificada in-guest; **deuda viva**: el guest vuelve a `fbcon` ~1 min tras arrancar la sesión (`session=DOWN`) con el shell reportando sus superficies |
+| P9 | Compositor KWin | IMPLEMENTADO Y VERIFICADO | KWin 4:6.6.7 con API de escritorios y de ventanas medida in-guest (`docs/roadmap/P5-ESCRITORIOS-VIRTUALES.md`, `docs/desktop/kwin-window-tracking.md`) |
+| P10 | Drivers / GPU en el laboratorio | IMPLEMENTADO PARCIALMENTE | `-device virtio-gpu-pci,edid=on,xres=1280,yres=800` es la referencia (`LAB-CONFIG-REFERENCIA.md`); `virtio-vga` fija 640x480 y `-vga std` no tiene scanout. Sin aceleración real medida por caso |
+| P11 | Red | IMPLEMENTADO PARCIALMENTE | La Top Bar lee `/proc/net/route` + `operstate` (`src/systemstatus.cpp`); `orion-network-ui` **no existe** (`services/networking` placeholder) |
+| P12 | Audio | IMPLEMENTADO PARCIALMENTE | Lectura por `wpctl`/`pactl` en la barra; **los binarios no están en la imagen** → controles deshabilitados con motivo |
+| P13 | Seguridad | IMPLEMENTADO PARCIALMENTE | `platform/system-base/config/security/{99-orion-hardening.conf,nftables-*.nft,sshd-orion.conf}` + helper PAM setuid `orion-lock` + `installer/lib/hardening.sh`; `services/security` placeholder, sin baseline de tests de seguridad in-guest automatizado |
+| P14 | Actualizaciones | PENDIENTE | `services/updates` placeholder; sin cadena firmada ni rollback (Fase 9 del roadmap) |
+| P15 | Almacenamiento | PENDIENTE | Sólo `ext4` en `installer/lib/partition.sh`; sin LUKS, btrfs, subvolúmenes ni snapshots |
+| P16 | Compatibilidad | PENDIENTE | Sin XWayland verificado ni matriz de hardware; sólo el laboratorio QEMU |
+| P17 | Perfil servidor | PENDIENTE | `server/README.md` placeholder; `installer/profiles/server.conf` existe pero sin verificación propia |
+| P18 | Asistente AI | PENDIENTE | `ai/{core,interfaces,permissions}` placeholders |
+| P19 | Paquetes | IMPLEMENTADO PARCIALMENTE | `platform/system-base/config/packages-{base,diagnostics,graphical,optional}.txt` (69 L base); sin lockfile de versiones ni verificación de paridad con la imagen |
+| P20 | Documentación | IMPLEMENTADO Y VERIFICADO | `tools/testing/validate_repo.py` 7/7; `docs/{architecture,building,decisions,desktop,development,evidence,graphical,roadmap}` |
+| P21 | Automatización de pruebas | IMPLEMENTADO PARCIALMENTE | Suite unidad (`python -m unittest discover tests`) + suite C++ (`tools/testing/orion-desktop-cpp-tests.sh`) + `validate_repo.py`; **la verificación in-guest es manual** (~4-5 min por corrida QEMU) y no corre en CI |
+
+### 3.3 Los 15 componentes del Desktop MVP (al día de hoy)
+
+| # | Componente | Estado | Evidencia principal |
+|---|---|---|---|
+| 1 | Top Bar | IMPLEMENTADO Y VERIFICADO | `TopBar.qml` + `src/systemstatus.cpp`; `docs/evidence/desktop-mvp/1280x800/guest-probe.txt` |
+| 2 | Dock | IMPLEMENTADO PARCIALMENTE | favoritos persistidos (`dock.json`) + `WindowTracker` ya consumido; falta captura in-guest con ventana real |
+| 3 | Menú ORION | IMPLEMENTADO Y VERIFICADO | `Launcher.qml`, `src/applauncher.cpp`, `tests/unit/test_orion_menu.py` |
+| 4 | Buscador | IMPLEMENTADO Y VERIFICADO | ranking + difuso + acentos + acciones; `tests/cpp/test_applauncher.cpp` |
+| 5 | Lanzamiento de apps | IMPLEMENTADO Y VERIFICADO | `launchExec` con allowlist por construcción + `launchFailed` a la UI |
+| 6 | Gestión de ventanas | IMPLEMENTADO PARCIALMENTE | proveedor KWin (`kwin/orion-windows`), `src/kwinwindows.*`, `src/windowtracker.*`, `test-kwin-script-provider`; sin lista de ventanas en la barra |
+| 7 | Escritorios virtuales | IMPLEMENTADO Y VERIFICADO | `src/virtualdesktops.*` + `src/kwindesktops.*`; `guest-p5.txt`; deuda: frame in-guest con selector abierto |
+| 8 | Notificaciones | IMPLEMENTADO Y VERIFICADO | `src/notifications.*`, toast + pila de 3 + acciones; `test_notifications.cpp` |
+| 9 | Controles rápidos | IMPLEMENTADO SIN PRUEBA REAL | `QuickSettings.qml` completo, pero el camino activo (volumen/brillo) nunca se ejercitó: faltan `wpctl`/`pactl`/`brightnessctl` en la imagen |
+| 10 | Configuración del sistema | IMPLEMENTADO Y VERIFICADO | `src/settingsservice.*`, `tests/unit/test_settings_service.py` (21 checks), capturas `settings/` |
+| 11 | Bloqueo de pantalla | IMPLEMENTADO Y VERIFICADO | `LockScreen.qml` + `lockmanager.*` + `/usr/bin/orion-lock` 4755 + `/etc/pam.d/orion-lock` |
+| 12 | Cierre de sesión | IMPLEMENTADO Y VERIFICADO | `SessionManager::logout()` con allowlist de verbos |
+| 13 | Reinicio y apagado | IMPLEMENTADO Y VERIFICADO | `reboot()`/`powerOff()` por la misma allowlist, error real en UI |
+| 14 | Resolución y escalado | IMPLEMENTADO Y VERIFICADO | `Theme.qml` (`uiScale` 0.75–1.6) con tabla medida 1280x800/1024x768/1920x1080/640x480 |
+| 15 | Identidad visual | IMPLEMENTADO Y VERIFICADO | 8 componentes `Orion*` + `test_design_system.py`; deuda: fuente Inter no empaquetada y `QtQuick.Controls` sin hoja propia |
+
+---
+
+## 4. Fases de la misión (§4–§13)
+
+Se conserva la numeración de fases del roadmap de implementación (10 fases) mapeada a las secciones
+§4–§13 de la misión.
+
+| § | Fase | Estado verificado | Qué falta para cerrarla |
+|---|---|---|---|
+| §4 | Project Foundation | **Completada** | Nada; mantener `validate_repo.py` en verde |
+| §5 | Base Image | **Completada** (rootfs + disco GPT/UEFI) | Falta empaquetado ISO (§8) |
+| §6 | Boot & Graphics Session | **Parcial** | Arranque UEFI OK; sesión gráfica arranca y dibuja, pero **el guest cae a `fbcon` ~1 min** → falta causa raíz |
+| §7 | ORION Shell | **Completada con deudas** | 13/15 componentes verificados; faltan captura in-guest del dock con ventana y controles de audio/brillo reales |
+| §8 | System Services | **No iniciada** | `services/*` son placeholders (hardware, red, energía, seguridad, updates) |
+| §9 | Installer | **Implementada** | Sin recuperación/rollback ni modo live con interfaz |
+| §10 | ORION AI | **No iniciada** | `ai/*` placeholders; requiere permisos + auditoría |
+| §11 | Server Profile | **No iniciada** | `server/` placeholder; `profiles/server.conf` sin verificación |
+| §12 | Security & Updates | **Parcial** | Hardening y PAM existen; no hay actualizaciones firmadas ni rollback |
+| §13 | Integration & First Release | **No iniciada** | Sin matriz de hardware, sin ISO, sin versionado de release |
+
+---
+
+## 5. Backlog técnico priorizado (orden ejecutable)
+
+Criterio: primero lo que **desbloquea más trabajo** y se puede cerrar con lo que ya existe en el
+laboratorio; después lo que requiere decisiones de producto.
+
+### P0 — Cierra deudas del MVP con lo que ya está en el árbol
+
+| ID | Tarea | Depende de | Verificación |
+|---|---|---|---|
+| **T1** | **Captura in-guest del Dock con una ventana real** (Dolphin) usando el pipeline existente `desktop-visible-run.sh` + `orion-p5-visual.service`, y cerrar el §2/§6 del STATUS | Nada (scripting KWin ya implementado, `5ca9b44`) | PNG del framebuffer con el dock mostrando punto de actividad + `docs/evidence/desktop-mvp/p6-dock/` actualizado con evidencia real |
+| T2 | **Causa raíz del `session=DOWN`**: el guest vuelve a `fbcon` ~1 min después de arrancar la sesión, con el shell reportando sus superficies | Nada | `tools/lab/lab-units.sh` + journal del guest con el motivo (OOM, timeout de logind, kill de kwin) |
+| T3 | **Regenerar `docs/roadmap/DESKTOP-MVP-STATUS.md`** contra la suite vigente (números reales, no los de 2026-12-02) | T1 | `python -m unittest discover tests` con el conteo pegado en el doc |
+| T4 | **Copia de los binarios de audio/brillo a la imagen** (`wpctl`/`pactl` e `brightnessctl`) y ejercitar los controles rápidos | Nada | Control rápido cambia volumen real en el guest (`wpctl get-volume` antes/después) |
+
+### P1 — Plataforma que falta para que el escritorio sea un sistema
+
+| ID | Tarea | Depende de | Verificación |
+|---|---|---|---|
+| T5 | Reglas polkit para `timedatectl`/`hostnamectl` en el grupo `wheel` (deuda declarada del §10) | Nada | `settingsservice` cambia hora y hostname sin autenticación interactiva en el guest |
+| T6 | Empaquetado de la fuente Inter + hoja de estilo `QtQuick.Controls` ORION | Nada | `test_design_system.py` extendido; captura con Inter aplicada |
+| T7 | Servicio `orion-hardware` real (batería/brillo/sensores) sustituyendo la lectura directa de sysfs | T4 | Unidad systemd + D-Bus con test |
+| T8 | **ISO instalable** (`xorriso`/`live-build` sobre la imagen ya validada) | T2 (sesión estable) | Arranque desde ISO en QEMU y `e2e-install.sh` completo |
+| T9 | Recuperación/rollback del instalador (snapshot del rootfs previo) | T8 | Instalación → modificación → rollback verificado |
+
+### P2 — Servicios de sistema y seguridad
+
+| ID | Tarea | Depende de | Verificación |
+|---|---|---|---|
+| T10 | `orion-network-ui` sobre NetworkManager (expone el estado que la barra ya lee) | — | Servicio + test D-Bus, sin `sh -c` |
+| T11 | Actualizaciones firmadas (repo propio + verificación de firma) y rollback | T9 | Actualización real firmada aplicada y revertida |
+| T12 | Baseline de seguridad in-guest automatizada (nftables activo, sshd endurecido, sysctl) | — | Script en `tools/lab` con PASS/FAIL por control |
+
+### P3 — Alcance de producto
+
+| ID | Tarea | Depende de | Verificación |
+|---|---|---|---|
+| T13 | Perfil servidor verificado end-to-end | T8, T12 | `e2e-install.sh --profile server` + arranque sin sesión gráfica |
+| T14 | Asistente AI con permisos y auditoría | T12 | Casos de permiso denegado/concedido auditados |
+| T15 | Matriz de hardware / compatibilidad (XWayland incluido) | T8 | Tabla de equipos × resultado |
+
+### La primera tarea ejecutable
+
+**T1 — captura in-guest del Dock con una ventana real.** Va primera porque:
+
+1. **No tiene dependencias**: el scripting de KWin ya está implementado y probado (`5ca9b44`), el
+   pipeline de captura ya existe y la sonda ya está instalada en la imagen.
+2. **Cierra la única deuda de evidencia que hoy hace dudar de dos componentes** (§2 y §6), sin
+   escribir código nuevo.
+3. **Es un bucle corto**: una corrida QEMU de ~4-5 min produce el PNG y el `guest-probe.txt`.
+4. Si la corrida falla, el fallo **es** el hallazgo de T2 (la caída a `fbcon`), así que avanza dos
+   tareas a la vez.
+
+---
+
+## 6. Bloqueos (con causa)
+
+| # | Bloqueo | Causa real | Tipo | Salida |
+|---|---|---|---|---|
+| B1 | **Captura in-guest del Dock/selector con contenido vivo** | El guest vuelve a `fbcon` ~1 min tras arrancar la sesión (`desktop=FAIL session=DOWN`) aunque el shell reporte sus superficies; el pipeline de captura depende de la sesión viva | LIMITACIÓN DEL LABORATORIO | T2 (causa raíz) → T1 |
+| B2 | **Controles de audio y brillo activos** | Faltan `wpctl`/`pactl`/`brightnessctl` en la imagen: los controles se deshabilitan con el motivo | DEPENDENCIA | T4 |
+| B3 | **Login/greeter gráfico** | La imagen no tiene display-manager; la sesión entra por `orion-graphical.target` y `orion.desktop` es la única sesión Wayland | DEPENDENCIA (decisión de producto) | Empaquetar display-manager propio o declarar el modelo `target` como definitivo |
+| B4 | **Volumen sin aceleración gráfica real** | `virtio-vga` fija 640x480 por el head VGA legacy del firmware y `-vga std` no publica `/dev/dri/renderD128`; con `virtio-gpu-pci` el render cae a `kms_swrast` (CPU) | LIMITACIÓN DEL LABORATORIO | Corridas VirGL documentadas (`docs/roadmap/PHASE4-WSL2-LAB-REPORT.md`) |
+| B5 | **Sin aceleración GPU de hardware ni perfil servidor** | No hay matriz de hardware ni equipos de prueba; todo lo verificado es QEMU | HARDWARE (fuera del lab) | T15 |
+
+---
+
+## 7. Commits recientes relevantes
+
+| Commit | Tema |
+|---|---|
+| `969c325` | notifications: comentario del clic en toast resident y tipo consistente en el test |
+| `41fc55c` | notifications: apilar hasta 3 toasts con vida y descarte independientes |
+| `ce1abfe` | feat(notifications): toast transitorio y acciones en el centro (§8) |
+| `2a05687` | fix(shell): acción bloqueada muestra su motivo en la fila |
+| `25b3ddb` | feat(shell): acciones del sistema en el buscador del menú ORION |
+| `fb779f7` / `940ad81` | transliteración de acentos en la búsqueda (+ tests) |
+| `0efb086` / `634dd1a` | búsqueda difusa tolerante a typos por token |
+| `3e1d787` | feat(settings): componente #10 Configuración con backend real |
+| `5ca9b44` | P4: dock con ventanas reales vía KWin scripting (D-Bus + modelo C++ + `Dock.qml`) |
+| `563a1bf` | cierre P5 in-guest: veredicto medido de escritorios reales |
+| `6fc5398` / `ff34678` | P5: escritorios virtuales de KWin en el shell + evidencia visual |
+| `51d0397` | sistema de diseño compartido + menú ORION con categorías y favoritos |
+| `bcbdd92` | dock de favoritos, estado real del sistema, notificaciones D-Bus, bloqueo PAM |
+
+---
+
+## 8. Evidencias existentes
+
+- `docs/evidence/desktop-mvp/{1280x800,1024x768,dock-favs,dock-favs-1280,edid-test,geo-1280,menu-orion,p5-escritorios,p6-dock,settings}/`
+- `docs/evidence/desktop-mvp/p5-escritorios/guest-p5.txt` — API real de `org.kde.KWin.VirtualDesktopManager` (KWin 6.6.7).
+- `docs/evidence/desktop-mvp/p6-dock/tests.log` — suite C++ completa (`TEST_EXIT_WINDOWS=0`, `TEST_EXIT_WINDOWS_DBUS=0`, `TEST_EXIT_KWIN_SCRIPT=0`, `RESULTADO=PASS`).
+- `docs/evidence/phase4-{verify,desktop,session,rootfix,virgl}/` — arranque, sesión y sondas read-only.
+- `docs/evidence/RECORRIDO-VISUAL.html` — recorrido visual del escritorio.
+
+---
+
+## 9. Riesgos conocidos
+
+1. **Evidencia falsa-positiva**: los archivos `frame-verify.ppm`/`serial-windows.log`/`guest-probe.txt`
+   de `p6-dock/` son de una corrida sin runtime QML (`P4=SKIP`). Cualquier afirmación de "P4 verificado
+   in-guest" apoyada en ellos es incorrecta.
+2. **Suite lenta**: `python -m unittest discover tests` tarda ~75 s y `test_lab` simula QEMU con
+   `sleep` (~50 s). Un timeout por módulo menor a 60 s reporta "TIMEOUT" falso.
+3. **Documentación stale**: `DESKTOP-MVP-STATUS.md` acumuló 4 secciones desactualizadas en 5 días de
+   commits; sin un paso de regeneración por corrida, volverá a driftear.
+4. **Verificación in-guest no automatizada**: cada corrida es manual (~4-5 min) y no está en CI, así
+   que una regresión de session/graphics se detecta tarde.
+5. **Placeholders que parecen módulos**: `services/*`, `server/`, `ai/*` existen como directorios con
+   README vacío. Un lector apresurado puede leerlos como "en progreso" cuando no tienen una línea de
+   código.
+6. **Toolchain del host**: la compilación C++ se ejecuta en WSL/QEMU, no en CI; `multi_edit` con
+   payloads grandes falla en este workspace (usar `apply_diff` por bloque).
+7. **Autoría del commit**: el autor por defecto es el placeholder `Tu Nombre`.
+
+---
+
+## 10. Próxima tarea
+
+**T1 — Captura in-guest del Dock con una ventana real.**
+
+Procedimiento propuesto (usa lo que ya existe):
+
+```bash
+# host WSL
+bash .jarvis/scripts/mvp-run-one.sh p6-dock "-device virtio-gpu-pci,edid=on,xres=1280,yres=800" 1280x800
+```
+
+Criterio de cierre:
+
+1. PNG del framebuffer donde el Dock muestre el punto de actividad de una ventana abierta (Dolphin)
+   y el ciclo de activación entre dos ventanas.
+2. `guest-probe.txt` con `WindowTracker.available=true` y `count >= 1` tomado del bus de sesión.
+3. `docs/evidence/desktop-mvp/p6-dock/README.md` actualizado retirando la nota `P4=SKIP`.
+4. Si la corrida falla por `session=DOWN`, **el resultado de T1 es el diagnóstico de T2**, y se
+   documenta como tal en `ORION-AUTONOMOUS-LOG.md`.

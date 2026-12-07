@@ -481,7 +481,8 @@ paleta ORION es la siguiente pasada de identidad.
 
 - `python .jarvis/scripts/verify-fast.py` → 7 módulos, 113 tests (contrato del
   Desktop MVP, dock, sistema de diseño, menú, layer surfaces, sesión, escritorio).
-- `python -m unittest discover tests` → **`Ran 216 tests`, `OK (skipped=10)`**
+- `python -m unittest discover tests` → **`Ran 294 tests in 76.609s`, `OK (skipped=10)`**
+  (medido 2026-12-07, HEAD `969c325`; el valor previo `Ran 216 tests` era del 2026-12-02).
   (75 s en el host Windows). `tests/unit/test_lab.py` simula arranques de QEMU
   con `sleep` y tarda ~50 s: con un timeout por módulo menor aparece como
   "timeout" aunque termine bien. `suite-by-module.py` sirve para aislar uno
