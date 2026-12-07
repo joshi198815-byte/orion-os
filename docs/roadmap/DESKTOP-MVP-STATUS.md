@@ -141,6 +141,42 @@ comentario.
 - El difuso compara sobre el texto plegado (`fuzzyScore`), así "Cámara" y
   "camara" se miden sobre la misma clave.
 
+**Acciones del sistema en el buscador (2026-12-07).** Escribir «reiniciar»,
+«apagar», «bloquear» o «cerrar sesion» en el menú ORION ya no deja el panel sin
+resultados: las acciones del sistema compiten con las apps en la misma lista.
+
+| Búsqueda | Acción | Camino real de ejecución |
+|---|---|---|
+| bloquear / bloquear pantalla | `lock` | `LockManager::lock()` (helper PAM setuid) |
+| cerrar sesión / logout | `logout` | `SessionManager::logout()` (logind) |
+| reiniciar / reboot | `reboot` | `SessionManager::reboot()` (systemd) |
+| reiniciar shell | `restart-shell` | `SessionManager::restartShell()` |
+| apagar / shutdown | `poweroff` | `SessionManager::powerOff()` (systemd) |
+
+- **Ranking único, no paralelo.** Se extrajo `literalScore()` (100 exacto / 80
+  prefijo / 60 contiene / 40 `Keywords` / 30 id / 20 comentario) y `rankScore()`
+  (literal + difuso con techo + bonus de favorito) del cuerpo de `searchEntries`.
+  Apps y acciones pasan por las **dos** llamadas: mismo orden y misma
+  normalización (`foldForSearch`). Una acción nunca lleva bonus: no se fija al
+  dock, así que no se puede "favorecer" una acción.
+- **Marca visual.** El resultado lleva `kind` (`"app"` / `"action"`), `action`,
+  `requiresLock` e `index = -1`. En la lista, una acción se dibuja con el glifo
+  `Theme.glyph.power`, el texto «ACCIÓN» y su categoría «Sistema»; sin `Exec` y
+  sin clic derecho para fijar.
+- **Categoría y límite iguales.** Las acciones viven en la categoría `sistema` y
+  en «Todas»: `searchEntries("", "desarrollo")` no las mezcla, `("", "sistema", 2)`
+  devuelve 2, y `categories()` suma `kSystemActionCount` al chip «Todas» (3 apps +
+  5 acciones = 8) para que el conteo no prometa menos de lo que muestra.
+- **Sin OK falso.** `runAction()` reutiliza el `lastError`/`status` real de
+  `SessionManager` y `LockManager`; si el helper PAM no está instalado, el menú
+  muestra ese motivo en vez de cerrarse como si hubiera bloqueado.
+- **Cobertura.** `tests/cpp/test_applauncher.cpp` (+15 checks: reiniciar→reboot,
+  apagar→poweroff, bloquear→lock con `requiresLock`, cerrar sesión con y sin
+  tilde, filtro por categoría, límite, no fijable al dock, y app con match exacto
+  por delante de la acción) → `RESULTADO: OK (0 fallo(s))`;
+  `tests/unit/test_orion_menu.py` (2 tests nuevos y 2 reescritos sobre el motor
+  compartido) → 25 tests.
+
 ## 5. Lanzamiento de aplicaciones — IMPLEMENTADO
 
 `AppLauncher::launchExec` sólo ejecuta `Exec` de entradas que el propio modelo
