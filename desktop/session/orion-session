@@ -81,6 +81,49 @@ else
     log "sin bus de sesion: notificaciones y kglobalaccel quedan deshabilitados"
 fi
 
+# Audio de sesion (T4). El control de volumen/brillo del shell usa wpctl sobre el
+# bus de PipeWire; sin servidor, `wpctl get-volume` falla y el control rápido se
+# deshabilita. Se arranca PipeWire + WirePlumber dentro de esta sesión (no vía
+# `systemctl --user`: el guest no trae user manager con pipewire.socket enable).
+# pipewire-pulse se levanta para que `pactl` (cliente PulseAudio del control, ver
+# SystemStatus::probeAudio) hable con PipeWire por su socket compatible.
+if command -v pipewire >/dev/null 2>&1; then
+    ORION_AUDIO_LOG_DIR="${ORION_SESSION_LOG_DIR:-/var/log/orion}"
+    mkdir -p "$ORION_AUDIO_LOG_DIR" 2>/dev/null || true
+    # Con `loginctl enable-linger orion` (lo instala build-base-image.sh) el user
+    # manager ya tiene pipewire.socket/pipewire-pulse.socket activos antes de
+    # esta sesion: arrancar otro pipewire a mano competiria por el socket. Solo
+    # se lanza la pila si el user manager no la tiene.
+    ORION_AUDIO_MANAGED=0
+    if systemctl --user is-active --quiet pipewire.socket 2>/dev/null; then
+        ORION_AUDIO_MANAGED=1
+        log "audio de sesion: pila gestionada por el user manager (pipewire.socket activo)"
+    fi
+    if [ "$ORION_AUDIO_MANAGED" -eq 0 ]; then
+        pipewire >"${ORION_AUDIO_LOG_DIR}/pipewire.log" 2>&1 &
+        ORION_PIPEWIRE_PID=$!
+        if command -v wireplumber >/dev/null 2>&1; then
+            wireplumber >"${ORION_AUDIO_LOG_DIR}/wireplumber.log" 2>&1 &
+            ORION_WIREPLUMBER_PID=$!
+        fi
+        if command -v pipewire-pulse >/dev/null 2>&1; then
+            pipewire-pulse >"${ORION_AUDIO_LOG_DIR}/pipewire-pulse.log" 2>&1 &
+            ORION_PIPEWIRE_PULSE_PID=$!
+        fi
+    fi
+    # Esperar el socket de PulseAudio (es el que prueba pactl) acotado en tiempo.
+    # El sink por defecto lo publica WirePlumber al descubrir la tarjeta.
+    audio_waited=0
+    while [ "$audio_waited" -lt 10 ]; do
+        [ -S "${XDG_RUNTIME_DIR}/pulse/native" ] && break
+        sleep 1
+        audio_waited=$((audio_waited + 1))
+    done
+    log "audio de sesion: pipewire pid=$ORION_PIPEWIRE_PID wireplumber=${ORION_WIREPLUMBER_PID:-no} pactl_socket=$([ -S "${XDG_RUNTIME_DIR}/pulse/native" ] && echo si || echo no) tras ${audio_waited}s"
+else
+    log "pipewire no esta instalado: el control de audio del shell queda deshabilitado"
+fi
+
 ORION_XWAYLAND_FLAG="--xwayland"
 if [ "${ORION_NO_XWAYLAND:-0}" = "1" ]; then
     ORION_XWAYLAND_FLAG=""

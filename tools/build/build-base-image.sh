@@ -182,6 +182,71 @@ done
 in_chroot "$ORION_ROOTFS" update-initramfs -u >/dev/null 2>&1 ||
   log "aviso: initramfs no regenerado en chroot (se regenera en el primer arranque)"
 
+# --- unidades de sesion ORION ----------------------------------------------
+# `orion-graphical.target` + `orion-session@.service` son lo que arranca la
+# sesion grafica y, con ella, el control rápido. El rootfs se reconstruye desde
+# cero, así que las unidades se instalan acá; si faltan, el arranque con
+# `systemd.unit=orion-graphical.target` cae a rescue ("Unit ... not found").
+step "unidades de sesion"
+install -d -m 0755 "${ORION_ROOTFS}/usr/lib/systemd/system" \
+    "${ORION_ROOTFS}/etc/systemd/system/multi-user.target.wants" \
+    "${ORION_ROOTFS}/usr/share/wayland-sessions"
+for u in "${ORION_ROOT_DIR}/desktop/session/units/"*; do
+  [ -f "$u" ] || continue
+  install -m 0644 "$u" "${ORION_ROOTFS}/usr/lib/systemd/system/$(basename "$u")"
+done
+for w in "${ORION_ROOT_DIR}/desktop/session/wayland-sessions/"*; do
+  [ -f "$w" ] || continue
+  install -m 0644 "$w" "${ORION_ROOTFS}/usr/share/wayland-sessions/$(basename "$w")"
+done
+# Habilitacion determinista (en chroot no corre systemd): el symlink que crearia
+# `systemctl enable orion-session@orion.service`.
+ln -sfn /usr/lib/systemd/system/orion-session@.service \
+    "${ORION_ROOTFS}/etc/systemd/system/multi-user.target.wants/orion-session@orion.service"
+log "unidades de sesion: $(ls -1 "${ORION_ROOTFS}/usr/lib/systemd/system/" | grep -c '^orion-' || true) orion-* + wants de sesion"
+
+# --- audio de sesion (T4) ----------------------------------------------------
+# El control rápido (SystemStatus::probeAudio) ejecuta `wpctl get-volume` /
+# `pactl get-sink-volume`, que hablan con el *user manager* del usuario por
+# /run/user/<uid>. Sin `loginctl enable-linger`, /run/user/1000 no existe hasta
+# que hay un login interactivo y, cuando la unidad de sesion arranca, PipeWire
+# falla con "Failed to connect to session bus: ... /run/user/1000/bus" y
+# `pactl` con "Failed to create secure directory (/run/user/1000/pulse)"
+# (docs/evidence/desktop-mvp/t4-audio-brightness/guest-t4.txt §0c/§5).
+# El symlink es exactamente el que crea `systemctl enable --now` para el linger
+# (en chroot no corre systemd, se escribe el fichero igual que hace la tool).
+step "audio de sesion (linger + unidades de usuario)"
+install -d -m 0755 "${ORION_ROOTFS}/var/lib/systemd/linger"
+: > "${ORION_ROOTFS}/var/lib/systemd/linger/${ORION_USER}"
+# Unidades de usuario de PipeWire: `pipewire.socket`/`pipewire-pulse.socket`
+# escuchan siempre; wireplumber solo se levanta cuando hay servidor. Se habilitan
+# en el user manager del usuario (wants de default.target del usuario).
+ORION_USER_WANTS="${ORION_ROOTFS}/etc/systemd/user/default.target.wants"
+install -d -m 0755 "$ORION_USER_WANTS"
+for u in pipewire.socket pipewire-pulse.socket wireplumber.service; do
+  if [ -f "${ORION_ROOTFS}/usr/lib/systemd/user/${u}" ]; then
+    ln -sf "/usr/lib/systemd/user/${u}" "${ORION_USER_WANTS}/${u}"
+  else
+    log "aviso: unidad de usuario ausente ${u} (audio de sesion sin ese servicio)"
+  fi
+done
+log "audio de sesion: linger=${ORION_USER} user-wants=$(ls -1 "$ORION_USER_WANTS" 2>/dev/null | tr '\n' ' ')"
+
+# --- brillo (T4) -------------------------------------------------------------
+# `SystemStatus::setBrightness` ejecuta `brightnessctl set <n>%`, que escribe en
+# /sys/class/backlight/<dev>/brightness. Ese nodo nace root:root 0644, así que
+# como usuario de sesión falla con "Permission denied" (evidencia T4, §6). La
+# regla udev le da el grupo `video` (el usuario `orion` ya está en él) y modo
+# 0664: el control queda escribible sin setuid ni privilegios extra.
+# En QEMU no hay dispositivo ACPI de backlight, así que la regla queda instalada
+# pero sin nodo que la dispare: el brillo sigue sin poder medirse in-guest.
+step "brillo (regla udev de backlight)"
+ORION_UDEV_RULES="${ORION_ROOTFS}/etc/udev/rules.d"
+install -d -m 0755 "$ORION_UDEV_RULES"
+install -m 0644 "${ORION_ROOT_DIR}/platform/system-base/config/90-orion-backlight.rules" \
+    "${ORION_UDEV_RULES}/90-orion-backlight.rules"
+log "brillo: 90-orion-backlight.rules instalada ($(wc -l < "${ORION_UDEV_RULES}/90-orion-backlight.rules") lineas)"
+
 # --- manifiesto -------------------------------------------------------------
 step "manifiesto de paquetes"
 manifest="${ORION_OUT}/${ORION_IMAGE_BASENAME}.rootfs.manifest"

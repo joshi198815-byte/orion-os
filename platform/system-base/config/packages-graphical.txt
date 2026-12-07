@@ -127,6 +127,33 @@ kpackagetool6
 konsole
 kwrite
 
+# --- Audio de sesion y brillo (T4): controles rápidos reales ---
+# Verificado con dpkg-deb -c sobre los .deb de resolute (apt-get download, host
+# Ubuntu 26.04.1, 2026-12-07): `wpctl` lo provee `wireplumber` (./usr/bin/wpctl),
+# `pactl` lo provee `pulseaudio-utils`, el servidor es `pipewire-bin`
+# (./usr/bin/pipewire) y la compatibilidad PulseAudio la da `pipewire-pulse`.
+# NO se instala el daemon `pulseaudio`: el servidor de audio sigue siendo PipeWire
+# y `pactl` es solo cliente (pulseaudio-utils no depende de pulseaudio; sólo lo
+# recomienda, y este manifiesto se instala con --no-install-recommends).
+# `wireplumber` es necesario igual: es el que crea el nodo del sink por defecto
+# (@DEFAULT_AUDIO_SINK@), sin él wpctl responde "no default sink".
+pipewire-bin
+pipewire-pulse
+wireplumber
+pulseaudio-utils
+# Sin `libspa-0.2-modules` no existe /usr/lib/x86_64-linux-gnu/spa-0.2/alsa/
+# libspa-alsa.so: WirePlumber no puede abrir la tarjeta ALSA, no publica ningún
+# sink y `wpctl get-volume @DEFAULT_AUDIO_SINK@` sale rc=2 "no default sink"
+# (evidencia de la primera corrida T4). `pipewire-bin` sólo *recomienda*
+# libpipewire-0.3-modules y el manifiesto se instala con --no-install-recommends,
+# así que el plugin de ALSA se declara explícito.
+libspa-0.2-modules
+# Brillo: brightnessctl escribe en /sys/class/backlight/*/brightness
+# (SystemStatus::setBrightness). En QEMU no hay dispositivo ACPI de backlight,
+# así que el binario existe y corre pero `brightnessctl list` sale vacío: límite
+# del laboratorio, no del control (ver docs/roadmap/DESKTOP-MVP-STATUS.md §9).
+brightnessctl
+
 # Fonts base (la pila tipografica del brand kit es sans-serif del sistema)
 fonts-inter
 fonts-noto-core

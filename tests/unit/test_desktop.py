@@ -489,6 +489,50 @@ class PackagesTests(unittest.TestCase):
         self.assertIn("ORION_WITH_GRAPHICAL", build)
         self.assertIn("packages-graphical.txt", build)
 
+    def test_audio_declarado_en_el_manifiesto(self):
+        """T4: sin estos paquetes los controles de audio del shell se deshabilitan.
+
+        Medido in-guest el 2026-12-07 (docs/evidence/desktop-mvp/t4-audio-brightness/
+        guest-t4.txt): `libspa-0.2-modules` es el que publica el sink de ALSA
+        (`spa-0.2/alsa/libspa-alsa.so`); sin él `wpctl get-volume
+        @DEFAULT_AUDIO_SINK@` sale rc=2 "no default sink". `wireplumber` provee
+        `wpctl`, `pulseaudio-utils` provee `pactl` y el servidor es `pipewire-bin`
+        con su compatibilidad `pipewire-pulse`. El daemon `pulseaudio` no va: el
+        servidor es PipeWire.
+        """
+        pkgs = parse_packages()
+        for required in ("pipewire-bin", "pipewire-pulse", "wireplumber",
+                         "pulseaudio-utils", "libspa-0.2-modules", "brightnessctl"):
+            self.assertIn(required, pkgs, f"falta {required} en packages-graphical.txt")
+        self.assertNotIn("pulseaudio", pkgs,
+                         "el servidor de audio es PipeWire; no declares el daemon pulseaudio")
+
+    def test_audio_de_sesion_habilitado_en_el_build(self):
+        """Sin linger no existe /run/user/1000 y la pila de audio no arranca.
+
+        Evidencia: primera corrida T4 (guest-t4-audio-ok.txt archivado) fallaba con
+        `Failed to create secure directory (/run/user/1000/pulse)`. La corrección
+        son el fichero de linger y las unidades de usuario en default.target.wants,
+        que se escriben en el chroot porque ahí no corre systemd.
+        """
+        build = read(REPO / "tools" / "build" / "build-base-image.sh")
+        self.assertIn("var/lib/systemd/linger", build)
+        for unit in ("pipewire.socket", "pipewire-pulse.socket", "wireplumber.service"):
+            self.assertIn(unit, build)
+        self.assertIn("default.target.wants", build)
+
+    def test_regla_udev_de_brillo_instalada(self):
+        rule = REPO / "platform" / "system-base" / "config" / "90-orion-backlight.rules"
+        self.assertTrue(rule.is_file(), "falta la regla udev de backlight")
+        text = read(rule)
+        self.assertIn('SUBSYSTEM=="backlight"', text)
+        # El nodo va al grupo `video` (el usuario de sesión pertenece a él): sin
+        # grupo, `brightnessctl set` falla con "Permission denied" aunque exista
+        # el dispositivo (evidencia T4 §6).
+        self.assertIn("chgrp video", text)
+        build = read(REPO / "tools" / "build" / "build-base-image.sh")
+        self.assertIn("90-orion-backlight.rules", build)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,16 @@
+# ORION OS — brillo escribible por el usuario de sesión (T4).
+# brightnessctl (SystemStatus::setBrightness) escribe en
+# /sys/class/backlight/<dev>/brightness. sysfs crea ese nodo root:root 0644 y el
+# control rápido fallaba con "Permission denied" aun existiendo el dispositivo.
+# La regla lo pasa al grupo `video` (el usuario de sesión ya pertenece a él) con
+# modo 0664. No requiere setuid ni capabilities: es el patrón habitual de los
+# escritorios (udev + grupo).
+#
+# backlight: interfaz estándar ACPI/DRM (intel_backlight, amdgpu_bl0, acpi_video0).
+SUBSYSTEM=="backlight", KERNEL=="*", ACTION=="add", \
+  RUN+="/bin/chgrp video /sys/class/backlight/%k/brightness", \
+  RUN+="/bin/chmod 0664 /sys/class/backlight/%k/brightness"
+# leds: teclados retroiluminados expuestos por el driver de plataforma.
+SUBSYSTEM=="leds", KERNEL=="*kbd_backlight", ACTION=="add", \
+  RUN+="/bin/chgrp video /sys/class/leds/%k/brightness", \
+  RUN+="/bin/chmod 0664 /sys/class/leds/%k/brightness"
