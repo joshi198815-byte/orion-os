@@ -85,8 +85,37 @@ Búsqueda por nombre, comentario, id y `Keywords` sobre el catálogo real, con
 límite de resultados y orden por relevancia. Estado vacío **con motivo real**:
 distingue "no hay `.desktop` instaladas" de "sin resultados en esta categoría".
 
-**Qué falta (mejora, no requisito).** Coincidencia difusa (tolerancia a errores
-de tipeo) y búsqueda separada de acciones del sistema.
+**Búsqueda difusa (2026-12-07).** Cuando la consulta no cae en ninguno de los
+niveles literales (exacto 100 > prefijo 80 > contiene 60 > `Keywords` 40 > id 30
+> comentario 20), `AppLauncher::searchEntries` prueba un último nivel tolerante a
+typos sobre el nombre, `Keywords`, id y comentario:
+
+- **Palabra parecida**: distancia de Levenshtein acotada (`boundedDistance`, con
+  corte por fila) contra cada token del campo. Tolerancia proporcional al largo
+  (3-4 letras: 1 error; 5-7: 2; 8+: 3). Una consulta de varias palabras exige
+  que cada palabra encuentre su token; los tokens de 1-2 letras sólo valen
+  exactos.
+- **Subsecuencia compacta**: `isLooseSubsequence` acepta letras salteadas siempre
+  que ocupen un tramo de a lo más `2×largo + 3` caracteres (no coincidencias
+  desperdigadas por todo el nombre).
+- **Puntaje**: 15/13/11/8 según el campo, menos 3 (o 2 en comentario) por error
+  adicional, con techo `kFuzzyCeiling = 19`: un match difuso **nunca** adelanta a
+  uno literal (el nivel más bajo, comentario, es 20). La consulta debe tener 3-32
+  caracteres para entrar al difuso.
+
+El filtro por categoría y el `limit` se aplican igual que antes: el difuso entrega
+un `score` que sigue el mismo `stable_sort`, así que sólo cambia qué entradas
+sobreviven, no el orden entre las que ya coincidían literalmente.
+
+**Cobertura.** `tests/cpp/test_applauncher.cpp` (11 checks nuevos: typo de una
+letra, transposición, typo en consulta multi-palabra, subsecuencia, literal >
+difuso, filtro de categoría cruzado y límite de resultados) →
+`RESULTADO: OK (0 fallo(s))`, `TEST_EXIT=0`. Contrato estático en
+`tests/unit/test_orion_menu.py::test_busqueda_difusa_solo_como_ultimo_recurso`
+(el difuso cuelga del `else` final y su techo es < 20).
+
+**Qué falta (mejora, no requisito).** Búsqueda separada de acciones del sistema
+y transliteración de acentos (hoy "camara" no encuentra "Cámara": sólo typos).
 
 ## 5. Lanzamiento de aplicaciones — IMPLEMENTADO
 

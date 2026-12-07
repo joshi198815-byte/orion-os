@@ -70,6 +70,29 @@ class AppLauncherCategoriesTest(unittest.TestCase):
             self.assertIn('QStringLiteral("%s")' % key, body,
                           f"los resultados no llevan el campo {key}")
 
+    def test_busqueda_difusa_solo_como_ultimo_recurso(self):
+        body = self.impl.split("QVariantList AppLauncher::searchEntries", 1)[1]
+        body = body.split("\nQString AppLauncher::canonicalCategory", 1)[0]
+        # El puntaje difuso se consulta SOLO en el else de la cadena literal.
+        self.assertIn("fuzzyScore(", body)
+        tail = body.split("entry.comment.contains(needle, Qt::CaseInsensitive)", 1)[1]
+        before, after = tail.split("fuzzyScore(", 1)
+        self.assertIn("else {", before,
+                      "fuzzyScore debe colgar del else final, no de un nivel literal")
+        self.assertIn("continue;", after.split("scored.append", 1)[0],
+                      "sin match difuso la entrada se descarta, no se puntua 0")
+
+        # El techo difuso tiene que quedar por debajo del nivel literal mas bajo.
+        ceiling = re.search(r"constexpr int kFuzzyCeiling = (\d+);", self.impl)
+        self.assertIsNotNone(ceiling, "falta el techo del puntaje difuso")
+        self.assertLess(int(ceiling.group(1)), 20,
+                        "un match difuso nunca debe superar el nivel 'comentario' (20)")
+
+        # Tolerancia acotada: consultas cortisimas no entran al difuso.
+        self.assertIn("kFuzzyMinNeedle", self.impl)
+        self.assertIn("boundedDistance", self.impl)
+        self.assertIn("isLooseSubsequence", self.impl)
+
     def test_busqueda_filtra_por_categoria(self):
         body = self.impl.split("QVariantList AppLauncher::searchEntries", 1)[1]
         body = body.split("\nQString AppLauncher::canonicalCategory", 1)[0]
