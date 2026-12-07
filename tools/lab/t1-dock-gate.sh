@@ -25,8 +25,9 @@ set -uo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 PPM=${1:-}
-shift 2>/dev/null || true
-MARKS_LIST=("$@")
+# Ficheros de marcas = argumentos 2..N (snapshot congelado primero, luego el
+# serial crudo). Con `shift 2` se perdia el snapshot; se corta con ${@:2}.
+MARKS_LIST=("${@:2}")
 
 # Dependencia faltante = error ruidoso, nunca un 0 silencioso.
 fail() { printf 'GATE_ERROR=%s\n' "$*"; printf 'T1_DOCK=ERROR\n'; exit 2; }
