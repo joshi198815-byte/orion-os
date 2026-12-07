@@ -219,3 +219,59 @@ Corrida nueva (`prev-run-2026-12-07T1957Z` archiva la anterior), log
 `docs/evidence/desktop-mvp/p6-dock/dock-ventanas.png` (14:01Z) muestra kate + konsole
 en el Dock con sus puntos de actividad. Gate standalone sobre esa pareja:
 `T1_DOCK=CAPTURADO`, exit 0.
+
+## T3 2026-12-07 — `DESKTOP-MVP-STATUS.md` regenerado contra la suite vigente
+
+Tarea P0/T3 del backlog. No se tocó código funcional: sólo documentación.
+
+**Conteos reales de esta corrida** (host Windows + WSL, mismo día):
+
+    python -m unittest discover tests
+      Ran 294 tests in 85.912s · OK (skipped=10) · exit 0
+    python .jarvis/scripts/verify-fast.py
+      MODULOS=7 · Test Files 7 passed · Tests 119 passed · UNITTEST_EXIT=0
+    wsl bash tools/testing/orion-desktop-cpp-tests.sh
+      392 checks PASS · 0 fallos · RESULTADO=PASS · exit 0
+
+Desglose C++ medido (`test-applauncher` 76, `test-virtualdesktops` 72,
+`test-virtualdesktops-dbus` 28, `test-windowtracker` 37, `test-kwinwindows-dbus` 42,
+`test-kwin-script-provider` 38, `test-notifications` 99). Conteo por binario reproducible con
+`.jarvis/scripts/t3-cpp-counts.sh <log>`.
+
+**Qué cambió de clasificación y por qué evidencia:**
+
+1. **§2 Dock: IMPLEMENTADO** (el STATUS se contradecía: la tabla decía `PARCIAL` y la
+   sección decía IMPLEMENTADO con T1 capturado). Evidencia: gate duro de T1
+   (`DOCK_ACTIVITY=SI`, `DOCK_DOTS=48`, `WINDOWS_TRACKED_MARK=1`) sobre
+   `p6-dock/dock-ventanas.png`. Se borró además un párrafo residual que seguía afirmando
+   "nada enumera ventanas en Wayland".
+2. **§6 Gestión de ventanas: IMPLEMENTADO PARCIALMENTE** (antes `BLOQUEADO`). Mismo
+   motivo: el backend `kwin/orion-windows` existe, está probado
+   (`test-kwinwindows-dbus`, `test-kwin-script-provider`) y medido in-guest. Lo que falta
+   es la taskbar/lista completa, no el protocolo.
+3. **§9 Controles rápidos: se mantiene PARCIAL y se explica por qué no sube.** El camino
+   activo (volumen/brillo) nunca se ejercitó: la imagen no trae `wpctl`/`pactl`/
+   `brightnessctl`. Subirlo sin esa corrida sería exactamente el "OK falso" que el brief
+   prohíbe. Queda como T4.
+4. **Bloqueo #1 reescrito**: decía "scripting de KWin no implementada" (refutado por
+   `5ca9b44` + T1) y se reemplazó por el bloqueo real (taskbar completa). Se agregó el
+   `session=DOWN` como bloqueo 4 con causa no diagnosticada (T2).
+5. **§8: sin cambio de categoría**, pero la cobertura pasa de 58 a 99 checks y se corrigió
+   una línea corrupta ("cada entrada viaja con su `actions`, su `id` y su su `id` y su
+   resumen").
+6. **§4: sin cambio de categoría**; se reemplazó "+15 checks" (delta del commit) por el
+   recuento real del binario (76 checks, 14 de acciones, 17 de acentos, 13 de difuso) y se
+   confirmó `test_orion_menu.py` = 25 definiciones `def test_`.
+
+**Método.** El doc ahora declara en el encabezado la fecha de revisión (2026-12-07), el
+comando de cada conteo y una nota de que las afirmaciones in-guest siguen siendo las de la
+corrida T1 (no se volvió a correr QEMU en este turno) y que las de build/smoke son la
+última corrida registrada, marcada como tal.
+
+**Artefactos.** Ninguno nuevo versionado: los logs de las corridas quedaron en
+`.jarvis/logs/` (no versionado) y el único archivo generado en `tools/`-like es el script de
+recuento `.jarvis/scripts/t3-cpp-counts.sh`, también fuera de git por diseño. Árbol
+rastreado: sólo los tres `.md`.
+
+**Próximos pasos.** T2 (causa raíz del `session=DOWN`) y T4 (binarios de audio/brillo en la
+imagen + control de volumen ejercitado en el guest).

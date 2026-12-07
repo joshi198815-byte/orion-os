@@ -1,9 +1,10 @@
 # ORION OS — Misión autónoma: estado real y backlog maestro
 
-- **Fecha de auditoría:** 2026-12-07
+- **Fecha de auditoría:** 2026-12-07 (revisión T3 ese mismo día: §2, §3.3, §5 y §10 actualizados)
 - **HEAD auditado:** `969c325` — `notifications: comentario del clic en toast resident y tipo consistente en el test`
 - **Rama:** `main` · **Árbol:** limpio (sin staged/unstaged al inicio de la auditoría)
 - **Alcance de esta tarea:** auditoría y documentación. **No se modificó código funcional.**
+  La revisión T3 (2026-12-07) tampoco: sólo `docs/roadmap/*.md`.
 - **Regla de clasificación (heredada del brief):** una función no es IMPLEMENTADO porque exista un
   archivo QML, un botón o un commit. Se exige camino real hasta el sistema (sysfs / `/proc` /
   D-Bus / systemd / PAM / KWin) y evidencia en `docs/evidence/` o un test ejecutable que lo sostenga.
@@ -41,18 +42,19 @@ corrigió (sólo lo sostenible con evidencia del árbol):
 
 | Sección | Decía | Real (evidencia) | Commit que lo cambió |
 |---|---|---|---|
-| §2 Dock | `PARCIAL` — "sin fuente de verdad para ventanas" | La fuente existe: `Dock.qml` consume `WindowTracker` (`runningApps`, `countForApp`, `isAppActive`, `isAppMinimized`, `activateApp`), backend `src/kwinwindows.*` + `src/windowtracker.*` + script `kwin/orion-windows/`. Sigue **PARCIAL** sólo por falta de captura in-guest con una ventana real. | `5ca9b44` |
-| §6 Gestión de ventanas | `BLOQUEADO` — "scripting previsto, **no implementado**" | **Implementado**: proveedor dentro de KWin (`metadata.json` + `contents/code/main.js`) publicado por `org.orion.WindowTracker` sobre D-Bus; `test-kwin-script-provider` evalúa el `main.js` real en un `QJSEngine`. Pasa a **IMPLEMENTADO PARCIALMENTE** (falta taskbar/lista de ventanas en la Top Bar y captura in-guest). | `5ca9b44` |
-| §8 Notificaciones | cerrada el 2026-12-07 sólo como servidor | Toast transitorio con pila de hasta 3, acciones por notificación y `default` implícita ya entregados. | `ce1abfe`, `41fc55c`, `969c325` |
+| §2 Dock | `PARCIAL` — "sin fuente de verdad para ventanas" | La fuente existe: `Dock.qml` consume `WindowTracker` (`runningApps`, `countForApp`, `isAppActive`, `isAppMinimized`, `activateApp`), backend `src/kwinwindows.*` + `src/windowtracker.*` + script `kwin/orion-windows/`. **Cerrado en IMPLEMENTADO por T1** (2026-12-07): gate duro sobre el frame del guest con kate + konsole reales (`DOCK_ACTIVITY=SI`, `DOCK_DOTS=48`, `WINDOWS_TRACKED_MARK=1`, `T1_DOCK=CAPTURADO`). | `5ca9b44` + T1 |
+| §6 Gestión de ventanas | `BLOQUEADO` — "scripting previsto, **no implementado**" | **Implementado**: proveedor dentro de KWin (`metadata.json` + `contents/code/main.js`) publicado por `org.orion.WindowTracker` sobre D-Bus; `test-kwin-script-provider` evalúa el `main.js` real en un `QJSEngine`. Queda **IMPLEMENTADO PARCIALMENTE** (falta taskbar/lista de ventanas en la Top Bar), ya no por falta de captura in-guest. | `5ca9b44` + T1 |
+| §8 Notificaciones | cerrada el 2026-12-07 sólo como servidor | Toast transitorio con pila de hasta 3, acciones por notificación y `default` implícita ya entregados. `test-notifications` tiene hoy **99 checks** (el doc decía 58). | `ce1abfe`, `41fc55c`, `969c325` |
 | §10 Configuración | no existía en la tabla original de 5 filas | Componente #10 con backend real (`settingsservice.*`), 21 comprobaciones y capturas en `docs/evidence/desktop-mvp/settings/`. | `3e1d787` |
-| §4 Buscador | ranking literal | Nivel difuso por token (Levenshtein acotada + subsecuencia compacta), transliteración de acentos, acciones del sistema (`kind=action`) y motivo de bloqueo en la propia fila. | `634dd1a`, `0efb086`, `fb779f7`, `25b3ddb`, `2a05687` |
-| "Evidencia y verificación" | `Ran 216 tests` (2026-12-02) | Medido hoy: `python -m unittest discover tests` → **`Ran 294 tests in 76.609s` / `OK (skipped=10)`** (exit=0). +78 tests por `test_notifications`, `test_settings_service` y `test_layer_surface`. | varios |
+| §4 Buscador | ranking literal | Nivel difuso por token (Levenshtein acotada + subsecuencia compacta), transliteración de acentos, acciones del sistema (`kind=action`) y motivo de bloqueo en la propia fila. Medido hoy: `test-applauncher` = 76 checks, 14 de acciones, 17 de acentos, 13 de difuso. | `634dd1a`, `0efb086`, `fb779f7`, `25b3ddb`, `2a05687` |
+| "Evidencia y verificación" | `Ran 216 tests` (2026-12-02) | Regenerado por T3 (2026-12-07): `python -m unittest discover tests` → **`Ran 294 tests in 85.912s` / `OK (skipped=10)`** (exit=0) y suite C++ de escritorio → **392 checks, 0 fallos, `RESULTADO=PASS`**. +78 tests por `test_notifications`, `test_settings_service` y `test_layer_surface`. | varios |
 
 **Aviso de honestidad sobre la evidencia P4/P6:** `docs/evidence/desktop-mvp/p6-dock/{frame-verify.ppm,
 serial-windows.log,guest-probe.txt}` provienen de una corrida donde el guest **no tenía runtime QML**
 (`PROBE: P4=SKIP no hay runtime QML`). El propio `README.md` del directorio lo aclara. **No son prueba
-visual de P4**; sí lo son `tests.log` (suite C++) y la corrida headless. La captura in-guest del dock
-con una ventana real sigue pendiente.
+visual de P4**; sí lo son `tests.log` (suite C++) y la corrida headless. La captura in-guest con una
+ventana real **ya existe** desde T1 (`p6-dock/dock-ventanas.png` + `in-guest/serial-c.log`), calificada
+por `tools/lab/t1-dock-gate.sh`.
 
 ---
 
@@ -102,7 +104,7 @@ con una ventana real sigue pendiente.
 | # | Componente | Estado | Evidencia principal |
 |---|---|---|---|
 | 1 | Top Bar | IMPLEMENTADO Y VERIFICADO | `TopBar.qml` + `src/systemstatus.cpp`; `docs/evidence/desktop-mvp/1280x800/guest-probe.txt` |
-| 2 | Dock | IMPLEMENTADO PARCIALMENTE | favoritos persistidos (`dock.json`) + `WindowTracker` ya consumido; falta captura in-guest con ventana real |
+| 2 | Dock | IMPLEMENTADO Y VERIFICADO | favoritos persistidos (`dock.json`) + `WindowTracker`; captura in-guest con dos ventanas reales (T1, `p6-dock/`) |
 | 3 | Menú ORION | IMPLEMENTADO Y VERIFICADO | `Launcher.qml`, `src/applauncher.cpp`, `tests/unit/test_orion_menu.py` |
 | 4 | Buscador | IMPLEMENTADO Y VERIFICADO | ranking + difuso + acentos + acciones; `tests/cpp/test_applauncher.cpp` |
 | 5 | Lanzamiento de apps | IMPLEMENTADO Y VERIFICADO | `launchExec` con allowlist por construcción + `launchFailed` a la UI |
@@ -183,7 +185,7 @@ veredicto genérico (2.82% vs ruido 1.72%) no distingue Dock de fondo y marca
 `DOCK_AUSENTE` sobre el mismo frame que sí tiene Dock.
 B1 no se reprodujo en esta corrida (`session=UP_POR_MARCAS` hasta el veredicto).
 | T2 | **Causa raíz del `session=DOWN`**: el guest vuelve a `fbcon` ~1 min después de arrancar la sesión, con el shell reportando sus superficies | Nada | `tools/lab/lab-units.sh` + journal del guest con el motivo (OOM, timeout de logind, kill de kwin) |
-| T3 | **Regenerar `docs/roadmap/DESKTOP-MVP-STATUS.md`** contra la suite vigente (números reales, no los de 2026-12-02) | T1 | `python -m unittest discover tests` con el conteo pegado en el doc |
+| T3 | **Regenerar `docs/roadmap/DESKTOP-MVP-STATUS.md`** contra la suite vigente (números reales, no los de 2026-12-02) | T1 | **HECHO 2026-12-07**: `Ran 294 tests in 85.912s` / `OK (skipped=10)` y suite C++ `392 checks` / `RESULTADO=PASS`, ambos pegados en el doc con su comando |
 | T4 | **Copia de los binarios de audio/brillo a la imagen** (`wpctl`/`pactl` e `brightnessctl`) y ejercitar los controles rápidos | Nada | Control rápido cambia volumen real en el guest (`wpctl get-volume` antes/después) |
 
 ### P1 — Plataforma que falta para que el escritorio sea un sistema
@@ -290,20 +292,16 @@ B1 no se reprodujo en esta corrida (`session=UP_POR_MARCAS` hasta el veredicto).
 
 ## 10. Próxima tarea
 
-**T1 — Captura in-guest del Dock con una ventana real.**
+**T4 — Copia de los binarios de audio/brillo a la imagen y ejercicio real de los controles rápidos.**
 
-Procedimiento propuesto (usa lo que ya existe):
-
-```bash
-# host WSL
-bash .jarvis/scripts/mvp-run-one.sh p6-dock "-device virtio-gpu-pci,edid=on,xres=1280,yres=800" 1280x800
-```
+Es la siguiente de P0 (T1 cerrado, T3 cerrado; T2 —causa raíz de `session=DOWN`— es
+diagnóstico de laboratorio y quedó sin corrida nueva en este turno).
 
 Criterio de cierre:
 
-1. PNG del framebuffer donde el Dock muestre el punto de actividad de una ventana abierta (Dolphin)
-   y el ciclo de activación entre dos ventanas.
-2. `guest-probe.txt` con `WindowTracker.available=true` y `count >= 1` tomado del bus de sesión.
-3. `docs/evidence/desktop-mvp/p6-dock/README.md` actualizado retirando la nota `P4=SKIP`.
-4. Si la corrida falla por `session=DOWN`, **el resultado de T1 es el diagnóstico de T2**, y se
-   documenta como tal en `ORION-AUTONOMOUS-LOG.md`.
+1. `wpctl`, `pactl`/`pulseaudio-utils` y `brightnessctl` presentes en la imagen
+   (script de construcción + chequeo de presencia).
+2. En el guest: `wpctl get-volume` antes y después de mover el control en
+   `QuickSettings.qml`, con el valor distinto y el mismo número en pantalla.
+3. Brillo: lectura de `/sys/class/backlight/*/brightness` antes/después.
+4. El §9 del STATUS pasa de PARCIAL a IMPLEMENTADO sólo con ese registro pegado.
