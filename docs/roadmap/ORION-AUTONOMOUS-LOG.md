@@ -33,9 +33,13 @@ serial real (`serial-c.log`: `windows_tracked t=1796669640`), pero
   para QEMU, refresca sidecar).
 
 **Corrida que cierra T1.** `bash tools/lab/desktop-prove.sh` ·
-2026-12-07T19:39:02Z → 19:43:29Z · `DESKTOP_PROVE=DONE desktop=PASS_DOCK
-session=UP_POR_MARCAS`. Marcas: `tracker_pre` 19:41:52 · `windows_opened` 19:42:15 ·
-`windows_tracked` 19:43:21 · `activated` 19:43:25 (UTC).
+**2026-12-07T20:21:48Z** (RTC del guest, `serial-c.log:392`) → ~20:26Z ·
+`DESKTOP_PROVE=DONE desktop=PASS_DOCK session=UP_POR_MARCAS`. Marcas (epoch, ancla
+RTC `1796674908 = 20:21:48Z`): `tracker_pre` **20:24:11Z** (1796675051) ·
+`windows_opened` **20:24:34Z** (1796675074) · `windows_tracked` **20:25:40Z**
+(1796675140) · `activated` **20:25:44Z** (1796675144).
+La ventana `19:39:02Z → 19:43:29Z` que circuló antes es de la **corrida previa**
+(`prev-run-*`): no corresponde al serial versionado.
 
 ```
 FRAME=docs/evidence/desktop-mvp/p6-dock/dock-ventanas.ppm
@@ -47,8 +51,31 @@ T1_DOCK=CAPTURADO
 ```
 
 `GATE_RC=0`. Evidencia nueva: `p6-dock/dock-ventanas.ppm|png`,
-`dock-zoom-x4.png`, `dock-activity-verdict.txt`, `dock-frame-verdict.txt`,
+`dock-activity-verdict.txt`, `dock-frame-verdict.txt`,
 `t1-dock-verdict.txt` y `in-guest/{serial-marks.txt,serial-marks-final.txt,serial-c.log,t1-dock-verdict.txt}`.
+El recorte `dock-zoom-x4.png` **no** se versionó en esa corrida: sólo existe en las
+corridas archivadas (`prev-run-2026-12-07T1956Z/dock-zoom-x4.png`, región `500+690 300x110` a 4x).
+
+**Commit y verificación (re-derivable del árbol, sin reloj de pared).**
+
+- Commit de la evidencia: **`ba027e9`** (`p6-dock/{desk-p6-1.ppm,dock-ventanas.ppm,
+  dock-frame-verdict.txt,png.txt,in-guest/*}`), mensaje: corrida 20:25Z, `DOCK_DOTS=48`,
+  `windows_tracked t=1796675140 <= cutoff 1796675144`, `T1_DOCK=CAPTURADO`.
+  Precedido por `2292f1e` (gate acota la marca al `--before` del frame, exit 2 si el
+  fichero de marcas no existe) y `c0b12c2` (recaptura + `tools/lab/*` versionados).
+- Traza cruda en el árbol: `in-guest/serial-c.log` → `P6MARK tracker_pre t=1796675051`,
+  `windows_opened t=1796675074`, `windows_tracked t=1796675140`, `activated t=1796675144`;
+  `in-guest/serial-marks.txt` y `serial-marks-final.txt` idénticas (snapshot congelado).
+  Ancla de reloj del propio serial: `rtc_cmos ... setting system clock to
+  2026-12-07T20:21:48 UTC (1796674908)` (`serial-c.log:392`).
+- Gate: `tools/lab/t1-dock-gate.sh` → `GATE_RC=0`,
+  `in-guest/t1-dock-verdict.txt` con `MARK_EPOCH=1796675140`, `CUTOFF=1796675144`,
+  `MARKS_POSTERIORES_IGNORADAS=0`, `WINDOWS_TRACKED_MARK=1`.
+- **Nota de honestidad:** la ventana 20:21:48Z (RTC del guest) → ~20:26Z es la de la
+  evidencia versionada; los docs de STATUS/MISSION/README citaban 19:39:02Z → 19:43:29Z,
+  que es la corrida anterior. Corregido en este commit.
+- Suite (`python -m unittest discover tests`) **no se re-corrió** en esta recaptura; el
+  último conteo registrado es `Ran 294 tests in 76.609s / OK (skipped=10)`.
 Las corridas previas quedan archivadas: `prev-run-2026-12-07T1921Z/` (18:49Z +
 re-evaluación), `prev-run-2026-12-07T1932Z-orden/` (serie adelantada a la marca,
 AUSENTE por orden) y `prev-run-2026-12-07T1938Z-layout/` (CAPTURADO con el snapshot

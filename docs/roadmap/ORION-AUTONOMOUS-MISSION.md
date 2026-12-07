@@ -150,15 +150,34 @@ laboratorio; después lo que requiere decisiones de producto.
 |---|---|---|---|
 | **T1** | **Captura in-guest del Dock con una ventana real** (Dolphin) usando el pipeline existente `desktop-visible-run.sh` + `orion-p5-visual.service`, y cerrar el §2/§6 del STATUS | Nada (scripting KWin ya implementado, `5ca9b44`) | PNG del framebuffer con el dock mostrando punto de actividad + `docs/evidence/desktop-mvp/p6-dock/` actualizado con evidencia real |
 
-**Estado T1: HECHO (corrida 2026-12-07 18:49:38Z → 18:53:06Z).**
-`bash .jarvis/scripts/desktop-visible-run.sh` directo →
-`RUN=PASS` · `DESKTOP_PROVE=DONE desktop=PASS_DOCK session=UP_POR_MARCAS` ·
-`T1_DOCK=CAPTURADO DOCK_PANEL=3365 DOCK_GLYPHS=89 DOCK_DOTS=48 DOTS_BLOBS=2`
-(`docs/evidence/desktop-mvp/p6-dock/dock-window-activity.png`, medición cruda en
-`guest-probe.txt`). La captura salió con dos ventanas reales en pantalla (kate +
-konsole: la sonda `orion-p6-dock.service` lanza kate + konsole, no Dolphin) y el
-Dock muestra dos tiles con punto de actividad; serial con `P6MARK windows_opened`
-→ `windows_tracked` → `activated`. Criterio nuevo: `tools/lab/dock-activity.py`
+**Estado T1: CAPTURADO (recaptura 2026-12-07T20:21:48Z por RTC del guest → ~20:26Z).**
+`bash tools/lab/desktop-prove.sh` (pipeline versionado) →
+`DESKTOP_PROVE=DONE desktop=PASS_DOCK session=UP_POR_MARCAS`.
+Gate duro `tools/lab/t1-dock-gate.sh` sobre el frame de esa corrida:
+
+```
+DOCK_PEAK=2.82%
+DOCK_ACTIVITY=SI
+DOCK_DOTS=48
+WINDOWS_TRACKED_MARK=1
+T1_DOCK=CAPTURADO
+```
+
+`docs/evidence/desktop-mvp/p6-dock/dock-ventanas.png` (el recorte 4x `dock-zoom-x4.png`
+sólo existe en las corridas archivadas): dos
+ventanas reales en pantalla (kate + konsole; la sonda `orion-p6-dock.service` lanza
+kate + konsole, no Dolphin) y el Dock con dos tiles y sus dos puntos de actividad.
+El serial crudo de esa misma corrida tiene `P6MARK tracker_pre` →
+`windows_opened` → `windows_tracked` (20:25:40Z) → `activated`
+(`in-guest/serial-c.log`, `in-guest/serial-marks.txt` congeladas al calificar).
+
+Corrida previa (18:49:38Z): había quedado `T1_DOCK=AUSENTE` con el gate duro
+porque los archivos de marcas se copiaban cortados (2 marcas, sin
+`windows_tracked`) y la serie capturaba antes de la marca. Corrección aplicada al
+pipeline: la serie **espera** `windows_tracked` antes de capturar y **congela** las
+marcas en el instante de calificación; el cierre ya no pisa el snapshot y copia el
+`serial-c.log` completo. Criterio intacto: `DOCK_ACTIVITY=SI` + `DOCK_DOTS>0` +
+marca presente. Criterio de medición del frame: `tools/lab/dock-activity.py`
 (firmas de color + geometría de los puntos), porque el peak de luminancia del
 veredicto genérico (2.82% vs ruido 1.72%) no distingue Dock de fondo y marca
 `DOCK_AUSENTE` sobre el mismo frame que sí tiene Dock.

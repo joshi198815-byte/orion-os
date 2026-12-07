@@ -9,15 +9,15 @@ archivadas como `prev-run-*`.
 
 | dato | valor |
 |---|---|
-| fecha (UTC) | 2026-12-07T19:39:02Z (arranque QEMU) → 19:43:29Z (veredicto) |
+| fecha (UTC) | 2026-12-07T20:21:48Z (RTC del guest, `serial-c.log:392`) → ~20:26Z (veredicto) |
 | runner | `bash tools/lab/desktop-prove.sh` (log `/var/tmp/orion-lab/logs/t1-recapture-RUN5.log`) |
 | resultado | `DESKTOP_PROVE=DONE desktop=PASS_DOCK session=UP_POR_MARCAS` |
 | ventanas reales | `kate` (`/etc/os-release`) + `konsole` (`sleep 900`), lanzadas por la sonda |
 | captura | screendump QMP (`screendump format=ppm`) del frame `desk-p6-1` a los ~5 s de `P6MARK windows_tracked` |
 | frame | `dock-ventanas.ppm` (1280x800) · PNG `dock-ventanas.png` |
-| recorte | `dock-zoom-x4.png` — región `500+690 300x110` a 4x (Dock) |
+| recorte | `dock-zoom-x4.png` **no versionado** en esta corrida (sólo en `prev-run-*`); región `500+690 300x110` a 4x (Dock) |
 | medición | `tools/lab/dock-activity.py`: `DOCK_PANEL=3365 DOCK_GLYPHS=89 DOCK_DOTS=48 DOTS_BLOBS=2 DOT_X=613..666`, `DOCK_ACTIVITY=SI` |
-| marcas serie | `tracker_pre` 19:41:52 · `windows_opened` 19:42:15 · **`windows_tracked` 19:43:21** · `activated` 19:43:25 |
+| marcas serie | `tracker_pre` 20:24:11 · `windows_opened` 20:24:34 · **`windows_tracked` 20:25:40** · `activated` 20:25:44 |
 
 Veredicto literal (`tools/lab/t1-dock-gate.sh`, única fuente del criterio):
 
@@ -32,11 +32,12 @@ T1_DOCK=CAPTURADO
 
 `GATE_RC=0`. Marca cruda que lo respalda: `in-guest/serial-marks.txt`
 (congelada en el instante de calificación) y el serial completo de la corrida
-`in-guest/serial-c.log` (62 420 B, 4 líneas `P6MARK`).
+`in-guest/serial-c.log` (62 509 B, 4 líneas `P6MARK`).
 
 ## Qué muestra el frame
 
-`dock-ventanas.png` (frame completo) y `dock-zoom-x4.png` (Dock a 4x): dock
+`dock-ventanas.png` (frame completo; el recorte 4x `dock-zoom-x4.png` no se versionó
+en esta corrida): dock
 revelado en el borde inferior con **dos tiles resaltados, cada uno con su punto
 de actividad** debajo (`DOTS_BLOBS=2`, `DOT_X=613..666`). Los puntos los pinta
 `Dock.qml:196-210` (`visible: pinnedSlot.openWindows > 0`) alimentado por
@@ -81,8 +82,8 @@ Detalle de esa corrida y su re-evaluación: `prev-run-2026-12-07T1921Z/`
 ## Estado del bloqueo B1
 
 No se reprodujo: la sesión se mantuvo hasta el veredicto
-(`session=UP_POR_MARCAS`), `windows_tracked` llegó a las 19:43:21Z y las ventanas
-siguieron vivas durante la captura (`activated` 19:43:25Z). Los `desktop=FAIL`
+(`session=UP_POR_MARCAS`), `windows_tracked` llegó a las 20:25:40Z y las ventanas
+siguieron vivas durante la captura (`activated` 20:25:44Z). Los `desktop=FAIL`
 intermedios vienen del veredicto de luminancia, no de una caída a fbcon.
 
 ## Reproducir
@@ -106,9 +107,10 @@ la imagen sigue teniendo `/usr/local/bin/orion-p6-dock.sh`.
 
 ## Archivos
 
-- `dock-ventanas.ppm|png` — frame completo que sostiene T1 (19:43Z, 1280x800).
+- `dock-ventanas.ppm|png` — frame completo que sostiene T1 (20:26Z, 1280x800).
 - `desk-p6-1.ppm|png` — mismo frame con el nombre de la serie.
-- `dock-zoom-x4.png` — recorte del Dock a 4x (dos tiles + dos puntos).
+- `dock-zoom-x4.png` — recorte del Dock a 4x (dos tiles + dos puntos); **no versionado**
+  en la corrida vigente, existe en `prev-run-2026-12-07T1956Z/` y otras archivadas.
 - `dock-activity-verdict.txt` — medición por firmas de color del frame.
 - `dock-frame-verdict.txt` — veredicto de luminancia (documenta el FAIL esperado).
 - `t1-dock-verdict.txt` — salida del gate en el cierre del pipeline.
