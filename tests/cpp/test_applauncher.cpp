@@ -216,6 +216,120 @@ int main(int argc, char *argv[])
     check(!launcher.searchEntries(QStringLiteral("internet navegadr"), QString(), 60).isEmpty(),
           "pero un typo de 1 letra en una palabra corta si se tolera");
 
+    std::printf("== transliteracion de acentos ==\n");
+    // Catalogo con tildes, dieresis y enie: se agrega y se recarga el modelo.
+    writeFile(appsDir + "/camara.desktop",
+              entry("camara", "Cámara", "Graphics;", "fotografía;video;"));
+    writeFile(appsDir + "/camera-pro.desktop",
+              entry("camera-pro", "Camera Pro", "Graphics;", "webcam;captura;"));
+    writeFile(appsDir + "/configuracion.desktop",
+              entry("configuracion", "Configuración", "Settings;", "ajustes;preferencias;"));
+    writeFile(appsDir + "/musica.desktop",
+              entry("musica", "Música", "AudioVideo;", "reproductor;audio;"));
+    writeFile(appsDir + "/edición.desktop",
+              entry("edicion", "Editor de texto", "Development;", "texto;"));
+    writeFile(appsDir + "/contactos.desktop",
+              entry("contactos", "Muñoz", "Utility;", "agenda;"));
+    launcher.refresh();
+    check(launcher.count() == 9, "el catalogo acentuado se carga (9 entradas)");
+
+    // 1) Sin tilde en la consulta, con tilde en el .desktop.
+    const QVariantList camara = launcher.searchEntries(QStringLiteral("camara"), QString(), 60);
+    check(!camara.isEmpty()
+              && firstResult(camara).value(QStringLiteral("id")).toString()
+                     == QStringLiteral("camara"),
+          "\"camara\" encuentra \"Cámara\"");
+    check(firstResult(camara).value(QStringLiteral("score")).toInt() == 100,
+          "el plegado conserva el nivel exacto (100)");
+    check(firstResult(camara).value(QStringLiteral("name")).toString()
+              == QStringLiteral("Cámara"),
+          "el resultado devuelve el nombre original con tilde");
+
+    // 2) Ranking: el exacto plegado sigue por encima del difuso sin tilde.
+    int cameraProScore = -1;
+    for (const QVariant &value : camara) {
+        const QVariantMap item = value.toMap();
+        if (item.value(QStringLiteral("id")).toString() == QStringLiteral("camera-pro"))
+            cameraProScore = item.value(QStringLiteral("score")).toInt();
+    }
+    check(cameraProScore >= 0 && cameraProScore <= 19,
+          "exacto plegado (100) > difuso sin tilde (<=19)");
+    // Ahora un difuso puro: falta una letra en una palabra con tilde.
+    const QVariantList fuzzyAccent =
+        launcher.searchEntries(QStringLiteral("configuracin"), QString(), 60);
+    check(!fuzzyAccent.isEmpty()
+              && firstResult(fuzzyAccent).value(QStringLiteral("id")).toString()
+                     == QStringLiteral("configuracion")
+              && firstResult(fuzzyAccent).value(QStringLiteral("score")).toInt() <= 19,
+          "el difuso compara sobre el texto plegado");
+
+    // 3) Con tilde en la consulta, sin tilde en el .desktop (ambos sentidos).
+    const QVariantList configuracion =
+        launcher.searchEntries(QStringLiteral("CONFIGURACIÓN"), QString(), 60);
+    check(!configuracion.isEmpty()
+              && firstResult(configuracion).value(QStringLiteral("id")).toString()
+                     == QStringLiteral("configuracion")
+              && firstResult(configuracion).value(QStringLiteral("score")).toInt() == 100,
+          "consulta con tilde y mayusculas encuentra el .desktop");
+    check(!launcher.searchEntries(QStringLiteral("configuracion"), QString(), 60).isEmpty()
+              && firstResult(launcher.searchEntries(QStringLiteral("configuracion"), QString(), 60))
+                         .value(QStringLiteral("id"))
+                         .toString()
+                     == QStringLiteral("configuracion"),
+          "\"configuracion\" encuentra \"Configuración\"");
+    check(!launcher.searchEntries(QStringLiteral("musica"), QString(), 60).isEmpty()
+              && firstResult(launcher.searchEntries(QStringLiteral("musica"), QString(), 60))
+                         .value(QStringLiteral("id"))
+                         .toString()
+                     == QStringLiteral("musica"),
+          "\"musica\" encuentra \"Música\"");
+
+    // 4) Keywords, id y comentario tambien se pliegan.
+    const QVariantList keywordAccent =
+        launcher.searchEntries(QStringLiteral("fotografia"), QString(), 60);
+    check(!keywordAccent.isEmpty()
+              && firstResult(keywordAccent).value(QStringLiteral("id")).toString()
+                     == QStringLiteral("camara")
+              && firstResult(keywordAccent).value(QStringLiteral("score")).toInt() == 40,
+          "Keywords con tilde entran al nivel 40");
+    const QVariantList idAccent = launcher.searchEntries(QStringLiteral("edicion"), QString(), 60);
+    check(!idAccent.isEmpty()
+              && firstResult(idAccent).value(QStringLiteral("id")).toString()
+                     == QStringLiteral("edición")
+              && firstResult(idAccent).value(QStringLiteral("score")).toInt() == 30,
+          "el id del .desktop se pliega (nombre de archivo con tilde)");
+    const QVariantList commentAccent =
+        launcher.searchEntries(QStringLiteral("prueba camara"), QString(), 60);
+    check(!commentAccent.isEmpty()
+              && firstResult(commentAccent).value(QStringLiteral("id")).toString()
+                     == QStringLiteral("camara")
+              && firstResult(commentAccent).value(QStringLiteral("score")).toInt() == 20,
+          "comentario con tilde entra al nivel 20");
+
+    // 5) La enie es letra propia: no se pliega y no da match literal.
+    const QVariantList enye = launcher.searchEntries(QStringLiteral("muñoz"), QString(), 60);
+    check(!enye.isEmpty()
+              && firstResult(enye).value(QStringLiteral("id")).toString()
+                     == QStringLiteral("contactos")
+              && firstResult(enye).value(QStringLiteral("score")).toInt() == 100,
+          "\"muñoz\" matchea exacto el nombre con enie");
+    const QVariantList sinEnye = launcher.searchEntries(QStringLiteral("munoz"), QString(), 60);
+    check(!sinEnye.isEmpty()
+              && firstResult(sinEnye).value(QStringLiteral("id")).toString()
+                     == QStringLiteral("contactos")
+              && firstResult(sinEnye).value(QStringLiteral("score")).toInt() <= 19,
+          "\"munoz\" solo llega por el difuso (la enie no es n+tilde)");
+
+    // 6) La dieresis se pliega a la letra base y filter() usa el mismo criterio.
+    check(launcher.filter(QStringLiteral("camara")).contains(QStringLiteral("Cámara")),
+          "filter() aplica la misma normalizacion");
+
+    // 7) El filtro de categoria y el limite siguen intactos.
+    check(launcher.searchEntries(QStringLiteral("camara"), QStringLiteral("ajustes"), 60).isEmpty(),
+          "el plegado no cruza el filtro de categoria");
+    check(launcher.searchEntries(QStringLiteral("camara"), QStringLiteral("graficos"), 1).size() == 1,
+          "el limite de resultados se sigue respetando");
+
     std::printf("== favoritos (mismo almacen que el dock) ==\n");
     check(launcher.favorites().isEmpty(), "arranca sin favoritos propios");
     check(launcher.pinToDock(QStringLiteral("beta")), "fija una entrada instalada");

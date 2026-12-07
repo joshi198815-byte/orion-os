@@ -75,7 +75,8 @@ class AppLauncherCategoriesTest(unittest.TestCase):
         body = body.split("\nQString AppLauncher::canonicalCategory", 1)[0]
         # El puntaje difuso se consulta SOLO en el else de la cadena literal.
         self.assertIn("fuzzyScore(", body)
-        tail = body.split("entry.comment.contains(needle, Qt::CaseInsensitive)", 1)[1]
+        # Nivel literal mas bajo = comentario (ya plegado, ver transliteracion).
+        tail = body.split("foldedComment.contains(needle)", 1)[1]
         before, after = tail.split("fuzzyScore(", 1)
         self.assertIn("else {", before,
                       "fuzzyScore debe colgar del else final, no de un nivel literal")
@@ -98,6 +99,47 @@ class AppLauncherCategoriesTest(unittest.TestCase):
         body = body.split("\nQString AppLauncher::canonicalCategory", 1)[0]
         self.assertIn("filterCategory", body)
         self.assertIn("canonicalCategory(entry) != wanted", body)
+
+    def test_transliteracion_de_acentos_es_simetrica(self):
+        self.assertIn("QString foldForSearch(const QString &text)", self.impl,
+                      "falta el plegado de acentos")
+        body = self.impl.split("QVariantList AppLauncher::searchEntries", 1)[1]
+        body = body.split("\nQString AppLauncher::canonicalCategory", 1)[0]
+        self.assertIn("const QString needle = foldForSearch(query.trimmed());", body,
+                      "la consulta debe plegarse igual que los campos")
+        for field in ("foldedName", "foldedKeywords", "foldedId", "foldedComment"):
+            self.assertIn("const QString %s = foldForSearch(" % field, body,
+                          f"{field} no se pliega antes de comparar")
+        # Los niveles literales comparan sobre el texto plegado: ya no hace falta
+        # CaseInsensitive (el plegado incluye el case folding).
+        for call in ("foldedName == needle", "foldedName.startsWith(needle)",
+                     "foldedName.contains(needle)", "foldedKeywords.contains(needle)",
+                     "foldedId.contains(needle)", "foldedComment.contains(needle)"):
+            self.assertIn(call, body, f"el nivel literal perdió el plegado: {call}")
+        self.assertNotIn("entry.name.compare(needle, Qt::CaseInsensitive)", body)
+        # El difuso compara tambien sobre el texto plegado.
+        fuzzy = self.impl.split("int fuzzyScore(", 1)[1].split("\n}", 1)[0]
+        self.assertIn("foldForSearch(needle)", fuzzy)
+        self.assertIn("foldForSearch(name)", fuzzy)
+        # filter() usa el mismo criterio (no hay dos normalizaciones distintas).
+        filt = self.impl.split("QStringList AppLauncher::filter(", 1)[1].split("\n}", 1)[0]
+        self.assertIn("foldForSearch(query.trimmed())", filt)
+        self.assertIn("foldForSearch(entry.name)", filt)
+
+    def test_enie_no_se_pliega_pero_la_dieresis_si(self):
+        fold = self.impl.split("QChar foldChar(QChar ch)", 1)[1].split("\n}", 1)[0]
+        # Acentos y dieresis -> letra base.
+        self.assertIn("case 0x00E1:", fold, "falta á -> a")
+        self.assertIn("case 0x00FC:", fold, "falta ü -> u (dieresis explícita)")
+        self.assertIn("0x00E7", fold, "falta ç -> c (cedilla)")
+        # La enie es letra propia: se mapea a si misma, nunca a 'n'.
+        enye = fold.split("case 0x00F1:", 1)[1].split("default:", 1)[0]
+        self.assertIn("QChar(0x00F1)", enye, "la ñ debe conservarse como ñ")
+        self.assertNotIn("QLatin1Char('n')", enye, "la ñ no puede convertirse en n")
+        # Un diacrítico suelto (NFD) sobre 'n' se recompone como ñ.
+        helper = self.impl.split("QString foldForSearch(const QString &text)", 1)[1]
+        helper = helper.split("\n}", 1)[0]
+        self.assertIn("0x0303", helper, "falta recomponer la tilde suelta sobre n")
 
     def test_favoritos_reutilizan_el_almacen_del_dock(self):
         body = self.impl.split("QVariantList AppLauncher::favorites() const", 1)[1]
