@@ -1,0 +1,11 @@
+== P6 DOCK 2026-12-07T18:13:24+00:00 ==
+wayland_display=wayland-0
+bus_sesion=OK i=1
+shell_pid=768 kwin_pid=716
+tracker_owner=si
+-- GetAll / (antes de abrir ventanas) --
+  Error org.freedesktop.DBus.Error.UnknownInterface: No such interface 'org.freedesktop.DBus.Properties' at object path '/'
+count_antes=
+-- lanzando kate --
+-- lanzando konsole --
+pids: kate=1614  konsole=1628 

@@ -1,0 +1,1 @@
+PNG=/mnt/c/ORION OS/docs/evidence/desktop-mvp/p6-dock/in-guest/dock-ventanas.png 1280x800
