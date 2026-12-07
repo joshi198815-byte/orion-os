@@ -151,6 +151,9 @@ Item {
         const row = Notifications.indexForId(id);
         if (row >= 0)
             Notifications.invokeDefaultAction(row);
+        // Si la notificacion sigue viva (accion "default" con resident=true) se
+        // retira el aviso mostrado, no la notificacion: hideToast(id) solo saca
+        // el popup de la pila.
         Notifications.hideToast(id);
         root.toastOpen = false;
         root.closeOverlays();

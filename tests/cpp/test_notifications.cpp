@@ -414,7 +414,8 @@ int main(int argc, char *argv[])
           "las que no entran en pantalla siguen vivas en el centro");
 
     // hideToast(id) retira solo ese aviso.
-    check(server.hideToast(static_cast<int>(idCap4)), "hideToast(id) retira el aviso indicado");
+    check(server.hideToast(static_cast<int>(idCap4)) == true,
+          "hideToast(id) retira el aviso indicado");
     check(server.toastCount() == 2 && server.indexForId(idCap4) >= 0,
           "retirar el aviso no descarta la notificacion");
     server.dismissAll();
