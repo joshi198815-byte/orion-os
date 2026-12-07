@@ -5,6 +5,50 @@ los próximos pasos. No se anotan planes sin evidencia.
 
 ---
 
+## 2026-12-07 · T1-fix · Gate del veredicto del Dock endurecido + medidores versionados
+
+**Tarea.** Cerrar los hallazgos de la auditoría del pipeline de T1: reproducibilidad
+(`.jarvis/` está en `.gitignore` pero `desktop-prove.sh` llamaba medidores de ahí),
+dependencia faltante degradada a `0` silencioso, y el criterio `CAPTURADO` que no
+usaba la marca `windows_tracked` que ya calculaba.
+
+**Cambios.**
+
+- `tools/lab/desktop-verdict.py` (nuevo, movido desde `.jarvis/scripts/`),
+  `tools/lab/t1-dock-gate.sh` (nuevo: única fuente del criterio T1, exit 2 si falta
+  dependencia), `tools/lab/desktop-prove.sh` (nuevo: el pipeline ahora versionado,
+  `REPO` derivado de `BASH_SOURCE`, llamadas a `$REPO/tools/lab/...`).
+  `.jarvis/scripts/desktop-prove.sh` queda como shim de 3 líneas.
+- `DOCKP=${DOCKP:-0}` eliminado: si `desktop-verdict.py` no imprime `DOCK peak` o
+  falla (rc>1), el pipeline corta con `exit 3` diciendo qué path falló. Igual en la
+  serie P5 con `MID`.
+- `CAPTURADO` ahora exige `DOCK_ACTIVITY=SI` **y** `DOCK_DOTS>0` **y**
+  `P6MARK windows_tracked`; la serie no corta hasta ver la marca.
+- `tools/lab/qmp-dock-shot.py`: `abs` de `usb-tablet` espera eje normalizado
+  `0..0x7FFF`, no píxeles (1240 se interpretaba como ~48px → Dock a la izquierda).
+  Nuevo `axis_value(px, extent)` + `--selftest`.
+
+**Veredicto re-evaluado sin QEMU** (`.jarvis/scripts/t1-reeval.sh` →
+
+`docs/evidence/desktop-mvp/p6-dock/t1-reeval-20261207T191429Z.txt`):
+
+```
+WINDOWS_TRACKED_MARK=0
+T1_DOCK=AUSENTE
+```
+
+Contra las marcas crudas de la corrida (`in-guest/serial-marks.txt`, que se corta en
+`windows_opened`; el `serial-c.log` versionado también). Con la transcripción
+`guest-probe.txt` el gate da `CAPTURADO`, pero esa marca no tiene archivo crudo que la
+respalde. **`DESKTOP=PASS_DOCK` de la corrida del 18:49Z queda sin validez para cerrar
+T1**; la medición del frame (dock revelado, dos puntos, dos apps) sigue en pie.
+`DESKTOP-MVP-STATUS.md` §2 y §6 re-clasificados en consecuencia.
+
+**Próximos pasos.** Recaptura in-guest de T1 con el pipeline corregido (la marca y el
+frame quedan en el mismo artefacto) → volver a `CAPTURADO` sólo si el gate duro lo dice.
+
+---
+
 ## 2026-12-07 · FASE 1 · Auditoría real del repositorio y backlog maestro
 
 **Tarea.** Inspeccionar el estado real del repo, clasificar cada componente con evidencia,

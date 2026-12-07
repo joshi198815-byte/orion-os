@@ -1,0 +1,45 @@
+RE_EVAL=RUN 2026-12-07T13:14:29-06:00  (sin QEMU: usa los frames ya capturados)
+FRAME=docs/evidence/desktop-mvp/p6-dock/dock-window-activity.ppm
+
+=== A) gate con las marcas CRUDAS de la corrida (in-guest/serial-marks.txt) ===
+    path: docs/evidence/desktop-mvp/p6-dock/in-guest/serial-marks.txt (copiado por desktop-prove.sh al cerrar la serie)
+
+FRAME=docs/evidence/desktop-mvp/p6-dock/dock-window-activity.ppm
+DOCK_PEAK=2.82%
+DOCK_ACTIVITY=SI
+DOCK_DOTS=48
+WINDOWS_TRACKED_MARK=0
+T1_DOCK=AUSENTE
+GATE_RC=1
+
+=== B) gate con el serial consolidado del guest (guest-probe.txt) ===
+    path: docs/evidence/desktop-mvp/p6-dock/guest-probe.txt (incluye 'P6MARK windows_tracked t=1796669640')
+
+FRAME=docs/evidence/desktop-mvp/p6-dock/dock-window-activity.ppm
+DOCK_PEAK=2.82%
+DOCK_ACTIVITY=SI
+DOCK_DOTS=48
+WINDOWS_TRACKED_MARK=1
+T1_DOCK=CAPTURADO
+GATE_RC=0
+
+=== C) diagnostico de las marcas ===
+-- in-guest/serial-marks.txt:
+   P6MARK tracker_pre t=1796669551
+   P6MARK windows_opened t=1796669574
+-- serial consolidado (lineas P6MARK de guest-probe.txt):
+=== P6MARK (serial-c.log) ===
+P6MARK tracker_pre t=1796669551
+P6MARK windows_opened t=1796669574
+P6MARK windows_tracked t=1796669640
+P6MARK activated t=1796669644
+-- serial-c.log versionado en el repo:
+   P6MARK tracker_pre t=1796669551
+   P6MARK windows_opened t=1796669574
+
+VEREDICTO_CONSERVADOR=AUSENTE (marca windows_tracked no esta en el archivo crudo de la serie)
+MOTIVO=in-guest/serial-marks.txt solo tiene tracker_pre y windows_opened;
+       desktop-prove.sh lo copiaba al CERRAR la serie, no tras ver la marca,
+       y el serial-c.log versionado se corta con el pipeline.
+CAUSA_RAIZ=pipeline corregido: ahora el gate exige la marca y las marcas se
+       copian al cerrar; una recaptura (QEMU) deja la evidencia autoconsistente.

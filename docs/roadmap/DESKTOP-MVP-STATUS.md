@@ -46,7 +46,7 @@ botón de sesión y acceso a controles rápidos.
 
 **Qué falta.** Nada de este componente: el indicador refleja a KWin (ver #7).
 
-## 2. Dock — IMPLEMENTADO (Dock verificado in-guest, entrega 2026-12-07)
+## 2. Dock — IMPLEMENTADO (medición in-guest 2026-12-07; veredicto T1 RE-CLASIFICADO a AUSENTE con el gate duro)
 
 **Qué funciona.** Superficie layer-shell inferior con reserva propia
 (`anchors=14 size=1280x72 exclusive=72`). Lista **solo favoritos fijados**
@@ -66,16 +66,38 @@ y el Dock no muestra un estado que no puede leer.
 
 **Evidencia in-guest.** `docs/evidence/desktop-mvp/p6-dock/` — corrida
 2026-12-07 18:49:38Z → 18:53:06Z con `desktop-visible-run.sh`:
-`RUN=PASS` · `DESKTOP_PROVE=DONE desktop=PASS_DOCK session=UP_POR_MARCAS`.
+`DESKTOP_PROVE=DONE desktop=PASS_DOCK session=UP_POR_MARCAS`.
 Frame `dock-window-activity.png` (1280x800) y recorte `dock-zoom-x4.png`: dock
 revelado con **dos tiles resaltados y dos puntos de actividad**
 (`DOCK_PANEL=3365 DOCK_GLYPHS=89 DOCK_DOTS=48 DOTS_BLOBS=2`, `DOCK_ACTIVITY=SI`)
-con kate (menú Archivo/Editar/Ver) y konsole reales en pantalla y las marcas
-`P6MARK windows_opened/windows_tracked/activated` en el serial del guest.
+con kate (menú Archivo/Editar/Ver) y konsole reales en pantalla.
 El `DOCK_AUSENTE(peak=2.82%)` de `desktop-verdict.py` sobre ese mismo frame es un
-artefacto del umbral de luminancia (panel oscuro sobre escritorio oscuro): el
-cierre lo da `tools/lab/dock-activity.py` por firma de color, y `desktop-prove.sh`
-emite `PASS_DOCK` justamente por eso.
+artefacto del umbral de luminancia (panel oscuro sobre escritorio oscuro): la
+medición la da `tools/lab/dock-activity.py` por firma de color.
+
+**Corrección 2026-12-07 19:14Z — el `T1_DOCK=CAPTURADO` de esa corrida no se
+sostiene.** El gate exigía solo `dots` no vacío y no usaba la marca
+`P6MARK windows_tracked` que calculaba. Re-evaluado sin QEMU con
+`tools/lab/t1-dock-gate.sh` (dots **y** marca) sobre el frame ya capturado:
+
+```
+DOCK_PEAK=2.82%
+DOCK_ACTIVITY=SI
+DOCK_DOTS=48
+WINDOWS_TRACKED_MARK=0
+T1_DOCK=AUSENTE
+```
+
+`WINDOWS_TRACKED_MARK=0` porque `in-guest/serial-marks.txt` y el
+`docs/evidence/phase4-desktop/serial-c.log` versionado se cortan en
+`P6MARK windows_opened`: la marca solo aparece transcripta en `guest-probe.txt`,
+sin archivo crudo que la respalde. Consecuencia: `DESKTOP=PASS_DOCK` de esa
+corrida queda **sin validez**; lo que sigue en pie es la medición del frame (dock
+revelado, dos puntos, dos apps reales), no el cierre de T1. Detalle y salida
+literal: `docs/evidence/desktop-mvp/p6-dock/README.md` y
+`t1-reeval-20261207T191429Z.txt`. Pipeline corregido (`tools/lab/desktop-prove.sh`
++ `tools/lab/t1-dock-gate.sh`); falta **recaptura** para volver a declarar
+CAPTURADO.
 
 **Deuda restante (no de este ítem).** El Dock solo refleja las apps fijadas; no
 es una taskbar: enumerar y cambiar a *cualquier* ventana sigue en §6.
@@ -212,7 +234,7 @@ cargó (allowlist por construcción), con separación de argumentos por
 `QProcess::splitCommand` y `startDetached` en el home del usuario. Todo fallo
 emite `launchFailed(exec, reason)` y el dock lo muestra 6 s.
 
-## 6. Gestión de ventanas — PARCIAL (tracker verificado in-guest 2026-12-07)
+## 6. Gestión de ventanas — PARCIAL (tracker implementado in-guest 2026-12-07; cierre T1 pendiente de recaptura)
 
 **Estado.** Las ventanas de las aplicaciones las gestiona KWin (es el
 compositor). El shell ya **sí** tiene fuente de datos de ventanas: la alternativa
@@ -227,11 +249,15 @@ resourceClass` (`windowtracker.cpp:25-49`) y lo consume el Dock (punto de
 actividad). Filtra `skipTaskbar`/`!normalWindow` (`main.js:190-195`), así que una
 ventana marcada como no-listable no cuenta.
 
-**Verificado.** `docs/evidence/desktop-mvp/p6-dock/` (corrida 2026-12-07
-18:49:38Z): con kate y konsole abiertas el Dock muestra dos tiles con punto de
-actividad (`DOTS_BLOBS=2`) → `countForApp > 0` en el guest real, y el serial
-registra `P6MARK windows_tracked` + `P6MARK activated`. Sin caída a `fbcon`
-durante la ventana de captura (`session=UP_POR_MARCAS`).
+**Verificado (con reserva).** `docs/evidence/desktop-mvp/p6-dock/` (corrida
+2026-12-07 18:49:38Z): con kate y konsole abiertas el Dock muestra dos tiles con
+punto de actividad (`DOTS_BLOBS=2`) → `countForApp > 0` en el guest real, sin
+caída a `fbcon` durante la ventana de captura (`session=UP_POR_MARCAS`). **La
+marca `P6MARK windows_tracked` no está en el serial crudo de esa corrida** (solo
+en la transcripción de `guest-probe.txt`): con el gate duro de T1
+(`tools/lab/t1-dock-gate.sh`, docs y salida en el README de la evidencia) el
+veredicto es `T1_DOCK=AUSENTE`. Lo medido es el efecto en el Dock, no la marca
+que lo certificaba.
 
 **Qué falta.** La **taskbar/lista completa de ventanas** (todas las ventanas, no
 solo las apps fijadas) y las acciones asociadas (activar/minimizar/cerrar desde
