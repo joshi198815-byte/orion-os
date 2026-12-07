@@ -62,4 +62,7 @@ Thumbs.db
 
 # Frames crudos del laboratorio: se versionan las exportaciones PNG y los
 # veredictos; los PPM completos pesan ~3 MB por frame y se regeneran.
-docs/evidence/**/*.ppm
+# Archivo de corridas anteriores de la evidencia visual: se copia fuera del
+# arbol (ver tools/lab/t1-recapture.sh). Si alguna corrida vieja dejo copias
+# dentro del repo, no se versionan.
+docs/evidence/**/prev-run-*/

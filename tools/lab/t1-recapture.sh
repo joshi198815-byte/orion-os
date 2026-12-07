@@ -24,7 +24,7 @@ LAB=/var/tmp/orion-lab
 P6="$REPO/docs/evidence/desktop-mvp/p6-dock"
 ED="$REPO/docs/evidence/phase4-desktop"
 STAMP=$(date -u '+%Y-%m-%dT%H%MZ')
-PREV="$P6/prev-run-$STAMP"
+PREV="$LAB/archive/p6-dock-prev-run-$STAMP"
 LOG=$LAB/logs/t1-recapture-$STAMP.log
 FOREGROUND=${1:-}
 
@@ -59,6 +59,11 @@ printf '%s\n' "$PF" | grep -q 'SIDECAR_REFRESH=OK' || die "sidecar sha no quedo 
 say "PREFLIGHT=OK probe_p6=si sidecar al dia"
 
 # ------------------------------------------ 1. archivar corrida anterior
+# El archivo va FUERA del arbol de trabajo (/var/tmp/orion-lab/archive): la
+# evidencia versionada (dock-ventanas.png, t1-dock-verdict.txt...) tiene que
+# seguir en su ruta, que es la que citan docs/evidence/.../README.md y
+# DESKTOP-MVP-STATUS.md. Moverla dentro del repo dejaba rutas muertas y metia
+# copias nuevas de PPM/PNG en cada corrida (el repo crecia sin techo).
 say "== 1. archivo corrida anterior en $PREV =="
 mkdir -p "$PREV"
 moved=0
@@ -67,9 +72,10 @@ for f in "$P6"/*; do
   case "$(basename "$f")" in
     README.md|prev-run-*) continue ;;
   esac
-  mv -f "$f" "$PREV/" 2>/dev/null && moved=$((moved+1))
+  cp -a "$f" "$PREV/" 2>/dev/null && moved=$((moved+1))
 done
-say "   archivados $moved elementos: $(ls -1 "$PREV" | tr '\n' ' ')"
+say "   copiados $moved elementos: $(ls -1 "$PREV" | tr '\n' ' ')"
+say "   (copia, no movido: las rutas versionadas de p6-dock/ siguen vivas)"
 
 # ------------------------------ 2. limpiar frames P6 viejos del arbol
 say "== 2. limpiando frames P6 previos en phase4-desktop =="

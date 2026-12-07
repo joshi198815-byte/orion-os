@@ -248,6 +248,10 @@ P6_BEST=""
 P6_BEST_DOCK=0
 P6_SAW_TRACKED=0
 P6_ACT_DOTS=""
+# Instante (epoch) de captura del frame que califica: la marca windows_tracked
+# solo vale si es de ese momento o anterior (una marca posterior no prueba que
+# el shell trackeara cuando se saco el frame).
+P6_CAP_EPOCH=""
 # Evidencia de corridas anteriores FUERA: los frames se copian por glob a la
 # carpeta de evidencia y no deben mezclarse con los de esta corrida (el README
 # ya declaro frames viejos como si fueran de la corrida nueva).
@@ -289,6 +293,7 @@ for n in $(seq 1 12); do
   fi
   pointer_to_dock >/dev/null 2>&1
   capture "p6-$n" 3
+  FRAME_EPOCH=$(date +%s)
   F="$SHOTS/desk-p6-$n.ppm"
   [ -f "$F" ] || continue
   FW=$(head -2 "$F" | tail -1 | awk '{print $1}')
@@ -334,6 +339,7 @@ for n in $(seq 1 12); do
   # logueaba y no se usaba).
   if [ "$DA_OK" = SI ] && [ "$DOTS" -gt 0 ] && [ "$P6_SAW_TRACKED" -eq 1 ]; then
     P6_BEST="$F"; P6_BEST_DOCK="$DOCKP"; P6_ACT_DOTS="$DOTS"
+    P6_CAP_EPOCH="$FRAME_EPOCH"
     # CONGELADO DE MARCAS EN EL INSTANTE DE CALIFICACION.
     # Antes las marcas se copiaban recien en el paso 7 (al cerrar la corrida): si
     # el serial se cortaba o el paso 7 no llegaba, el gate leia un archivo sin
@@ -395,9 +401,11 @@ P6_INGUEST="$P6_EV/in-guest"
 mkdir -p "$P6_INGUEST"
 if [ -n "$P6_FRAME_EV" ]; then
   # La marca se busca en el snapshot congelado Y en el serial crudo de ESTA
-  # corrida: el criterio es que windows_tracked aparezca en el serial/log de la
-  # corrida que saco el frame (el snapshot puede haberse congelado antes).
+  # corrida, pero ACOTADA al instante de captura del frame (--before): una
+  # marca posterior al frame no prueba que el shell trackeara entonces y
+  # convertiria un "AUSENTE por orden" en CAPTURADO. El criterio no se relaja.
   GATE=$(bash "$REPO/tools/lab/t1-dock-gate.sh" "$P6_FRAME_EV" \
+         --before "${P6_CAP_EPOCH:-$(date +%s)}" \
          "$P6_INGUEST/serial-marks.txt" "$SER" 2>&1)
   GATE_RC=$?
   if [ "$GATE_RC" -gt 1 ]; then
