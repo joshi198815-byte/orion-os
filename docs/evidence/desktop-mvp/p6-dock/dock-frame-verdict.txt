@@ -1,7 +1,9 @@
 PPM=/var/tmp/orion-lab/logs/shots/desk-p6-1.ppm
 SIZE=1280x800
-NOISE=0.782%
-TOPBAR=0y..72y peak=14.55%(y14) xnoise=18.6
-DOCK=696y..800y peak=2.82%(y754) xnoise=3.6
-MID=240y..496y peak=0.78% vs TOP=5%
-DESKTOP=PASS
+NOISE=1.721%
+TOPBAR=0y..72y peak=14.24%(y14) xnoise=8.3
+DOCK=696y..800y peak=2.82%(y754) xnoise=1.6
+MID=240y..496y peak=32.24% vs TOP=226%
+FAIL=DOCK_AUSENTE(peak=2.82% ruido=1.72%: sin iconos en el 13% inferior)
+FAIL=CENTRO_OCUPADO(centro=32.24% > 50% del TopBar=14.24%: patron de consola)
+DESKTOP=FAIL
