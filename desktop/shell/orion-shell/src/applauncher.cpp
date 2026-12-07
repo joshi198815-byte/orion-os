@@ -119,11 +119,18 @@ int fuzzyScore(const QString &needle, const QString &name, const QString &keywor
         return 0;
 
     // Tolerancia proporcional: una consulta corta no admite dos erres.
-    const int maxDistance = len <= 4 ? 1 : (len <= 7 ? 2 : 3);
+    const int queryTolerance = len <= 4 ? 1 : (len <= 7 ? 2 : 3);
     static const QRegularExpression separators(QStringLiteral("[^\\p{L}\\p{N}+]+"));
     const QStringList needleTokens = needle.split(separators, Qt::SkipEmptyParts);
     if (needleTokens.isEmpty())
         return 0;
+
+    // La tolerancia de cada palabra se acota por su PROPIO largo (y por el del
+    // token comparado): con la consulta entera, una palabra de 3 letras dentro
+    // de una frase larga aceptaria cualquier token de 3 y no discriminaria nada.
+    auto toleranceFor = [](int size) {
+        return size <= 4 ? 1 : (size <= 7 ? 2 : 3);
+    };
 
     struct Field {
         const QString *text;
@@ -148,10 +155,14 @@ int fuzzyScore(const QString &needle, const QString &name, const QString &keywor
         int totalDistance = 0;
         bool matched = true;
         for (const QString &needleToken : needleTokens) {
-            int bestDistance = maxDistance + 1;
+            int bestDistance = queryTolerance + 1;
             for (const QString &token : tokens) {
-                const int distance = boundedDistance(needleToken, token, maxDistance);
-                if (distance < bestDistance)
+                const int tolerated =
+                    qMin(queryTolerance, toleranceFor(qMin(needleToken.size(), token.size())));
+                const int distance = boundedDistance(needleToken, token, tolerated);
+                // El centinela de boundedDistance (tolerated + 1) puede ser menor
+                // que queryTolerance: solo cuenta si respeta SU tolerancia.
+                if (distance <= tolerated && distance < bestDistance)
                     bestDistance = distance;
             }
             // Un token de 1-2 letras solo vale exacto: evita falsos positivos.
@@ -159,7 +170,7 @@ int fuzzyScore(const QString &needle, const QString &name, const QString &keywor
                 matched = false;
                 break;
             }
-            if (bestDistance > maxDistance) {
+            if (bestDistance > queryTolerance) {
                 matched = false;
                 break;
             }
@@ -174,7 +185,10 @@ int fuzzyScore(const QString &needle, const QString &name, const QString &keywor
                 best = value;
         }
 
-        if (best < field.subseq && isLooseSubsequence(needle, *field.text))
+        // La subsecuencia solo tiene sentido con una consulta de una palabra:
+        // con varias, ya se exige que cada una encuentre su token.
+        if (needleTokens.size() == 1 && best < field.subseq
+            && isLooseSubsequence(needle, *field.text))
             best = field.subseq;
     }
 
@@ -423,6 +437,13 @@ QVariantList AppLauncher::searchEntries(const QString &query, const QString &cat
                                    entry.comment);
                 if (score <= 0)
                     continue;
+                // El bonus de favorito tampoco puede romper el invariante: con
+                // techo, un difuso fijado (<= 19) sigue por debajo del nivel
+                // literal mas bajo (comentario = 20).
+                if (m_pinned.contains(entry.id, Qt::CaseInsensitive))
+                    score = qMin(score + 5, kFuzzyCeiling);
+                scored.append(qMakePair(score, row));
+                continue;
             }
             if (m_pinned.contains(entry.id, Qt::CaseInsensitive))
                 score += 5;

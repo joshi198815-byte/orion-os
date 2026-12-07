@@ -207,6 +207,15 @@ int main(int argc, char *argv[])
     const QVariantList limited = launcher.searchEntries(QStringLiteral("Gamme"), QString(), 1);
     check(limited.size() == 1, "el limite de resultados se sigue respetando");
 
+    // Una palabra corta dentro de una consulta larga NO hereda la tolerancia de
+    // la consulta entera: "xyz" (3 letras, 1 error) no puede valer por "web".
+    check(launcher.searchEntries(QStringLiteral("web xyz"), QString(), 60).isEmpty(),
+          "una palabra sin parecido no arrastra entradas ajenas");
+    check(launcher.searchEntries(QStringLiteral("internet xyz"), QString(), 60).isEmpty(),
+          "consulta larga: la palabra corta no hereda 3 errores");
+    check(!launcher.searchEntries(QStringLiteral("internet navegadr"), QString(), 60).isEmpty(),
+          "pero un typo de 1 letra en una palabra corta si se tolera");
+
     std::printf("== favoritos (mismo almacen que el dock) ==\n");
     check(launcher.favorites().isEmpty(), "arranca sin favoritos propios");
     check(launcher.pinToDock(QStringLiteral("beta")), "fija una entrada instalada");
@@ -236,6 +245,15 @@ int main(int argc, char *argv[])
                          == QStringLiteral("gamma"),
               "dock.json se relee en una instancia nueva");
     }
+
+    std::printf("== difuso y favoritos ==\n");
+    const QVariantList pinnedFuzzy = launcher.searchEntries(QStringLiteral("Gamme"), QString(), 60);
+    check(!pinnedFuzzy.isEmpty()
+              && firstResult(pinnedFuzzy).value(QStringLiteral("id")).toString()
+                     == QStringLiteral("gamma"),
+          "un favorito con match difuso sigue apareciendo");
+    check(firstResult(pinnedFuzzy).value(QStringLiteral("score")).toInt() <= 19,
+          "el bonus de favorito no rompe el techo difuso (19)");
 
     std::printf("== allowlist de lanzamiento ==\n");
     bool failedEmitted = false;

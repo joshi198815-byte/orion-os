@@ -91,26 +91,30 @@ niveles literales (exacto 100 > prefijo 80 > contiene 60 > `Keywords` 40 > id 30
 typos sobre el nombre, `Keywords`, id y comentario:
 
 - **Palabra parecida**: distancia de Levenshtein acotada (`boundedDistance`, con
-  corte por fila) contra cada token del campo. Tolerancia proporcional al largo
-  (3-4 letras: 1 error; 5-7: 2; 8+: 3). Una consulta de varias palabras exige
-  que cada palabra encuentre su token; los tokens de 1-2 letras sólo valen
-  exactos.
+  corte por fila) contra cada token del campo. La tolerancia se toma por palabra
+  y se acota con el largo **del token comparado** (`min(query, token)`: 1 error
+  hasta 4 letras, 2 hasta 7, 3 después), así una palabra corta dentro de una
+  consulta larga no hereda la tolerancia de la frase. Una consulta de varias
+  palabras exige que cada palabra encuentre su token; los tokens de 1-2 letras
+  sólo valen exactos.
 - **Subsecuencia compacta**: `isLooseSubsequence` acepta letras salteadas siempre
   que ocupen un tramo de a lo más `2×largo + 3` caracteres (no coincidencias
-  desperdigadas por todo el nombre).
+  desperdigadas por todo el nombre). Sólo aplica a consultas de una palabra.
 - **Puntaje**: 15/13/11/8 según el campo, menos 3 (o 2 en comentario) por error
-  adicional, con techo `kFuzzyCeiling = 19`: un match difuso **nunca** adelanta a
-  uno literal (el nivel más bajo, comentario, es 20). La consulta debe tener 3-32
-  caracteres para entrar al difuso.
+  adicional, con techo `kFuzzyCeiling = 19`. El bonus de favorito se aplica
+  también con techo, así que un match difuso **nunca** adelanta a uno literal
+  (el nivel más bajo, comentario, es 20). La consulta debe tener 3-32 caracteres
+  para entrar al difuso.
 
 El filtro por categoría y el `limit` se aplican igual que antes: el difuso entrega
 un `score` que sigue el mismo `stable_sort`, así que sólo cambia qué entradas
 sobreviven, no el orden entre las que ya coincidían literalmente.
 
-**Cobertura.** `tests/cpp/test_applauncher.cpp` (11 checks nuevos: typo de una
+**Cobertura.** `tests/cpp/test_applauncher.cpp` (15 checks nuevos: typo de una
 letra, transposición, typo en consulta multi-palabra, subsecuencia, literal >
-difuso, filtro de categoría cruzado y límite de resultados) →
-`RESULTADO: OK (0 fallo(s))`, `TEST_EXIT=0`. Contrato estático en
+difuso, filtro de categoría cruzado, límite de resultados, palabra corta sin
+parecido, palabra corta con typo dentro de una consulta larga, y tope del bonus
+de favorito) → `RESULTADO: OK (0 fallo(s))`, `TEST_EXIT=0`. Contrato estático en
 `tests/unit/test_orion_menu.py::test_busqueda_difusa_solo_como_ultimo_recurso`
 (el difuso cuelga del `else` final y su techo es < 20).
 
