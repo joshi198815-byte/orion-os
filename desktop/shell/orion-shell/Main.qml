@@ -24,6 +24,7 @@ Item {
     property bool quickSettingsOpen: false
     property bool notificationsOpen: false
     property bool desktopSwitcherOpen: false
+    property bool settingsOpen: false
     property bool railVisible: false
 
     // Tamano del output a prueba de 0. Las CUATRO superficies layer-shell
@@ -73,6 +74,7 @@ Item {
         quickSettingsOpen = false;
         notificationsOpen = false;
         desktopSwitcherOpen = false;
+        settingsOpen = false;
     }
 
     // El overlay layer-shell nace OCULTO y se muestra recien despues de la
@@ -82,7 +84,7 @@ Item {
     // que la superficie tenga rol/anclaje.
     function syncOverlay() {
         const wanted = launcherOpen || orionOpen || sessionMenuOpen || quickSettingsOpen
-                       || notificationsOpen || desktopSwitcherOpen;
+                       || notificationsOpen || desktopSwitcherOpen || settingsOpen;
         if (wanted && !overlayWindow.visible)
             overlayWindow.show();
         else if (!wanted && overlayWindow.visible)
@@ -95,6 +97,7 @@ Item {
     onQuickSettingsOpenChanged: syncOverlay()
     onNotificationsOpenChanged: syncOverlay()
     onDesktopSwitcherOpenChanged: syncOverlay()
+    onSettingsOpenChanged: syncOverlay()
 
     Connections {
         target: ShellBridge
@@ -298,6 +301,10 @@ Item {
             anchors.topMargin: Theme.topBarHeight + Theme.spacingS
             anchors.rightMargin: Theme.spacingS
             onCloseRequested: root.quickSettingsOpen = false
+            onSettingsRequested: {
+                root.quickSettingsOpen = false;
+                root.settingsOpen = true;
+            }
         }
 
         NotificationCenter {
@@ -318,6 +325,16 @@ Item {
             onCloseRequested: root.desktopSwitcherOpen = false
         }
 
+        // Componente #10: configuración del sistema, centrada bajo la barra.
+        // `Settings` es el SettingsService inyectado por main.cpp.
+        SettingsPanel {
+            visible: root.settingsOpen
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.top: parent.top
+            anchors.topMargin: Theme.topBarHeight + Theme.spacingS
+            onCloseRequested: root.settingsOpen = false
+        }
+
         Shortcut {
             sequence: "Escape"
             enabled: overlayWindow.visible
@@ -330,6 +347,8 @@ Item {
                     root.quickSettingsOpen = false;
                 else if (root.desktopSwitcherOpen)
                     root.desktopSwitcherOpen = false;
+                else if (root.settingsOpen)
+                    root.settingsOpen = false;
                 else if (root.notificationsOpen)
                     root.notificationsOpen = false;
                 else

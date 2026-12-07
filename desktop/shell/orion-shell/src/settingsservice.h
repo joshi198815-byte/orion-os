@@ -1,0 +1,112 @@
+// ORION OS — Configuración del sistema (componente #10 del Desktop MVP).
+//
+// Regla del brief que este archivo sostiene: una función no es IMPLEMENTADO
+// porque exista un botón. Cada valor que la interfaz muestra sale de una fuente
+// real del sistema (/etc/hostname, /etc/localtime, timedatectl, QSysInfo) y cada
+// escritura vuelve por el camino real (`hostnamectl`, `timedatectl`) o falla con
+// el stderr del comando, sin fingir éxito.
+//
+// Las preferencias puramente del shell (reloj 24 h, animaciones, autoocultado
+// del dock) no son estado del sistema: se persisten con QSaveFile en
+// AppConfigLocation/orion/settings.json y sobreviven al reinicio de la sesión.
+#pragma once
+
+#include <QObject>
+#include <QString>
+#include <QVariantMap>
+
+class SettingsService : public QObject
+{
+    Q_OBJECT
+
+    // --- Estado real del sistema (sólo lectura) ------------------------------
+    Q_PROPERTY(QString machineName READ machineName NOTIFY changed)
+    Q_PROPERTY(QString staticHostname READ staticHostname NOTIFY changed)
+    Q_PROPERTY(QString timezone READ timezone NOTIFY changed)
+    Q_PROPERTY(bool ntpEnabled READ ntpEnabled NOTIFY changed)
+    Q_PROPERTY(QString systemSummary READ systemSummary NOTIFY changed)
+    Q_PROPERTY(QStringList availableTimezones READ availableTimezones NOTIFY changed)
+
+    // --- Preferencias del shell (persistidas por el propio shell) ------------
+    Q_PROPERTY(bool time24h READ time24h NOTIFY changed)
+    Q_PROPERTY(bool animationsEnabled READ animationsEnabled NOTIFY changed)
+    Q_PROPERTY(bool dockAutohide READ dockAutohide NOTIFY changed)
+
+    // --- Diagnóstico honesto -------------------------------------------------
+    // Motivo exacto de la última operación fallida. La UI lo muestra en rojo;
+    // nunca se muestra "guardado" cuando el comando del sistema falló.
+    Q_PROPERTY(QString lastError READ lastError NOTIFY changed)
+    Q_PROPERTY(QString lastAction READ lastAction NOTIFY changed)
+    // Qué puede hacer este host: si falta timedatectl o /usr/share/zoneinfo se
+    // dice, en vez de pintar un control inerte.
+    Q_PROPERTY(QStringList capabilities READ capabilities NOTIFY changed)
+
+public:
+    explicit SettingsService(QObject *parent = nullptr);
+
+    QString machineName() const;
+    QString staticHostname() const;
+    QString timezone() const;
+    bool ntpEnabled() const;
+    QString systemSummary() const;
+    QStringList availableTimezones() const;
+
+    bool time24h() const { return m_time24h; }
+    bool animationsEnabled() const { return m_animations; }
+    bool dockAutohide() const { return m_dockAutohide; }
+
+    QString lastError() const { return m_lastError; }
+    QString lastAction() const { return m_lastAction; }
+    QStringList capabilities() const { return m_capabilities; }
+
+    // Reléase el estado real del sistema (systemd, /etc, kernel).
+    Q_INVOKABLE void refresh();
+
+    // Escrituras reales. Devuelven true sólo si el sistema aceptó el cambio.
+    Q_INVOKABLE bool setHostname(const QString &name);
+    Q_INVOKABLE bool setTimezone(const QString &zone);
+    Q_INVOKABLE bool setNtp(bool enabled);
+
+    // Preferencias del shell (persisten en disco, no tocan el sistema).
+    Q_INVOKABLE void setTime24h(bool enabled);
+    Q_INVOKABLE void setAnimationsEnabled(bool enabled);
+    Q_INVOKABLE void setDockAutohide(bool enabled);
+
+    // Ruta del archivo de preferencias; el test de contrato la verifica.
+    Q_INVOKABLE QString preferencesPath() const;
+
+    // Validación de nombre de host (RFC 1123), expuesta para que la UI la use
+    // antes de llamar al sistema y para probarla sin privilegios.
+    Q_INVOKABLE static bool isValidHostname(const QString &name);
+
+signals:
+    void changed();
+
+private:
+    void reloadSystem();
+    void loadPreferences();
+    bool savePreferences();
+    void fail(const QString &action, const QString &reason);
+    void succeed(const QString &action);
+
+    QString readStaticHostname() const;
+    QString readTimezone() const;
+    bool readNtp() const;
+    QStringList readCapabilities() const;
+    QStringList readTimezones() const;
+
+    QString m_machineName;
+    QString m_staticHostname;
+    QString m_timezone;
+    bool m_ntp = false;
+    QString m_systemSummary;
+    QStringList m_timezones;
+    QStringList m_capabilities;
+
+    bool m_time24h = true;
+    bool m_animations = true;
+    bool m_dockAutohide = true;
+
+    QString m_lastError;
+    QString m_lastAction;
+};

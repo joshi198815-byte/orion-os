@@ -1,0 +1,397 @@
+// ORION OS — Configuración del sistema (implementación).
+//
+// Fuentes reales, en este orden:
+//   nombre   : QSysInfo::machineHostName() (kernel) + /etc/hostname (estático)
+//   zona     : timedatectl show -p Timezone --value → enlace de /etc/localtime
+//              → /etc/timezone
+//   NTP      : timedatectl show -p NTP --value → salida de timedatectl
+//   catálogo : /usr/share/zoneinfo/zone.tab
+//
+// Escrituras: `hostnamectl set-hostname` y `timedatectl set-timezone|set-ntp`.
+// En la sesión de usuario esas operaciones pueden requerir polkit; si el
+// sistema las rechaza, `lastError` lleva el stderr REAL del comando y la UI lo
+// muestra. Nunca se reporta éxito que el sistema no confirmó.
+
+#include "settingsservice.h"
+
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QProcess>
+#include <QRegularExpression>
+#include <QSaveFile>
+#include <QStandardPaths>
+#include <QStringList>
+#include <QSysInfo>
+#include <QTextStream>
+
+namespace {
+
+constexpr int kCommandTimeoutMs = 4000;
+
+// Ejecuta un comando del sistema. Sin shell de por medio: los argumentos van
+// como lista, así un nombre de host con caracteres raros no puede inyectar.
+bool runCommand(const QString &program, const QStringList &args, QString *out,
+                QString *errorOut)
+{
+    if (QStandardPaths::findExecutable(program).isEmpty()) {
+        if (errorOut)
+            *errorOut = QStringLiteral("%1 no está instalado").arg(program);
+        return false;
+    }
+
+    QProcess process;
+    process.setProgram(program);
+    process.setArguments(args);
+    process.start();
+    if (!process.waitForStarted(kCommandTimeoutMs)) {
+        if (errorOut)
+            *errorOut = QStringLiteral("%1 no arrancó").arg(program);
+        return false;
+    }
+    if (!process.waitForFinished(kCommandTimeoutMs)) {
+        process.kill();
+        process.waitForFinished(500);
+        if (errorOut)
+            *errorOut = QStringLiteral("%1 no respondió en %2 ms")
+                            .arg(program)
+                            .arg(kCommandTimeoutMs);
+        return false;
+    }
+
+    const QString stdoutText = QString::fromUtf8(process.readAllStandardOutput()).trimmed();
+    const QString stderrText = QString::fromUtf8(process.readAllStandardError()).trimmed();
+    if (out)
+        *out = stdoutText;
+    if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
+        if (errorOut) {
+            *errorOut = stderrText.isEmpty()
+                ? QStringLiteral("%1 terminó con código %2").arg(program).arg(process.exitCode())
+                : stderrText;
+        }
+        return false;
+    }
+    return true;
+}
+
+QString readTextFile(const QString &path)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+        return QString();
+    QTextStream stream(&file);
+    return stream.readAll().trimmed();
+}
+
+} // namespace
+
+SettingsService::SettingsService(QObject *parent)
+    : QObject(parent)
+{
+    loadPreferences();
+    reloadSystem();
+}
+
+// --- Lectura del sistema -----------------------------------------------------
+
+QString SettingsService::machineName() const { return m_machineName; }
+QString SettingsService::staticHostname() const { return m_staticHostname; }
+QString SettingsService::timezone() const { return m_timezone; }
+bool SettingsService::ntpEnabled() const { return m_ntp; }
+QString SettingsService::systemSummary() const { return m_systemSummary; }
+QStringList SettingsService::availableTimezones() const { return m_timezones; }
+
+QString SettingsService::readStaticHostname() const
+{
+    const QString fromFile = readTextFile(QStringLiteral("/etc/hostname"));
+    if (!fromFile.isEmpty() && fromFile.compare(QStringLiteral("localhost"), Qt::CaseInsensitive) != 0)
+        return fromFile;
+    return QSysInfo::machineHostName();
+}
+
+QString SettingsService::readTimezone() const
+{
+    QString zone;
+    if (runCommand(QStringLiteral("timedatectl"),
+                   {QStringLiteral("show"), QStringLiteral("-p"), QStringLiteral("Timezone"),
+                    QStringLiteral("--value")},
+                   &zone, nullptr)
+        && !zone.isEmpty()) {
+        return zone;
+    }
+
+    const QFileInfo link(QStringLiteral("/etc/localtime"));
+    if (link.isSymLink()) {
+        const QString target = link.symLinkTarget();
+        const int index = target.indexOf(QStringLiteral("zoneinfo/"));
+        if (index >= 0)
+            return target.mid(index + 9);
+    }
+
+    const QString fromFile = readTextFile(QStringLiteral("/etc/timezone"));
+    return fromFile.isEmpty() ? QStringLiteral("desconocida") : fromFile;
+}
+
+bool SettingsService::readNtp() const
+{
+    QString value;
+    if (runCommand(QStringLiteral("timedatectl"),
+                   {QStringLiteral("show"), QStringLiteral("-p"), QStringLiteral("NTP"),
+                    QStringLiteral("--value")},
+                   &value, nullptr)) {
+        return value.compare(QStringLiteral("yes"), Qt::CaseInsensitive) == 0;
+    }
+
+    QString full;
+    if (runCommand(QStringLiteral("timedatectl"), {}, &full, nullptr)) {
+        const QRegularExpression re(QStringLiteral("NTP service:\\s*(\\w+)"));
+        const auto match = re.match(full);
+        if (match.hasMatch())
+            return match.captured(1).compare(QStringLiteral("active"), Qt::CaseInsensitive) == 0;
+    }
+    return false;
+}
+
+QStringList SettingsService::readCapabilities() const
+{
+    QStringList list;
+    if (!QStandardPaths::findExecutable(QStringLiteral("timedatectl")).isEmpty())
+        list << QStringLiteral("hora y zona horaria");
+    if (!QStandardPaths::findExecutable(QStringLiteral("hostnamectl")).isEmpty())
+        list << QStringLiteral("nombre del equipo");
+    if (QFileInfo::exists(QStringLiteral("/usr/share/zoneinfo/zone.tab")))
+        list << QStringLiteral("catálogo de zonas");
+    if (list.isEmpty())
+        list << QStringLiteral("sin timedatectl ni hostnamectl: sólo lectura");
+    return list;
+}
+
+QStringList SettingsService::readTimezones() const
+{
+    QStringList zones;
+    QFile file(QStringLiteral("/usr/share/zoneinfo/zone.tab"));
+    if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        QTextStream stream(&file);
+        while (!stream.atEnd()) {
+            const QString line = stream.readLine();
+            if (line.isEmpty() || line.startsWith(QLatin1Char('#')))
+                continue;
+            const QStringList fields = line.split(QLatin1Char('\t'));
+            if (fields.size() >= 3)
+                zones << fields.at(2);
+        }
+    }
+    if (zones.isEmpty()) {
+        const QDir dir(QStringLiteral("/usr/share/zoneinfo"));
+        const QStringList continents = dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot);
+        for (const QString &continent : continents) {
+            if (continent == QStringLiteral("posix") || continent == QStringLiteral("right")
+                || continent == QStringLiteral("SystemV"))
+                continue;
+            const QDir sub(dir.filePath(continent));
+            for (const QString &city : sub.entryList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot))
+                zones << continent + QLatin1Char('/') + city;
+        }
+    }
+    zones.removeDuplicates();
+    zones.sort();
+    return zones;
+}
+
+void SettingsService::reloadSystem()
+{
+    m_machineName = QSysInfo::machineHostName();
+    m_staticHostname = readStaticHostname();
+    m_timezone = readTimezone();
+    m_ntp = readNtp();
+    m_timezones = readTimezones();
+    m_capabilities = readCapabilities();
+
+    const QString kernel = QSysInfo::kernelType() + QLatin1Char(' ') + QSysInfo::kernelVersion();
+    m_systemSummary = QStringLiteral("%1 · %2 · NTP %3")
+                          .arg(m_machineName,
+                               kernel,
+                               m_ntp ? QStringLiteral("activo") : QStringLiteral("inactivo"));
+    emit changed();
+}
+
+void SettingsService::refresh()
+{
+    reloadSystem();
+}
+
+// --- Escrituras reales -------------------------------------------------------
+
+bool SettingsService::isValidHostname(const QString &name)
+{
+    // RFC 1123: 1..63 caracteres [A-Za-z0-9-], sin guion al inicio ni al final.
+    static const QRegularExpression re(
+        QStringLiteral("^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$"));
+    return re.match(name).hasMatch();
+}
+
+bool SettingsService::setHostname(const QString &name)
+{
+    const QString trimmed = name.trimmed();
+    if (!isValidHostname(trimmed)) {
+        fail(QStringLiteral("nombre del equipo"),
+             QStringLiteral("«%1» no es un nombre válido (RFC 1123: letras, dígitos y guiones)")
+                 .arg(trimmed));
+        return false;
+    }
+
+    QString error;
+    if (!runCommand(QStringLiteral("hostnamectl"),
+                    {QStringLiteral("set-hostname"), trimmed}, nullptr, &error)) {
+        fail(QStringLiteral("nombre del equipo"), error);
+        return false;
+    }
+
+    succeed(QStringLiteral("nombre del equipo → %1").arg(trimmed));
+    reloadSystem();
+    return true;
+}
+
+bool SettingsService::setTimezone(const QString &zone)
+{
+    const QString trimmed = zone.trimmed();
+    if (trimmed.isEmpty()) {
+        fail(QStringLiteral("zona horaria"), QStringLiteral("zona vacía"));
+        return false;
+    }
+    if (!QFileInfo::exists(QStringLiteral("/usr/share/zoneinfo/") + trimmed)) {
+        fail(QStringLiteral("zona horaria"),
+             QStringLiteral("«%1» no existe en /usr/share/zoneinfo").arg(trimmed));
+        return false;
+    }
+
+    QString error;
+    if (!runCommand(QStringLiteral("timedatectl"),
+                    {QStringLiteral("set-timezone"), trimmed}, nullptr, &error)) {
+        fail(QStringLiteral("zona horaria"), error);
+        return false;
+    }
+
+    succeed(QStringLiteral("zona horaria → %1").arg(trimmed));
+    reloadSystem();
+    return true;
+}
+
+bool SettingsService::setNtp(bool enabled)
+{
+    QString error;
+    if (!runCommand(QStringLiteral("timedatectl"),
+                    {QStringLiteral("set-ntp"), enabled ? QStringLiteral("true")
+                                                        : QStringLiteral("false")},
+                    nullptr, &error)) {
+        fail(QStringLiteral("sincronización NTP"), error);
+        return false;
+    }
+
+    succeed(enabled ? QStringLiteral("NTP activado") : QStringLiteral("NTP desactivado"));
+    reloadSystem();
+    return true;
+}
+
+// --- Preferencias del shell --------------------------------------------------
+
+QString SettingsService::preferencesPath() const
+{
+    const QString base = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+    return base + QStringLiteral("/settings.json");
+}
+
+void SettingsService::loadPreferences()
+{
+    QFile file(preferencesPath());
+    if (!file.open(QIODevice::ReadOnly))
+        return;
+
+    const QJsonDocument document = QJsonDocument::fromJson(file.readAll());
+    if (!document.isObject())
+        return;
+
+    const QJsonObject object = document.object();
+    if (object.contains(QStringLiteral("time24h")))
+        m_time24h = object.value(QStringLiteral("time24h")).toBool(true);
+    if (object.contains(QStringLiteral("animations")))
+        m_animations = object.value(QStringLiteral("animations")).toBool(true);
+    if (object.contains(QStringLiteral("dockAutohide")))
+        m_dockAutohide = object.value(QStringLiteral("dockAutohide")).toBool(true);
+}
+
+bool SettingsService::savePreferences()
+{
+    const QString path = preferencesPath();
+    QDir().mkpath(QFileInfo(path).absolutePath());
+
+    QJsonObject object;
+    object.insert(QStringLiteral("schema"), 1);
+    object.insert(QStringLiteral("time24h"), m_time24h);
+    object.insert(QStringLiteral("animations"), m_animations);
+    object.insert(QStringLiteral("dockAutohide"), m_dockAutohide);
+
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly)) {
+        fail(QStringLiteral("preferencias"),
+             QStringLiteral("no se pudo escribir %1").arg(path));
+        return false;
+    }
+    file.write(QJsonDocument(object).toJson(QJsonDocument::Indented));
+    if (!file.commit()) {
+        fail(QStringLiteral("preferencias"),
+             QStringLiteral("no se pudo confirmar %1").arg(path));
+        return false;
+    }
+    return true;
+}
+
+void SettingsService::setTime24h(bool enabled)
+{
+    if (m_time24h == enabled)
+        return;
+    m_time24h = enabled;
+    savePreferences();
+    succeed(enabled ? QStringLiteral("reloj en 24 h") : QStringLiteral("reloj en 12 h"));
+    emit changed();
+}
+
+void SettingsService::setAnimationsEnabled(bool enabled)
+{
+    if (m_animations == enabled)
+        return;
+    m_animations = enabled;
+    savePreferences();
+    succeed(enabled ? QStringLiteral("animaciones activadas")
+                    : QStringLiteral("animaciones desactivadas"));
+    emit changed();
+}
+
+void SettingsService::setDockAutohide(bool enabled)
+{
+    if (m_dockAutohide == enabled)
+        return;
+    m_dockAutohide = enabled;
+    savePreferences();
+    succeed(enabled ? QStringLiteral("dock con autoocultar") : QStringLiteral("dock siempre visible"));
+    emit changed();
+}
+
+// --- Diagnóstico -------------------------------------------------------------
+
+void SettingsService::fail(const QString &action, const QString &reason)
+{
+    m_lastAction = action;
+    m_lastError = reason.isEmpty() ? QStringLiteral("operación rechazada sin detalle") : reason;
+    emit changed();
+}
+
+void SettingsService::succeed(const QString &action)
+{
+    m_lastAction = action;
+    m_lastError.clear();
+    emit changed();
+}

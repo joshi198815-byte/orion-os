@@ -11,6 +11,9 @@ OrionSurface {
     id: quickSettings
 
     signal closeRequested()
+    // Abrir la configuración del sistema (componente #10). La raíz cierra este
+    // panel y abre SettingsPanel sobre la misma superficie overlay.
+    signal settingsRequested()
 
     width: Theme.sidePanelWidth
     height: Math.min(column.implicitHeight + Theme.spacingL * 2, Theme.sidePanelMaxHeight)
@@ -145,6 +148,13 @@ OrionSurface {
             color: Theme.muted
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeXs
+        }
+
+        OrionMenuRow {
+            width: parent.width
+            label: qsTr("Configuración del sistema")
+            detail: qsTr("nombre, zona horaria, NTP y escritorio")
+            onActivated: quickSettings.settingsRequested()
         }
 
         // --- Error real del backend -----------------------------------------

@@ -38,6 +38,7 @@
 #include "lockmanager.h"
 #include "notifications.h"
 #include "sessionmanager.h"
+#include "settingsservice.h"
 #include "shellbridge.h"
 #include "systemstatus.h"
 #include "kwindesktops.h"
@@ -232,6 +233,9 @@ int main(int argc, char *argv[])
     NotificationServer notifications;
     LockManager lockManager;
     ShellBridge bridge;
+    // Componente #10 del Desktop MVP: nombre del equipo, zona horaria y NTP
+    // reales (timedatectl/hostnamectl) + preferencias del propio shell.
+    SettingsService settings;
     OrionLayerShell layerShell;
     // Escritorios virtuales: KWin es el duenio. El backend D-Bus se suscribe y
     // hace UNA lectura inicial; despues solo reacciona a eventos del compositor.
@@ -297,6 +301,7 @@ int main(int argc, char *argv[])
     context->setContextProperty(QStringLiteral("LayerShell"), &layerShell);
     context->setContextProperty(QStringLiteral("VirtualDesktops"), &desktops);
     context->setContextProperty(QStringLiteral("WindowTracker"), &windows);
+    context->setContextProperty(QStringLiteral("Settings"), &settings);
     context->setContextProperty(QStringLiteral("OrionVersion"), app.applicationVersion());
 
     QObject::connect(
@@ -376,7 +381,16 @@ int main(int argc, char *argv[])
             diag("captura: escritorio siguiente ok=%d estado=%s\n", ok ? 1 : 0,
                  desktops.summary().toUtf8().constData());
         });
-        QTimer::singleShot(7400, &app, [screenshotDir]() {
+        QTimer::singleShot(6800, &app, [&engine]() {
+            setRootFlag(&engine, "desktopSwitcherOpen", false);
+            setRootFlag(&engine, "settingsOpen", true);
+        });
+        // Componente #10: el panel real, con el hostname, la zona y el NTP que
+        // publica SettingsService en este host (sin datos inventados).
+        QTimer::singleShot(7200, &app, [screenshotDir]() {
+            grabSurfaces(screenshotDir, QStringLiteral("07-configuracion"));
+        });
+        QTimer::singleShot(7800, &app, [screenshotDir]() {
             grabSurfaces(screenshotDir, QStringLiteral("06-escritorio-siguiente"));
             QCoreApplication::quit();
         });

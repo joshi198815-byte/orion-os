@@ -69,7 +69,7 @@ OrionSurface {
         anchors.fill: parent
         hoverEnabled: true
         onEntered: dock.revealed = true
-        onExited: dock.revealed = false
+        onExited: if (Settings.dockAutohide) dock.revealed = false
         acceptedButtons: Qt.NoButton
     }
 
@@ -83,7 +83,17 @@ OrionSurface {
         hoverEnabled: true
         acceptedButtons: Qt.NoButton
         onEntered: dock.revealed = true
-        onExited: dock.revealed = false
+        onExited: if (Settings.dockAutohide) dock.revealed = false
+    }
+
+    // Preferencia real: con el autoocultado apagado el dock queda a la vista y
+    // los dos MouseArea de arriba ya no lo esconden al salir el puntero.
+    Connections {
+        target: Settings
+        function onChanged() {
+            if (!Settings.dockAutohide)
+                dock.revealed = true;
+        }
     }
 
     Connections {

@@ -125,9 +125,14 @@ Rectangle {
                 color: Theme.text
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeS
-                text: topBar.compact
-                      ? Qt.formatDateTime(clockTick.now, "HH:mm")
-                      : Qt.formatDateTime(clockTick.now, "ddd d MMM  HH:mm")
+                // Formato 24 h / 12 h: preferencia real del shell
+                // (`Settings.time24h`, persistida en settings.json).
+                text: {
+                    const fmt = Settings.time24h ? "HH:mm" : "h:mm AP";
+                    return topBar.compact
+                        ? Qt.formatDateTime(clockTick.now, fmt)
+                        : Qt.formatDateTime(clockTick.now, "ddd d MMM  " + fmt);
+                }
             }
 
             MouseArea {

@@ -21,7 +21,7 @@ exista un archivo QML o un botón.** Se exige camino real hasta el sistema
 | 7 | Escritorios virtuales | IMPLEMENTADO (deuda: frame in-guest del selector abierto) |
 | 8 | Notificaciones | IMPLEMENTADO |
 | 9 | Controles rápidos | PARCIAL |
-| 10 | Configuración del sistema | PENDIENTE |
+| 10 | Configuración del sistema | IMPLEMENTADO |
 | 11 | Bloqueo de pantalla | IMPLEMENTADO |
 | 12 | Cierre de sesión | IMPLEMENTADO |
 | 13 | Reinicio y apagado | IMPLEMENTADO |
@@ -186,10 +186,40 @@ deshabilita con el motivo cuando el backend no existe.
 `wpctl`/`pactl`/`brightnessctl`, así que volumen y brillo aparecen deshabilitados
 (comportamiento correcto, no simulado). Empaquetarlos es trabajo de imagen.
 
-## 10. Configuración del sistema — PENDIENTE
+## 10. Configuración del sistema — IMPLEMENTADO (entrega 2026-12-07)
 
-No existe aplicación de ajustes propia. `systemsettings` pertenece a KDE y no se
-usa como escritorio. Nada que declarar como implementado.
+**Qué funciona.** Panel propio (`SettingsPanel.qml`) abierto desde los controles
+rápidos, sobre `src/settingsservice.{h,cpp}` (`Settings` en el contexto QML):
+
+| Dato | Fuente real | Escritura |
+|---|---|---|
+| Nombre del equipo | `QSysInfo::machineHostName()` + `/etc/hostname` | `hostnamectl set-hostname` |
+| Zona horaria | `timedatectl show -p Timezone` → enlace de `/etc/localtime` → `/etc/timezone` | `timedatectl set-timezone` |
+| Sincronización NTP | `timedatectl show -p NTP` (fallback: `NTP service:`) | `timedatectl set-ntp` |
+| Catálogo de zonas | `/usr/share/zoneinfo/zone.tab` | — (sólo lectura) |
+| Reloj 24 h, animaciones, autoocultado del dock | preferencias del shell | `settings.json` con `QSaveFile` |
+
+**Reglas que cumple.** Los comandos se lanzan con lista de argumentos, nunca por
+`sh -c` (un nombre con `;` no puede inyectar); el nombre se valida RFC 1123 antes
+de tocar el sistema; la zona se comprueba contra `/usr/share/zoneinfo` antes de
+pedir el cambio. Si el sistema rechaza la operación, `lastError` lleva el stderr
+real del comando y el panel lo muestra en rojo: no hay estado optimista.
+`capabilities` declara qué puede hacer este host cuando falta un binario.
+
+**Consumo real (no sólo guardado).** La Top Bar formatea el reloj con
+`Settings.time24h` (`HH:mm` / `h:mm AP`) y el Dock deja de ocultarse cuando
+`Settings.dockAutohide` está apagado.
+
+**Evidencia.** `tests/unit/test_settings_service.py` (21 comprobaciones del
+contrato: propiedades, invocables, fuentes del sistema, ausencia de `sh -c`,
+propagación de stderr, panel empaquetado, consumo en barra y dock);
+captura `docs/evidence/desktop-mvp/settings/*-configuracion.png` del modo
+`orion-shell --screenshot`.
+
+**Deuda.** Las escrituras privilegiadas dependen de polkit en la imagen: en una
+sesión sin agente que autorice, `timedatectl`/`hostnamectl` fallan y el panel lo
+dice con el motivo del sistema. Empaquetar una regla polkit para el grupo
+`wheel` es trabajo de imagen, no del shell.
 
 ## 11. Bloqueo de pantalla — IMPLEMENTADO
 
