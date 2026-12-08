@@ -8,8 +8,16 @@
 // Fuentes:
 //   red       /proc/net/route (ruta por defecto) + /sys/class/net/<if>/operstate
 //   audio     wpctl (PipeWire) o pactl (PulseAudio), si estan instalados
-//   bateria   /sys/class/power_supply/BAT*/{capacity,status}
-//   brillo    /sys/class/backlight/*/brightness (lectura) y brightnessctl (escritura)
+//   bateria   servicio org.orion.Hardware1 en el bus de sistema; si el servicio
+//             no esta, /sys/class/power_supply/BAT*/{capacity,status}
+//   brillo    servicio org.orion.Hardware1; si no esta, /sys/class/backlight/*
+//             (lectura) y brightnessctl (escritura)
+//
+// T7: el hardware ya no se lee "de paso" desde la UI. El camino normal es el
+// servicio orion-hardware (un unico proceso con permisos sobre sysfs). El
+// fallback directo queda SOLO para cuando el servicio no responde, y no inventa
+// nada: si tampoco hay nodos, `*Reason` lo dice y la UI muestra estado
+// desconocido.
 
 #pragma once
 
@@ -34,9 +42,15 @@ class SystemStatus : public QObject
     Q_PROPERTY(bool batteryPresent READ batteryPresent NOTIFY changed)
     Q_PROPERTY(int batteryPercent READ batteryPercent NOTIFY changed)
     Q_PROPERTY(bool batteryCharging READ batteryCharging NOTIFY changed)
+    Q_PROPERTY(QString batteryReason READ batteryReason NOTIFY changed)
 
     Q_PROPERTY(bool brightnessAvailable READ brightnessAvailable NOTIFY changed)
     Q_PROPERTY(int brightness READ brightness NOTIFY changed)
+    Q_PROPERTY(QString brightnessReason READ brightnessReason NOTIFY changed)
+
+    // "orion-hardware" si contesto el servicio D-Bus, "sysfs" si se uso el
+    // fallback directo. Se publica para que la UI/tooltip pueda decirlo.
+    Q_PROPERTY(QString hardwareSource READ hardwareSource NOTIFY changed)
 
     Q_PROPERTY(QString lastError READ lastError NOTIFY changed)
 
@@ -57,9 +71,13 @@ public:
     bool batteryPresent() const { return m_batteryPresent; }
     int batteryPercent() const { return m_batteryPercent; }
     bool batteryCharging() const { return m_batteryCharging; }
+    QString batteryReason() const { return m_batteryReason; }
 
     bool brightnessAvailable() const { return m_brightnessAvailable; }
     int brightness() const { return m_brightness; }
+    QString brightnessReason() const { return m_brightnessReason; }
+
+    QString hardwareSource() const { return m_hardwareSource; }
 
     QString lastError() const { return m_lastError; }
 
@@ -78,6 +96,7 @@ public:
     Q_INVOKABLE QString audioSummary() const;
     Q_INVOKABLE QString batterySummary() const;
     Q_INVOKABLE QString brightnessSummary() const;
+    Q_INVOKABLE QString hardwareSummary() const;
 
 signals:
     void changed();
@@ -87,6 +106,10 @@ private:
     void probeAudio();
     void probeBattery();
     void probeBrightness();
+    // Consulta org.orion.Hardware1 en el bus de SISTEMA. Devuelve false si el
+    // servicio no esta: ahi recien se usa el fallback directo a sysfs.
+    bool probeHardwareService();
+    bool serviceSetBrightness(int percent, QString *error);
     void setLastError(const QString &message);
     static QString runCommand(const QString &program, const QStringList &args, int *exitCode);
 
@@ -103,9 +126,14 @@ private:
     bool m_batteryPresent = false;
     int m_batteryPercent = 0;
     bool m_batteryCharging = false;
+    QString m_batteryReason;
 
     bool m_brightnessAvailable = false;
     int m_brightness = 100;
+    QString m_brightnessReason;
+
+    QString m_hardwareSource;  // "orion-hardware" | "sysfs"
+    QString m_brightnessDevice;  // solo en el camino sysfs (para escribir el nodo)
 
     QString m_lastError;
 };

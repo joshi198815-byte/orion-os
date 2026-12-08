@@ -50,7 +50,10 @@ Column {
         }
 
         Text {
-            text: Math.round(row.value) + "%"
+            // T7: sin backend no se muestra un porcentaje de relleno. El valor solo
+        // se pinta cuando el control esta habilitado; si no, "no disponible" y
+        // el motivo real viaja en `detail` (p.ej. "Sin control de brillo: ...").
+        text: row.enabledControl ? Math.round(row.value) + "%" : qsTr("no disponible")
             color: Theme.muted
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeXs
