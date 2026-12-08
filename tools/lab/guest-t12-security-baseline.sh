@@ -33,9 +33,18 @@ SERIAL=0
 [ "${1:-}" = "--serial" ] && SERIAL=1
 
 LOG_KIND=/var/log/orion   # systemd StandardOutput=file no crea directorios
-SERIAL=${SERIAL:-0}
 
-MARK=0
+# --serial: duplica la salida en /dev/console para poder leer el veredicto desde
+# la consola del laboratorio sin montar el disco. El log del systemd sigue siendo
+# el canal primario (stdout).
+if [ "$SERIAL" = "1" ]; then
+    if [ -w /dev/console ]; then
+        exec > >(tee -a /dev/console) 2>&1
+    else
+        printf 'T12: --serial pedido pero /dev/console no es escribible: salida solo a stdout\n'
+    fi
+fi
+
 emit() { printf '%s\n' "$*"; }
 
 # --- contabilidad -----------------------------------------------------------

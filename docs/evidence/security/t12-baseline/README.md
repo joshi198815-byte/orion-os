@@ -7,7 +7,7 @@ por control con la evidencia literal (comando + salida).
 
 | Archivo | Rol |
 |---|---|
-| `tools/lab/guest-t12-security-baseline.sh` | El baseline. **Read-only**: sólo lee (`/proc/sys`, `nft list`, `sshd -T`, `ss`, `/etc/passwd`, `/etc/shadow`). No instala, no habilita servicios, no escribe sysctl. |
+| `tools/lab/guest-t12-security-baseline.sh` | El baseline. **Read-only**: sólo lee (`/proc/sys`, `nft list`, `sshd -T`, `ss`, `/etc/passwd`, `/etc/shadow`). No instala, no habilita servicios, no escribe sysctl. `--serial` duplica la salida en `/dev/console`. |
 | `tools/lab/t12-run-baseline.sh` | Runner: inyecta el baseline + su unit en la copia de trabajo, arranca el guest con el pipeline de laboratorio, recupera el log y refresca el sidecar sha. |
 | `platform/system-base/config/security/` | Configuración **declarada** del repo (nftables desktop/server, `99-orion-hardening.conf`, `sshd-orion.conf`) que el baseline verifica contra el sistema real. |
 | `tests/unit/test_security_baseline.py` | Contrato estático: sintaxis, read-only, los 12 control IDs, formato de salida, sshd ausente ⇒ SKIP (nunca PASS), coherencia del resumen y de la evidencia recuperada. |
@@ -43,7 +43,10 @@ T12_RESULT=PASS
 
 `SKIP` no son PASS disfrazados: son los dos controles que la imagen no puede
 ejercer, con el motivo real leído del guest (`openssh-server` no instalado,
-`/etc/ssl/private` sin claves).
+`/etc/ssl/private` sin claves). Si algún día se instala `openssh-server`
+(`--enable-ssh`), la config declarada ya cumple el control: `sshd-orion.conf`
+declara `PermitRootLogin no`, `PasswordAuthentication no` y
+`PermitEmptyPasswords no` (autenticación sólo por clave).
 
 ## Reproducir
 

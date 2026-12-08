@@ -1,9 +1,9 @@
 # ORION T12 - baseline de seguridad in-guest (log completo del guest)
-# imagen: orion-os-test.img  sha(arranque)=ee1c1b3752351164
-# recuperado: 2026-12-08T04:41:59Z por tools/lab/t12-run-baseline.sh
+# imagen: orion-os-test.img  sha(arranque)=2fbb23d0be78a596
+# recuperado: 2026-12-08T04:55:01Z por tools/lab/t12-run-baseline.sh
 
 ORION-T12 SECURITY BASELINE
-host=orion kernel=7.0.0-14-generic date=2026-12-08T04:40:54Z
+host=orion kernel=7.0.0-14-generic date=2026-12-08T04:53:53Z
 uid=0 user=root os=ORION OS 0.1.0-dev (Linux Base System)
 
 == FW-01 nftables ==

@@ -103,6 +103,11 @@ class GuestBaselineStaticTests(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, f"FW-01 no reconoce policy drop en la salida real de nft (patron: {patron})")
 
+    def test_serial_duplica_a_la_consola(self):
+        """--serial existe de verdad: el flag no puede quedar declarado y sin efecto."""
+        self.assertIn("/dev/console", self.src)
+        self.assertRegex(self.src, r'if \[ "\$SERIAL" = "1" \]')
+
     def test_es_read_only(self):
         """El baseline audita; no corrige. Cualquier mutación es un fallo de diseño."""
         prohibidos = {
@@ -247,6 +252,17 @@ class ConfiguracionDeclaradaTests(unittest.TestCase):
 
     def test_build_copia_sysctl(self):
         self.assertIn("/etc/sysctl.d/99-orion-hardening.conf", self.build)
+
+    def test_sshd_declarado_cumple_el_control_ssh01(self):
+        """La config que se instala no puede contradecir el control que la audita."""
+        conf = read(SEC_DIR / "sshd-orion.conf")
+        for linea in (
+            "PermitRootLogin no",
+            "PasswordAuthentication no",
+            "PermitEmptyPasswords no",
+        ):
+            with self.subTest(linea=linea):
+                self.assertIn(linea, conf)
 
     def test_build_copia_sshd(self):
         self.assertIn("sshd_config.d", self.build)
