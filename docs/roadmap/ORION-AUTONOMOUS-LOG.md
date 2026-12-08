@@ -495,7 +495,8 @@ falso (`QTemporaryDir`, mismo binario y misma ruta de escritura, valor leído de
 escribir), no sobre un panel físico; en QEMU el servicio responde `BrightnessAvailable=false`
 + `BrightnessReason`.
 
-Verificación corrida: `python -m pytest tests -q` → **305 passed, 10 skipped, 0 failed**;
+Verificación corrida: `python -m pytest tests -q` → **306 passed, 10 skipped, 0 failed**;
 `python -m pytest tests/unit/test_desktop_mvp.py -q` → 29 tests OK;
-`bash tools/build/build-hardware-service.sh` → `RESULTADO=PASS` (39 checks).
+`bash tools/build/build-hardware-service.sh` → `RESULTADO=PASS` (39 checks), probado tanto por
+`/tmp/orion-src` como desde la ruta real del repo con espacio (`/mnt/c/ORION OS`).
 
