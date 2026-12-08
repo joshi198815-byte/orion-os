@@ -127,4 +127,19 @@ if [ "$RUN7" -ne 0 ]; then
     echo "RESULTADO=FALLO (test-notifications)"
     exit "$RUN7"
 fi
+# Servicio orion-hardware (T7): bateria/brillo/sensores contra un sysfs falso y
+# la interfaz D-Bus real en un bus privado. Verifica Available=false + motivo
+# cuando no hay dispositivo y que los valores fuera de rango se rechacen.
+if command -v dbus-run-session >/dev/null 2>&1; then
+    QT_QPA_PLATFORM=offscreen HOME=/tmp dbus-run-session -- ./test-hardware-service
+    RUN8=$?
+else
+    QT_QPA_PLATFORM=offscreen HOME=/tmp ./test-hardware-service
+    RUN8=$?
+fi
+echo "TEST_EXIT_HARDWARE=$RUN8"
+if [ "$RUN8" -ne 0 ]; then
+    echo "RESULTADO=FALLO (test-hardware-service)"
+    exit "$RUN8"
+fi
 echo "RESULTADO=PASS"

@@ -89,3 +89,24 @@ add_executable(test-kwin-script-provider test_kwin_script_provider.cpp)
 target_link_libraries(test-kwin-script-provider PRIVATE Qt6::Core Qt6::Qml)
 target_compile_definitions(test-kwin-script-provider PRIVATE
     ORION_KWIN_SCRIPT="${ORION_SHELL_DIR}/kwin/orion-windows/contents/code/main.js")
+
+# Servicio orion-hardware (T7): MISMO backend y adaptador que corren en la
+# imagen, ejercitados contra un sysfs falso en un QTemporaryDir y contra la
+# interfaz D-Bus real dentro de un bus privado. La ruta se deriva de
+# ORION_SHELL_DIR para no agregar otro parametro obligatorio al runner.
+get_filename_component(ORION_REPO_DIR "${ORION_SHELL_DIR}/../../.." REALPATH)
+set(ORION_HARDWARE_DIR "${ORION_REPO_DIR}/services/hardware/orion-hardware"
+    CACHE PATH "ruta a services/hardware/orion-hardware")
+if(NOT EXISTS "${ORION_HARDWARE_DIR}/src/hardwarebackend.cpp")
+    message(FATAL_ERROR "no encuentro ${ORION_HARDWARE_DIR}/src/hardwarebackend.cpp")
+endif()
+
+add_executable(test-hardware-service
+    test_hardware_service.cpp
+    ${ORION_HARDWARE_DIR}/src/hardwarebackend.cpp
+    ${ORION_HARDWARE_DIR}/src/hardwarebackend.h
+    ${ORION_HARDWARE_DIR}/src/hardwareservice.cpp
+    ${ORION_HARDWARE_DIR}/src/hardwareservice.h
+)
+target_include_directories(test-hardware-service PRIVATE ${ORION_HARDWARE_DIR}/src)
+target_link_libraries(test-hardware-service PRIVATE Qt6::Core Qt6::DBus)

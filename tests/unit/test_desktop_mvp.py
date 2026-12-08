@@ -161,6 +161,27 @@ class SystemStatusTest(unittest.TestCase):
         self.assertIn("setLastError", self.impl)
         self.assertIn("exitCode", self.impl)
 
+    # T7: el hardware se pide al servicio; sysfs es solo el fallback.
+    def test_hardware_comes_from_the_service(self):
+        self.assertIn("org.orion.Hardware1", self.impl)
+        self.assertIn("systemBus", self.impl)
+        self.assertIn("hardwareSource", self.impl)
+        # El fallback directo debe seguir existiendo y estar declarado.
+        self.assertIn("/sys/class/power_supply", self.impl)
+        self.assertIn("/sys/class/backlight", self.impl)
+
+    def test_unavailable_has_a_reason_and_no_battery_percent(self):
+        self.assertIn("batteryReason", self.impl)
+        self.assertIn("brightnessReason", self.impl)
+        header = read(SHELL / "src" / "systemstatus.h")
+        self.assertIn("Q_PROPERTY(QString batteryReason", header)
+        self.assertIn("Q_PROPERTY(QString brightnessReason", header)
+
+    def test_qml_does_not_render_a_value_without_backend(self):
+        slider = read(SHELL / "OrionSliderRow.qml")
+        self.assertIn("enabledControl ? Math.round(row.value) + \"%\"", slider)
+        self.assertIn("no disponible", slider)
+
 
 class QmlNoHardcodedGeometryTest(unittest.TestCase):
     """P1: ningun panel nuevo fija tamanios absolutos grandes."""
