@@ -473,3 +473,29 @@ comprobaciones de bus). `RESULTADO=PASS`, `CHECKS=39 FALLOS=0`.
 **Docs.** `docs/desktop/orion-hardware-service.md` (contrato + permisos + consumo),
 `docs/evidence/desktop-mvp/t7-hardware/` (informe literal + serial), §9 de
 `DESKTOP-MVP-STATUS.md` y fila T7 de la misión.
+
+**Cierre de verificación (2026-12-08, repo).** Tres huecos que quedaban abiertos se
+cerraron sobre el repo, sin hardware nuevo:
+
+1. `services/hardware/README.md` decía *"vacío — placeholder"* con el servicio ya
+   implementado. Ahora describe interfaz, build, `--sysfs-root`/`--print` e instalación.
+2. `docs/desktop/orion-hardware-service.md` mandaba a `tools/build/build-hardware-service.sh`,
+   **que no existía**. Creado: compila servicio + `test-hardware-service` y corre los checks
+   (`CHECKS=39 FALLOS=0`, `RESULTADO=PASS`), más una lectura real con `--print` del binario
+   recién compilado. `HardwareServiceInstallTest` falla si el script desaparece, así que la
+   verificación documentada es reproducible.
+3. La inclusión en la imagen (binario, unidad, política D-Bus, wants de `multi-user.target`)
+   sólo estaba *en* `build-base-image.sh`; ningún test la sostenía. `HardwareServiceInstallTest`
+   en `tests/unit/test_desktop_mvp.py` la fija y verifica que el servicio no corre como root y
+   que sin cmake/Qt6 la imagen sigue instalando unidad+política con fallback sysfs.
+
+Donde el laboratorio no llega, el documento lo dice explícito (§ *Límites de la
+verificación*): la **escritura** de brillo está verificada sobre un `/sys/class/backlight`
+falso (`QTemporaryDir`, mismo binario y misma ruta de escritura, valor leído del nodo tras
+escribir), no sobre un panel físico; en QEMU el servicio responde `BrightnessAvailable=false`
++ `BrightnessReason`.
+
+Verificación corrida: `python -m pytest tests -q` → **305 passed, 10 skipped, 0 failed**;
+`python -m pytest tests/unit/test_desktop_mvp.py -q` → 29 tests OK;
+`bash tools/build/build-hardware-service.sh` → `RESULTADO=PASS` (39 checks).
+

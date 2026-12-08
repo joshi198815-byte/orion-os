@@ -183,6 +183,48 @@ class SystemStatusTest(unittest.TestCase):
         self.assertIn("no disponible", slider)
 
 
+class HardwareServiceInstallTest(unittest.TestCase):
+    """T7: el servicio no queda como fuente suelta; la imagen lo instala y arranca."""
+
+    def setUp(self):
+        self.svc = REPO / "services" / "hardware" / "orion-hardware"
+        self.unit = read(self.svc / "data" / "orion-hardware.service")
+        self.build = read(REPO / "tools" / "build" / "build-base-image.sh")
+
+    def test_unit_exists_and_is_versioned(self):
+        self.assertTrue((self.svc / "data" / "orion-hardware.service").is_file())
+        self.assertTrue((self.svc / "data" / "org.orion.Hardware1.conf").is_file())
+
+    def test_unit_starts_with_the_system_and_not_as_root(self):
+        self.assertIn("WantedBy=multi-user.target", self.unit)
+        self.assertIn("ExecStart=/usr/bin/orion-hardware", self.unit)
+        self.assertIn("User=orion", self.unit)
+        self.assertNotIn("User=root", self.unit)
+        # Sin esto ProtectSystem=strict dejaria el brillo de solo lectura.
+        self.assertIn("ReadWritePaths=/sys/class/backlight", self.unit)
+
+    def test_image_installs_binary_unit_policy_and_wants(self):
+        self.assertIn("services/hardware/orion-hardware", self.build)
+        self.assertIn("/usr/bin/orion-hardware", self.build)
+        self.assertIn("orion-hardware.service", self.build)
+        self.assertIn("/usr/share/dbus-1/system.d/org.orion.Hardware1.conf", self.build)
+        self.assertIn("multi-user.target.wants/orion-hardware.service", self.build)
+
+    def test_missing_backend_does_not_break_the_image(self):
+        # Sin cmake/Qt6 se instala igual unidad+politica y el shell cae al fallback.
+        self.assertIn("cmake ausente", self.build)
+        self.assertIn("fallback sysfs", self.build)
+
+    def test_verify_script_named_in_the_docs_exists(self):
+        # docs/desktop/orion-hardware-service.md manda a este script: si falta, la
+        # verificacion documentada no es reproducible.
+        script = REPO / "tools" / "build" / "build-hardware-service.sh"
+        self.assertTrue(script.is_file(), "falta tools/build/build-hardware-service.sh")
+        body = read(script)
+        self.assertIn("test-hardware-service", body)
+        self.assertIn("RESULTADO=PASS", body)
+
+
 class QmlNoHardcodedGeometryTest(unittest.TestCase):
     """P1: ningun panel nuevo fija tamanios absolutos grandes."""
 

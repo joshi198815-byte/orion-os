@@ -68,6 +68,23 @@ Errores de `SetBrightness`:
 ```bash
 bash tools/build/build-hardware-service.sh     # build + 39 checks → RESULTADO=PASS
 bash tools/testing/t7-verify.sh                # corrida in-guest (stage + QEMU + evidencia)
+python -m pytest tests/unit/test_desktop_mvp.py -q   # 28 tests, incl. instalación en la imagen
 ```
 
 Evidencia: `docs/evidence/desktop-mvp/t7-hardware/guest-t7.txt`.
+
+## Límites de la verificación (honesto)
+
+- **Batería**: medida en el lab (guest QEMU con `BAT*` simulado por el backend de test) y en el
+  host real vía `--print`. Sin `BAT*`, `BatteryAvailable=false` con motivo literal.
+- **Brillo**: la *escritura* (`SetBrightness`) está verificada sobre un
+  `/sys/class/backlight` falso en `QTemporaryDir`: mismo binario, misma ruta de escritura, y el
+  test comprueba el valor escrito en el nodo. **No hay medición sobre panel físico**: el guest
+  usado no expone `/sys/class/backlight`, y ahí el servicio responde
+  `BrightnessAvailable=false` + `Reason` (caso QEMU), que es el comportamiento esperado.
+- **Instalación en imagen**: `tools/build/build-base-image.sh` compila e instala binario,
+  unidad y política, y crea el wants de `multi-user.target`; eso lo fija
+  `HardwareServiceInstallTest` en `tests/unit/test_desktop_mvp.py` (no depende de correr QEMU).
+- Si el host de build no tiene cmake/Qt6, la unidad y la política se instalan igual y el shell
+  cae al fallback sysfs documentado: no se inventa ningún valor.
+

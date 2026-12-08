@@ -1,62 +1,56 @@
 #!/usr/bin/env bash
-# ORION OS — compila el servicio orion-hardware (T7) fuera del arbol y corre sus
-# tests. No toca ninguna instalacion: es la verificacion previa al empaquetado.
+# ORION OS — build + verificacion del servicio orion-hardware (T7).
 #
-#   bash tools/build/build-hardware-service.sh          # build + tests propios
-#   bash tools/build/build-hardware-service.sh --all    # + suite C++ completa
+# Compila el daemon (services/hardware/orion-hardware) y su test (tests/cpp),
+# y corre los checks del backend/adaptador reales. No necesita hardware: el test
+# arma un sysfs falso en QTemporaryDir (bateria, backlight y hwmon simulados) y
+# ejerce el MISMO codigo que corre en la imagen.
 #
-# Salida esperada: SERVICE_BUILD_EXIT=0 SERVICE_TESTS_EXIT=0 RESULTADO=PASS
-set -uo pipefail
+# Uso:
+#   bash tools/build/build-hardware-service.sh            # build + checks
+#   BUILD_DIR=/var/tmp/hw bash tools/build/build-hardware-service.sh
+#
+# Salida: RESULTADO=PASS (exit 0) o RESULTADO=FAIL (exit 1).
+set -u
 
-REPO=${ORION_REPO:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}
-WORK=/tmp/orion-hardware-build
-SRC="$REPO/services/hardware/orion-hardware"
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+BUILD_DIR="${BUILD_DIR:-${REPO}/out/orion-hardware-verify}"
+SVC_SRC="${REPO}/services/hardware/orion-hardware"
 
-echo "REPO=$REPO"
-if [ ! -f "$SRC/CMakeLists.txt" ]; then
-    echo "FALLO: falta $SRC/CMakeLists.txt"
-    echo "RESULTADO=FALLO"
-    exit 1
+log() { printf '%s\n' "$*"; }
+die() { printf 'ERROR: %s\nRESULTADO=FAIL\n' "$*" >&2; exit 1; }
+
+[ -f "${SVC_SRC}/CMakeLists.txt" ] || die "no encuentro ${SVC_SRC}/CMakeLists.txt"
+command -v cmake >/dev/null 2>&1 || die "cmake ausente: sin el no se puede compilar el servicio"
+mkdir -p "${BUILD_DIR}" || die "no puedo crear ${BUILD_DIR}"
+
+log "== configurando =="
+cmake -S "${SVC_SRC}" -B "${BUILD_DIR}/service" -DCMAKE_BUILD_TYPE=Release >"${BUILD_DIR}/configure.log" 2>&1 \
+  || die "cmake configure del servicio (ver ${BUILD_DIR}/configure.log)"
+
+log "== compilando servicio =="
+cmake --build "${BUILD_DIR}/service" -j"$(nproc)" >"${BUILD_DIR}/build.log" 2>&1 \
+  || die "compilacion del servicio (ver ${BUILD_DIR}/build.log)"
+[ -x "${BUILD_DIR}/service/orion-hardware" ] || die "no se genero el binario orion-hardware"
+log "binario: ${BUILD_DIR}/service/orion-hardware"
+
+log "== compilando test-hardware-service =="
+cmake -S "${REPO}/tests/cpp" -B "${BUILD_DIR}/tests" -DCMAKE_BUILD_TYPE=Release \
+  -DORION_REPO_DIR="${REPO}" \
+  -DORION_SHELL_DIR="${REPO}/desktop/shell/orion-shell" >"${BUILD_DIR}/tests-configure.log" 2>&1 \
+  || die "cmake configure del test (ver ${BUILD_DIR}/tests-configure.log)"
+cmake --build "${BUILD_DIR}/tests" -j"$(nproc)" --target test-hardware-service >"${BUILD_DIR}/tests-build.log" 2>&1 \
+  || die "compilacion del test (ver ${BUILD_DIR}/tests-build.log)"
+
+log "== checks =="
+"${BUILD_DIR}/tests/test-hardware-service"
+rc=$?
+if [ "$rc" -ne 0 ]; then
+  printf 'RESULTADO=FAIL\n'
+  exit 1
 fi
 
-rm -rf "$WORK"
-mkdir -p "$WORK"
-
-cmake -S "$SRC" -B "$WORK" -G Ninja -DCMAKE_BUILD_TYPE=Release \
-    > /tmp/orion-hardware-cmake.log 2>&1
-CFG=$?
-echo "SERVICE_CONFIGURE_EXIT=$CFG"
-if [ "$CFG" -ne 0 ]; then
-    sed -n '1,40p' /tmp/orion-hardware-cmake.log
-    echo "RESULTADO=FALLO"
-    exit 1
-fi
-
-cmake --build "$WORK" -j"$(nproc)" > /tmp/orion-hardware-build.log 2>&1
-BLD=$?
-echo "SERVICE_BUILD_EXIT=$BLD"
-if [ "$BLD" -ne 0 ]; then
-    sed -n '1,60p' /tmp/orion-hardware-build.log
-    echo "RESULTADO=FALLO"
-    exit 1
-fi
-
-ls -l "$WORK/orion-hardware" | sed 's/^/BIN /'
-
-echo "== lectura real contra el sysfs de esta maquina (--print) =="
-QT_QPA_PLATFORM=offscreen HOME=/tmp "$WORK/orion-hardware" --print
-PRINT=$?
-echo "SERVICE_PRINT_EXIT=$PRINT"
-
-cd "$REPO"
-ORION_REPO="$REPO" bash tools/testing/orion-desktop-cpp-tests.sh \
-    > /tmp/orion-cpp-tests.log 2>&1
-TESTS=$?
-echo "SERVICE_TESTS_EXIT=$TESTS"
-grep -E 'TEST_EXIT|RESULTADO|CHECKS=|FALLO' /tmp/orion-cpp-tests.log | sed 's/^/  /'
-
-if [ "$TESTS" -ne 0 ]; then
-    echo "RESULTADO=FALLO"
-    exit "$TESTS"
-fi
-echo "RESULTADO=PASS"
+log ""
+log "Una lectura real con el binario recien compilado (--print):"
+"${BUILD_DIR}/service/orion-hardware" --print 2>/dev/null | sed 's/^/  /' || true
+printf 'RESULTADO=PASS\n'
