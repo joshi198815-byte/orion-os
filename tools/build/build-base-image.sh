@@ -300,6 +300,46 @@ else
   log "aviso: polkit ausente en el rootfs; sin regla de timedated/hostnamed (Settings usara la politica de serie)"
 fi
 
+# --- seguridad: firewall, sysctl, sshd (T12) ---------------------------------
+# T12 audita el guest con `tools/lab/guest-t12-security-baseline.sh`. Para que la
+# auditoria tenga algo que verificar, la configuracion DECLARADA del repo
+# (platform/system-base/config/security/) tiene que llegar al rootfs:
+#   nftables-<perfil>.nft -> /etc/nftables/orion.nft  (+ nftables.service)
+#   99-orion-hardening.conf -> /etc/sysctl.d/  (lo aplica systemd-sysctl al inicio)
+#   sshd-orion.conf -> /etc/ssh/sshd_config.d/10-orion.conf (solo con sshd)
+step "seguridad (nftables, sysctl, sshd)"
+ORION_SEC_DIR="${ORION_ROOT_DIR}/platform/system-base/config/security"
+ORION_PROFILE_SAFE="${ORION_PROFILE:-desktop}"
+case "$ORION_PROFILE_SAFE" in desktop|server) : ;; *) ORION_PROFILE_SAFE=desktop ;; esac
+if [ -f "${ORION_SEC_DIR}/nftables-${ORION_PROFILE_SAFE}.nft" ] &&
+   [ -x "${ORION_ROOTFS}/usr/sbin/nft" ]; then
+  install -d -m 0755 "${ORION_ROOTFS}/etc/nftables"
+  install -m 0644 "${ORION_SEC_DIR}/nftables-${ORION_PROFILE_SAFE}.nft" \
+      "${ORION_ROOTFS}/etc/nftables/orion.nft"
+  install -m 0644 "${ORION_SEC_DIR}/nftables.service" \
+      "${ORION_ROOTFS}/etc/systemd/system/nftables.service"
+  install -d -m 0755 "${ORION_ROOTFS}/etc/systemd/system/multi-user.target.wants"
+  ln -sf ../nftables.service \
+      "${ORION_ROOTFS}/etc/systemd/system/multi-user.target.wants/nftables.service"
+  log "seguridad: nftables-${ORION_PROFILE_SAFE}.nft -> /etc/nftables/orion.nft (unit habilitada)"
+else
+  log "aviso: sin nft en el rootfs o sin perfil valido; no se instala la politica de firewall"
+fi
+if [ -d "${ORION_ROOTFS}/usr/lib/sysctl.d" ] || [ -d "${ORION_ROOTFS}/etc/sysctl.d" ]; then
+  install -d -m 0755 "${ORION_ROOTFS}/etc/sysctl.d"
+  install -m 0644 "${ORION_SEC_DIR}/99-orion-hardening.conf" \
+      "${ORION_ROOTFS}/etc/sysctl.d/99-orion-hardening.conf"
+  log "seguridad: 99-orion-hardening.conf instalado en /etc/sysctl.d"
+fi
+if [ -x "${ORION_ROOTFS}/usr/sbin/sshd" ]; then
+  install -d -m 0755 "${ORION_ROOTFS}/etc/ssh/sshd_config.d"
+  install -m 0644 "${ORION_SEC_DIR}/sshd-orion.conf" \
+      "${ORION_ROOTFS}/etc/ssh/sshd_config.d/10-orion.conf"
+  log "seguridad: sshd presente; 10-orion.conf instalado (servicio sigue sin habilitar)"
+else
+  log "seguridad: sshd ausente del rootfs (perfil sin --enable-ssh); sin config de sshd"
+fi
+
 # --- tipografia por defecto (T6) ---------------------------------------------
 # `fonts-inter` entra por el manifiesto de paquetes graficos
 # (platform/system-base/config/packages-graphical.txt) y se instala con
