@@ -264,6 +264,28 @@ else
   log "aviso: polkit ausente en el rootfs; sin regla de timedated/hostnamed (Settings usara la politica de serie)"
 fi
 
+# --- tipografia por defecto (T6) ---------------------------------------------
+# `fonts-inter` entra por el manifiesto de paquetes graficos
+# (platform/system-base/config/packages-graphical.txt) y se instala con
+# apt-get, no se vendoriza: la distro ya lo publica como package name y la
+# familia resultante es "Inter" (ver platform/.../fontconfig/60-orion-inter.conf).
+# La regla fontconfig es lo que hace que Inter sea el default del sistema y no
+# solo un nombre que Theme.qml pide y fontconfig no conoce.
+step "tipografia (Inter como familia por defecto)"
+ORION_FONTCONF_D="${ORION_ROOTFS}/etc/fonts/conf.d"
+if [ -d "${ORION_ROOTFS}/usr/share/fonts" ]; then
+  install -d -m 0755 "$ORION_FONTCONF_D"
+  install -m 0644 "${ORION_ROOT_DIR}/platform/system-base/config/fontconfig/60-orion-inter.conf" \
+      "${ORION_FONTCONF_D}/60-orion-inter.conf"
+  if [ -d "${ORION_ROOTFS}/usr/share/fonts/opentype/inter" ]; then
+    log "tipografia: 60-orion-inter.conf instalada; fonts-inter presente ($(find "${ORION_ROOTFS}/usr/share/fonts/opentype/inter" -name '*.otf' | wc -l) otf)"
+  else
+    log "tipografia: 60-orion-inter.conf instalada, pero fonts-inter NO esta en el rootfs (la regla cae a Noto Sans)"
+  fi
+else
+  log "aviso: rootfs sin /usr/share/fonts; no se instala la regla de tipografia"
+fi
+
 # --- manifiesto -------------------------------------------------------------
 step "manifiesto de paquetes"
 manifest="${ORION_OUT}/${ORION_IMAGE_BASENAME}.rootfs.manifest"
