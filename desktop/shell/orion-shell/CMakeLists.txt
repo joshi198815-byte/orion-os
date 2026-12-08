@@ -95,6 +95,7 @@ qt_add_qml_module(orion-shell
         OrionSliderRow.qml
         OrionChip.qml
         OrionActionButton.qml
+OrionButton.qml
 )
 
 target_link_libraries(orion-shell PRIVATE

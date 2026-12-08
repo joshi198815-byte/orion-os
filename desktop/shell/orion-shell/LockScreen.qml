@@ -69,18 +69,15 @@ Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: Theme.spacingS
 
-            Button {
+            OrionButton {
                 text: lockScreen.unlocking ? qsTr("Verificando…") : qsTr("Desbloquear")
+                emphasized: true
                 enabled: LockManager.available && !lockScreen.unlocking
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeS
                 onClicked: lockScreen.attemptUnlock()
             }
 
-            Button {
+            OrionButton {
                 text: qsTr("Cerrar sesión")
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeS
                 onClicked: lockScreen.logoutRequested()
             }
         }

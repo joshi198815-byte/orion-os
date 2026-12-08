@@ -605,10 +605,35 @@ cinco copias locales (`IconButton`, `StatusPill`, `DockButton`, `SliderRow`,
 un panel vuelve a escribir un glifo de estado a mano o si un componente fija
 píxeles absolutos.
 
-**Deuda.** La fuente Inter no está empaquetada en la imagen: el sistema cae a
-Noto/DejaVu. La hoja de estilo de `QtQuick.Controls` (botones y deslizadores
-nativos) sigue siendo la de la plataforma; unificar `Button`/`Slider` con la
-paleta ORION es la siguiente pasada de identidad.
+**Tipografía y controles (T6, 2026-12-08).** La deuda anterior decía que «la
+fuente Inter no está empaquetada en la imagen». **Era inexacto**: el paquete
+`fonts-inter` ya estaba en `packages-graphical.txt:158` y ya estaba instalado en
+el rootfs del laboratorio (18 OTF en `/usr/share/fonts/opentype/inter`, familia
+real `Inter`). Lo que faltaba era otra cosa, medida en el host: **fontconfig
+nunca promovía Inter**. Sin regla `fc-match sans-serif` devolvía
+`NotoSans-Regular.ttf`, así que cualquier control que no fijara familia caía a
+Noto y el `Theme.fontFamily` del shell era el único lugar donde Inter se pedía.
+Se agregó `platform/system-base/config/fontconfig/60-orion-inter.conf` (alias
+`binding="strong"` de `sans-serif`/`sans`/`system-ui` → Inter, con caída
+declarada a Noto Sans) y `tools/build/build-base-image.sh` la instala en
+`/etc/fonts/conf.d/` del rootfs.
+
+`Theme.fontFamily = "Inter, Noto Sans, DejaVu Sans, sans-serif"` **funciona y no
+se tocó**: una sonda Qt 6.10 (`QFont::families()` → 4 elementos) confirma que Qt
+parte la lista por comas y resuelve la primera familia disponible; no es una
+lista CSS ignorada.
+
+Sobre los controles: el shell instanciaba 4 controles de `QtQuick.Controls` y
+**dos de los cuatro no pintaban nada** — los 2 `Button` de la pantalla de
+bloqueo y el `Slider` de `OrionSliderRow` (ni `handle` ni `background`), de modo
+que su aspecto lo decidía el estilo resuelto por entorno. Se agregó
+`OrionButton.qml` (background/contentItem con tokens, mismo look que
+`OrionActionButton`) y `OrionSliderRow` ahora pinta pista y tirador con
+`Theme.accent`/`divider`. Además `main.cpp` fija
+`QT_QUICK_CONTROLS_STYLE=Basic` antes de crear la aplicación: no se empaquetó un
+estilo propio porque los cuatro controles ya son ORION, y fijar el estilo evita
+que el aspecto dependa de si el host trae `plasma-integration`. Evidencia:
+`docs/evidence/desktop-mvp/t6-fuente/`.
 
 ---
 

@@ -59,6 +59,8 @@ Column {
     }
 
     Slider {
+        id: slider
+
         width: row.width
         from: 0
         to: 100
@@ -66,6 +68,39 @@ Column {
         enabled: row.enabledControl
         opacity: row.enabledControl ? 1.0 : 0.45
         onMoved: row.moved(value)
+
+        // Pista y tirador con tokens del sistema de diseno. Sin estas dos
+        // propiedades el aspecto del Slider lo decide el estilo de turno
+        // (Basic/Fusion/desktop), que se resuelve por entorno: mismo QML,
+        // distinto guest. Es el unico control del shell que arrastraba esa
+        // dependencia ademas de los botones de la pantalla de bloqueo.
+        background: Rectangle {
+            x: slider.leftPadding
+            y: slider.topPadding + slider.availableHeight / 2 - height / 2
+            width: slider.availableWidth
+            height: Theme.scale(3)
+            radius: height / 2
+            color: Theme.divider
+
+            Rectangle {
+                width: slider.visualPosition * parent.width
+                height: parent.height
+                radius: parent.height / 2
+                color: row.enabledControl ? Theme.accent : Theme.muted
+            }
+        }
+
+        handle: Rectangle {
+            x: slider.leftPadding + slider.visualPosition * (slider.availableWidth - width)
+            y: slider.topPadding + slider.availableHeight / 2 - height / 2
+            implicitWidth: Theme.scale(12)
+            implicitHeight: Theme.scale(12)
+            radius: width / 2
+            color: slider.pressed ? Theme.iceCyan
+                                  : (row.enabledControl ? Theme.accent : Theme.muted)
+            border.width: 1
+            border.color: Theme.deepSpace
+        }
     }
 
     Text {

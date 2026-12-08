@@ -19,6 +19,7 @@
 #include <QtQml/qqml.h>
 
 #include <QDir>
+#include <QByteArray>
 #include <QImage>
 #include <QQuickWindow>
 #include <QScreen>
@@ -193,6 +194,21 @@ int main(int argc, char *argv[])
 {
     if (const int controlExit = runControlCommand(argc, argv); controlExit >= 0)
         return controlExit;
+
+    // Estilo de QtQuick.Controls: fijado ANTES de crear la aplicación porque el
+    // estilo se resuelve en el primer `import QtQuick.Controls`. El shell sólo
+    // instancia 4 controles (Slider en OrionSliderRow, TextField en
+    // OrionTextField, 2 Button en LockScreen) y los cuatro redefinen
+    // `background`/`contentItem`/`handle` con tokens de Theme.qml, así que el
+    // estilo no aporta aspecto: aporta algo más importante, que el aspecto NO
+    // dependa del entorno. Sin esto, un host con plasma-integration instalado
+    // resuelve "Fusion" o "org.kde.desktop" y cambia métricas (grosor de borde,
+    // alto mínimo de control, indicador de foco) respecto de la imagen.
+    // Basic es el estilo sin adornos de Qt: el resultado es el mismo en la
+    // imagen y en el laboratorio, y no exige empaquetar un estilo propio.
+    // No se pisa una elección explícita del entorno (permite probar Fusion).
+    if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE"))
+        qputenv("QT_QUICK_CONTROLS_STYLE", QByteArrayLiteral("Basic"));
 
     // Modo captura: se lee antes de crear la aplicación y se usa al final.
     QString screenshotDir;

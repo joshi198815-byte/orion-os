@@ -1,0 +1,157 @@
+T6_START=2026-12-08T02:04:59Z
+HOSTNAME=orion
+KERNEL=7.0.0-14-generic
+
+== 1. paquete fonts-inter ==
+DPKG=install ok installed 4.1+ds-1
+FONT_FILES=36
+FONT_DIR=/usr/share/fonts/opentype/inter
+
+== 2. regla fontconfig de ORION ==
+RULE=PRESENTE /etc/fonts/conf.d/60-orion-inter.conf
+RULE_LINES=54
+RULE_MD5=587b67bca5e31cecdf8d101c2183f31c
+
+== 3. fc-match (familia generica y explicita) ==
+--- fc-match sin prefijo de patron ---
+sans-serif -> Inter-Regular.otf: "Inter" "Regular"
+sans -> Inter-Regular.otf: "Inter" "Regular"
+Inter -> Inter-Regular.otf: "Inter" "Regular"
+Inter:weight=bold -> Inter-Bold.otf: "Inter" "Bold"
+Noto Sans -> NotoSans-Regular.ttf: "Noto Sans" "Regular"
+--- ruta real de Inter ---
+FC_MATCH_INTER family=Inter style=Regular file=/usr/share/fonts/opentype/inter/Inter-Regular.otf
+--- ruta real de la generica sans-serif ---
+FC_MATCH_SANS family=Inter style=Regular file=/usr/share/fonts/opentype/inter/Inter-Regular.otf
+FC_LIST_INTER=36
+FC_LIST_TOTAL=307
+
+== 4. estilo de QtQuick.Controls del proceso del shell ==
+SHELL_PID=NINGUNO
+SHELL_QQC_STYLE=(sin proceso; se declara abajo el valor con el que corre la captura)
+ESTILOS_DISPONIBLES=Basic Fusion Imagine Material Universal designer impl 
+
+== 5. journal: fuente faltante / errores de tipografia ==
+JOURNAL_LINES=834
+FONT_MISSING_HITS=0
+FONT_MISSING_ALT_HITS=0
+QML_WARN_HITS=0
+--- lineas con 'font' (max 12) ---
+Dec 08 02:04:16 orion systemd[1]: Starting console-setup.service - Set console font and keymap...
+Dec 08 02:04:17 orion systemd[1]: Finished console-setup.service - Set console font and keymap.
+--- lineas de la sesion ORION ---
+Dec 08 02:04:03 orion systemd[1]: Created slice system-orion\x2dsession.slice - Slice /system/orion-session.
+Dec 08 02:04:08 orion udevadm[254]: systemd-udev-settle.service is deprecated. Please fix orion-session@orion.service not to pull it in.
+Dec 08 02:05:05 orion systemd[1]: Started orion-session@orion.service - ORION OS graphical session (Wayland + KWin).
+Dec 08 02:05:06 orion (orion-session)[633]: pam_unix(orion-session:session): session opened for user orion(uid=1000) by (uid=0)
+
+== 6. captura del escritorio con la tipografia aplicada ==
+SHOT_USER=orion
+orion-shell: ventanas: no se encontro el script de KWin (share/orion/kwin/orion-windows)
+orion-shell: ventanas: el transporte D-Bus no pudo suscribirse
+orion layerv1: anchors=0 size=800x800 resolved=15 exclusive=-1 keyboard=1
+layershellqt: QQuickWindowQmlImpl(0x5f09328b9610) is not a wayland window. Not creating zwlr_layer_surface
+orion layerv1: anchors=10 size=270x1 resolved=10 exclusive=0 keyboard=0
+layershellqt: QQuickWindowQmlImpl(0x5f09328af7f0) is not a wayland window. Not creating zwlr_layer_surface
+orion layerv1: anchors=0 size=800x800 resolved=15 exclusive=-1 keyboard=1
+layershellqt: QQuickWindowQmlImpl(0x5f093275ac20) is not a wayland window. Not creating zwlr_layer_surface
+orion layerv1: anchors=14 size=800x56 resolved=14 exclusive=56 keyboard=0
+layershellqt: QQuickWindowQmlImpl(0x5f093276c370) is not a wayland window. Not creating zwlr_layer_surface
+orion layerv1: anchors=13 size=800x28 resolved=13 exclusive=28 keyboard=0
+layershellqt: QQuickWindowQmlImpl(0x5f093272e640) is not a wayland window. Not creating zwlr_layer_surface
+orion layerv1: anchors=0 size=800x800 resolved=15 exclusive=-1 keyboard=0
+layershellqt: QQuickWindowQmlImpl(0x5f09327286b0) is not a wayland window. Not creating zwlr_layer_surface
+orion-shell: tras cargar QML: 6 ventana(s) de nivel superior
+orion-shell:   win=0x5f09327286b0 tipo=1 visible=1 expuesta=0 geo=800x800+0+0 pantalla= titulo=ORION Desktop
+orion-shell:   win=0x5f093272e640 tipo=1 visible=1 expuesta=0 geo=800x28+0+0 pantalla= titulo=ORION Top Bar
+orion-shell:   win=0x5f093276c370 tipo=1 visible=1 expuesta=0 geo=800x56+0+0 pantalla= titulo=ORION Dock
+orion-shell:   win=0x5f093275ac20 tipo=1 visible=0 expuesta=0 geo=800x800+0+0 pantalla= titulo=ORION Overlay
+orion-shell:   win=0x5f09328af7f0 tipo=1 visible=0 expuesta=0 geo=270x1+0+0 pantalla= titulo=ORION Toast
+orion-shell:   win=0x5f09328b9610 tipo=1 visible=0 expuesta=0 geo=800x800+0+0 pantalla= titulo=ORION Lock Screen
+orion-shell:   pantalla primaria= geo=800x800 dpr=1.00
+orion-shell: modo captura en /var/log/orion-t6-shots
+orion layerv1: anchors=0 size=800x800 resolved=15 exclusive=-1 keyboard=0
+orion layerv1: anchors=13 size=800x28 resolved=13 exclusive=28 keyboard=0
+orion layerv1: anchors=14 size=800x56 resolved=14 exclusive=56 keyboard=0
+orion layerv1: anchors=0 size=800x800 resolved=15 exclusive=-1 keyboard=1
+orion layerv1: anchors=10 size=270x1 resolved=10 exclusive=0 keyboard=0
+orion layerv1: anchors=0 size=800x800 resolved=15 exclusive=-1 keyboard=1
+qrc:/qt/qml/Orion/Shell/LockScreen.qml:19:5: QML QQuickImage: Cannot open: file:///usr/share/orion/assets/wallpapers/ORION_OS_Wallpaper_Base.svg
+qrc:/qt/qml/Orion/Shell/Main.qml:188:9: QML QQuickImage: Cannot open: file:///usr/share/orion/assets/wallpapers/ORION_OS_Wallpaper_Base.svg
+qrc:/qt/qml/Orion/Shell/OrionIcon.qml:20:5: QML QQuickImage: Cannot open: file:///usr/share/orion/assets/logos/ORION_Simbolo.svg
+orion-shell: captura /var/log/orion-t6-shots/01-escritorio-orion-desktop.png 800x800 guardada=1
+orion-shell: captura /var/log/orion-t6-shots/01-escritorio-orion-top-bar.png 800x28 guardada=1
+orion-shell: captura /var/log/orion-t6-shots/01-escritorio-orion-dock.png 800x56 guardada=1
+orion-shell: captura /var/log/orion-t6-shots/02-menu-orion-orion-desktop.png 800x800 guardada=1
+orion-shell: captura /var/log/orion-t6-shots/02-menu-orion-orion-top-bar.png 800x28 guardada=1
+orion-shell: captura /var/log/orion-t6-shots/02-menu-orion-orion-dock.png 800x56 guardada=1
+orion-shell: captura /var/log/orion-t6-shots/02-menu-orion-orion-overlay.png 800x800 guardada=1
+orion-shell: a los 3s: 6 ventana(s) de nivel superior
+orion-shell:   win=0x5f09327286b0 tipo=1 visible=1 expuesta=1 geo=800x800+0+0 pantalla= titulo=ORION Desktop
+orion-shell:   win=0x5f093272e640 tipo=1 visible=1 expuesta=1 geo=800x28+0+0 pantalla= titulo=ORION Top Bar
+orion-shell:   win=0x5f093276c370 tipo=1 visible=1 expuesta=1 geo=800x56+0+0 pantalla= titulo=ORION Dock
+orion-shell:   win=0x5f093275ac20 tipo=1 visible=1 expuesta=1 geo=800x800+0+0 pantalla= titulo=ORION Overlay
+orion-shell:   win=0x5f09328af7f0 tipo=1 visible=0 expuesta=0 geo=270x1+0+0 pantalla= titulo=ORION Toast
+orion-shell:   win=0x5f09328b9610 tipo=1 visible=0 expuesta=0 geo=800x800+0+0 pantalla= titulo=ORION Lock Screen
+orion-shell:   pantalla primaria= geo=800x800 dpr=1.00
+orion-shell: captura /var/log/orion-t6-shots/03-controles-rapidos-orion-desktop.png 800x800 guardada=1
+orion-shell: captura /var/log/orion-t6-shots/03-controles-rapidos-orion-top-bar.png 800x28 guardada=1
+orion-shell: captura /var/log/orion-t6-shots/03-controles-rapidos-orion-dock.png 800x56 guardada=1
+orion-shell: captura /var/log/orion-t6-shots/03-controles-rapidos-orion-overlay.png 800x800 guardada=1
+orion-shell: captura /var/log/orion-t6-shots/04-menu-sesion-orion-desktop.png 800x800 guardada=1
+orion-shell: captura /var/log/orion-t6-shots/04-menu-sesion-orion-top-bar.png 800x28 guardada=1
+orion-shell: captura /var/log/orion-t6-shots/04-menu-sesion-orion-dock.png 800x56 guardada=1
+orion-shell: captura /var/log/orion-t6-shots/04-menu-sesion-orion-overlay.png 800x800 guardada=1
+orion-shell: captura /var/log/orion-t6-shots/05-escritorios-orion-desktop.png 800x800 guardada=1
+orion-shell: captura /var/log/orion-t6-shots/05-escritorios-orion-top-bar.png 800x28 guardada=1
+orion-shell: captura /var/log/orion-t6-shots/05-escritorios-orion-dock.png 800x56 guardada=1
+orion-shell: captura /var/log/orion-t6-shots/05-escritorios-orion-overlay.png 800x800 guardada=1
+orion-shell: captura: escritorio siguiente ok=0 estado=sin compositor
+orion-shell: captura /var/log/orion-t6-shots/07-configuracion-orion-desktop.png 800x800 guardada=1
+orion-shell: captura /var/log/orion-t6-shots/07-configuracion-orion-top-bar.png 800x28 guardada=1
+orion-shell: captura /var/log/orion-t6-shots/07-configuracion-orion-dock.png 800x56 guardada=1
+orion-shell: captura /var/log/orion-t6-shots/07-configuracion-orion-overlay.png 800x800 guardada=1
+orion-shell: captura /var/log/orion-t6-shots/06-escritorio-siguiente-orion-desktop.png 800x800 guardada=1
+orion-shell: captura /var/log/orion-t6-shots/06-escritorio-siguiente-orion-top-bar.png 800x28 guardada=1
+orion-shell: captura /var/log/orion-t6-shots/06-escritorio-siguiente-orion-dock.png 800x56 guardada=1
+orion-shell: captura /var/log/orion-t6-shots/06-escritorio-siguiente-orion-overlay.png 800x800 guardada=1
+SHOT_EXIT=0
+SHOT_FILES=27
+total 384
+-rw-r--r-- 1 orion orion  4442 Dec  8 02:05 01-escritorio-orion-desktop.png
+-rw-r--r-- 1 orion orion  2278 Dec  8 02:05 01-escritorio-orion-dock.png
+-rw-r--r-- 1 orion orion  5723 Dec  8 02:05 01-escritorio-orion-top-bar.png
+-rw-r--r-- 1 orion orion  4442 Dec  8 02:05 02-menu-orion-orion-desktop.png
+-rw-r--r-- 1 orion orion  2278 Dec  8 02:05 02-menu-orion-orion-dock.png
+-rw-r--r-- 1 orion orion 67344 Dec  8 02:05 02-menu-orion-orion-overlay.png
+-rw-r--r-- 1 orion orion  5723 Dec  8 02:05 02-menu-orion-orion-top-bar.png
+-rw-r--r-- 1 orion orion  4442 Dec  8 02:05 03-controles-rapidos-orion-desktop.png
+-rw-r--r-- 1 orion orion  2278 Dec  8 02:05 03-controles-rapidos-orion-dock.png
+-rw-r--r-- 1 orion orion 33006 Dec  8 02:05 03-controles-rapidos-orion-overlay.png
+-rw-r--r-- 1 orion orion  5723 Dec  8 02:05 03-controles-rapidos-orion-top-bar.png
+-rw-r--r-- 1 orion orion  4442 Dec  8 02:05 04-menu-sesion-orion-desktop.png
+-rw-r--r-- 1 orion orion  2278 Dec  8 02:05 04-menu-sesion-orion-dock.png
+-rw-r--r-- 1 orion orion 23897 Dec  8 02:05 04-menu-sesion-orion-overlay.png
+-rw-r--r-- 1 orion orion  5723 Dec  8 02:05 04-menu-sesion-orion-top-bar.png
+-rw-r--r-- 1 orion orion  4442 Dec  8 02:05 05-escritorios-orion-desktop.png
+-rw-r--r-- 1 orion orion  2278 Dec  8 02:05 05-escritorios-orion-dock.png
+-rw-r--r-- 1 orion orion 17716 Dec  8 02:05 05-escritorios-orion-overlay.png
+-rw-r--r-- 1 orion orion  5723 Dec  8 02:05 05-escritorios-orion-top-bar.png
+-rw-r--r-- 1 orion orion  4442 Dec  8 02:05 06-escritorio-siguiente-orion-desktop.png
+-rw-r--r-- 1 orion orion  2278 Dec  8 02:05 06-escritorio-siguiente-orion-dock.png
+-rw-r--r-- 1 orion orion 48788 Dec  8 02:05 06-escritorio-siguiente-orion-overlay.png
+-rw-r--r-- 1 orion orion  5723 Dec  8 02:05 06-escritorio-siguiente-orion-top-bar.png
+-rw-r--r-- 1 orion orion  4442 Dec  8 02:05 07-configuracion-orion-desktop.png
+-rw-r--r-- 1 orion orion  2278 Dec  8 02:05 07-configuracion-orion-dock.png
+-rw-r--r-- 1 orion orion 48788 Dec  8 02:05 07-configuracion-orion-overlay.png
+-rw-r--r-- 1 orion orion  5723 Dec  8 02:05 07-configuracion-orion-top-bar.png
+
+== 7. fuentes que el render realmente uso (fc-match desde el usuario de sesion) ==
+Inter-Regular.otf: "Inter" "Regular"
+Inter-Regular.otf: "Inter" "Regular"
+
+== 8. veredicto ==
+VERDICT_SANS_FAMILY=Inter
+VERDICT_INTER_FILE=/usr/share/fonts/opentype/inter/Inter-Regular.otf
+T6_VERDICT=OK
+T6=DONE

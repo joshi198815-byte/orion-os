@@ -126,7 +126,7 @@ el encabezado en vez de mantener una suma que no cierra.
 | 12 | Cierre de sesión | IMPLEMENTADO Y VERIFICADO | `SessionManager::logout()` con allowlist de verbos |
 | 13 | Reinicio y apagado | IMPLEMENTADO Y VERIFICADO | `reboot()`/`powerOff()` por la misma allowlist, error real en UI |
 | 14 | Resolución y escalado | IMPLEMENTADO Y VERIFICADO | `Theme.qml` (`uiScale` 0.75–1.6) con tabla medida 1280x800/1024x768/1920x1080/640x480 |
-| 15 | Identidad visual | IMPLEMENTADO Y VERIFICADO | 8 componentes `Orion*` + `test_design_system.py`; deuda: fuente Inter no empaquetada y `QtQuick.Controls` sin hoja propia |
+| 15 | Identidad visual | IMPLEMENTADO Y VERIFICADO | 8 componentes `Orion*` + `test_design_system.py`; T6 (2026-12-08) cierra la deuda tipográfica: `fonts-inter` ya estaba en el manifiesto y la regla `60-orion-inter.conf` la vuelve familia por defecto (`fc-match sans-serif` → Inter), `OrionButton.qml`/`OrionSliderRow` pintan los controles que dependían del estilo y `main.cpp` fija `QT_QUICK_CONTROLS_STYLE=Basic`. Evidencia: `docs/evidence/desktop-mvp/t6-fuente/` |
 
 ---
 
@@ -202,7 +202,7 @@ B1 no se reprodujo en esta corrida (`session=UP_POR_MARCAS` hasta el veredicto).
 | ID | Tarea | Depende de | Verificación |
 |---|---|---|---|
 | T5 | Reglas polkit para `timedatectl`/`hostnamectl` en el grupo administrador (deuda declarada del §10) | Nada | **HECHO 2026-12-08**: `polkitd` en `packages-graphical.txt` + regla `50-orion-settings.rules` por grupo `sudo`/`wheel`. In-guest: `SET_TIMEZONE=OK` / `SET_HOSTNAME=OK` / `SET_NTP=OK`, `FUERA_GRUPO=BLOQUEADO`, y las reglas de diagnóstico midieron `ATRIBUTO_Local=NO` / `ATRIBUTO_Active=NO` / `ATRIBUTO_Session=NO` (`docs/evidence/desktop-mvp/t2-t5/guest-t5.txt`). El criterio `local && active` resultó inviable: la sesión del escritorio no es una sesión de logind con asiento |
-| T6 | Empaquetado de la fuente Inter + hoja de estilo `QtQuick.Controls` ORION | Nada | `test_design_system.py` extendido; captura con Inter aplicada |
+| T6 | Empaquetado de la fuente Inter + hoja de estilo `QtQuick.Controls` ORION | Nada | **HECHO 2026-12-08**: el paquete `fonts-inter` ya estaba en `packages-graphical.txt` — la deuda real era que fontconfig no lo promovía; nueva regla `platform/system-base/config/fontconfig/60-orion-inter.conf` + paso de instalación en `build-base-image.sh`; `OrionButton.qml` nuevo y `OrionSliderRow` pintan lo que el estilo decidía; `QT_QUICK_CONTROLS_STYLE=Basic` fijado en `main.cpp`; `test_design_system.py` de 9 a 16 tests |
 | T7 | Servicio `orion-hardware` real (batería/brillo/sensores) sustituyendo la lectura directa de sysfs | T4 | Unidad systemd + D-Bus con test |
 | T8 | **ISO instalable** (`xorriso`/`live-build` sobre la imagen ya validada) | T2 (sesión estable) | Arranque desde ISO en QEMU y `e2e-install.sh` completo |
 | T9 | Recuperación/rollback del instalador (snapshot del rootfs previo) | T8 | Instalación → modificación → rollback verificado |
