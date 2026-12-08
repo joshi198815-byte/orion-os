@@ -68,7 +68,7 @@ Errores de `SetBrightness`:
 ```bash
 bash tools/build/build-hardware-service.sh     # build + 39 checks → RESULTADO=PASS
 bash tools/testing/t7-verify.sh                # corrida in-guest (stage + QEMU + evidencia)
-python -m pytest tests/unit/test_desktop_mvp.py -q   # 29 tests, incl. instalación en la imagen
+python -m pytest tests/unit/test_desktop_mvp.py   # 29 tests, incl. instalación en la imagen
 ```
 
 Evidencia: `docs/evidence/desktop-mvp/t7-hardware/guest-t7.txt`.
