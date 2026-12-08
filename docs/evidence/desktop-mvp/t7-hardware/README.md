@@ -4,7 +4,8 @@ Corrida del 2026-12-08 sobre la imagen del laboratorio (`/var/tmp/orion-lab/runt
 `systemd.unit=multi-user.target`, QEMU q35/TGC). Insumos:
 
 - `guest-t7.txt` — informe literal de la sonda (`tools/testing/t7-guest-hardware.sh`).
-- `serial-t7.log` — serial completo del arranque.
+- `serial-t7.log` — serial completo del arranque (no versionado: `*.log` está en
+  `.gitignore`; se regenera con el runner y queda en `docs/evidence/desktop-mvp/t7-hardware/`).
 - Runner: `tools/testing/t7-verify.sh` (compila el servicio en el host, lo stagea en la
   imagen con la unidad y la política D-Bus, arranca QEMU y extrae la evidencia por `debugfs`).
 
