@@ -477,7 +477,31 @@ brightnessctl set 40% → rc=1 "Can't modify brightness: Permission denied"
 
 Sin `/sys/class/backlight/*` no hay lectura ni escritura que medir; el veredicto
 `T4_VERDICT` cubre audio. Cerrar brillo exige un guest con `acpi_video`/`amdgpu_bl0`
-o un `leds` de teclado real (T7: servicio `orion-hardware`).
+o un `leds` de teclado real.
+
+**T7 — la lectura directa de sysfs ya no existe (entrega 2026-12-08).** Batería,
+brillo y sensores salen de un único proceso, `orion-hardware`
+(`services/hardware/orion-hardware/`), publicado en el bus de sistema como
+`org.orion.Hardware1` (`/org/orion/Hardware1`). El shell
+(`src/systemstatus.cpp`) consulta propiedades D-Bus y sólo cae a sysfs si el
+servicio no responde (`hardwareSource="sysfs"`); sin nodos tampoco inventa: publica
+`batteryReason`/`brightnessReason` y `OrionSliderRow.qml` muestra *"no disponible"*
+en vez de un porcentaje. In-guest el servicio queda `active` y el brillo responde:
+
+```
+SYSTEMCTL_IS_ACTIVE=active
+PROP BrightnessAvailable rc=0 -> b false
+PROP BrightnessReason    rc=0 -> s "sin /sys/class/backlight (QEMU no expone backlight)"
+PROP BatteryAvailable    rc=0 -> b false
+PROP BatteryReason       rc=0 -> s "sin /sys/class/power_supply (equipo sin bateria)"
+SET_AS_ORION=Call failed: sin /sys/class/backlight (QEMU no expone backlight)
+T7_VERDICT=SERVICE_OK
+```
+
+El límite de brillo **no se movió**: sigue siendo del laboratorio (QEMU no expone
+`/sys/class/backlight`), pero ahora hay un solo lugar donde medirlo y el motivo es
+literal en el bus. Evidencia: `docs/evidence/desktop-mvp/t7-hardware/guest-t7.txt`;
+diseño en `docs/desktop/orion-hardware-service.md`.
 
 ## 10. Configuración del sistema — IMPLEMENTADO (entrega 2026-12-07)
 

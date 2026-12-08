@@ -430,3 +430,46 @@ script compara contra el sha prístino registrado (30/11), no contra el build nu
 brillo explícito y se reescribe el bloqueo nº2; `ORION-AUTONOMOUS-MISSION.md` marca
 T4 como HECHO (audio), actualiza B2 y deja T2 como próxima tarea.
 
+
+## T7 — servicio `orion-hardware` (2026-12-08)
+
+**Decisión.** El hardware deja de leerse desde la UI. `SystemStatus` abría
+`/sys/class/power_supply` y `/sys/class/backlight` en el proceso del shell: cualquier
+cambio de permisos, de caché o de política quedaba repartido entre QML, C++ y la regla
+udev. Ahora hay un proceso dueño (`services/hardware/orion-hardware/`) que publica
+`org.orion.Hardware1` en el bus de **sistema**; el shell lo consulta y sólo cae a sysfs
+si no responde (`hardwareSource="sysfs"`).
+
+**Contrato.** Propiedades `BatteryAvailable/Percentage/State/Reason`,
+`BrightnessAvailable/Percent/Reason`, `BacklightDevice`, `Sensors`, `LastError`;
+métodos `Refresh`, `SetBrightness` (error tipado `InvalidValue` / `Unavailable` /
+`PermissionDenied`), `SensorNames`, `Summary`. Nada de relleno: sin dispositivo,
+`Available=false` + motivo literal.
+
+**Permisos.** `orion-hardware.service` corre como `orion:video` con
+`ProtectSystem=strict` y `ReadWritePaths=/sys/class/backlight` (la regla udev de T4 ya
+deja el nodo en el grupo). La política `org.orion.Hardware1.conf` abre lectura a todo
+usuario local y limita `SetBrightness` al grupo `video` y a root — ojo: con un
+`policy context="default"` explícito, root pierde los miembros no listados y hay que
+habilitarlo a mano (fue el primer `Access denied` de la corrida).
+
+**Tests.** `tests/cpp/test_hardware_service.cpp` (39 checks) contra un sysfs falso en
+`QTemporaryDir` + bus privado: batería presente/ausente (`type=Mains` no cuenta),
+brillo disponible/ausente, rangos rechazados sin tocar el nodo, escritura 40 % → `400`
+con `max=1000`, sensores `miliC → C`, y `Properties.Get` por D-Bus (la respuesta llega
+envuelta en `QDBusVariant`: desenvolverla fue el bug que hacía fallar las 3
+comprobaciones de bus). `RESULTADO=PASS`, `CHECKS=39 FALLOS=0`.
+
+**In-guest.** `tools/testing/t7-verify.sh` compila en el host, stagea binario + unidad
++ política en la imagen, arranca QEMU a `multi-user.target` y extrae
+`/var/log/orion-t7.txt`. Resultado: `SYSTEMCTL_IS_ACTIVE=active`,
+`org.orion.Hardware1 534 orion-hardware orion :1.3 orion-hardware.service`,
+`PROP BrightnessAvailable -> b false`,
+`PROP BrightnessReason -> s "sin /sys/class/backlight (QEMU no expone backlight)"`,
+`SET_OUT_OF_RANGE=Call failed: porcentaje fuera de rango: 250 (se acepta 0..100)`,
+`T7_VERDICT=SERVICE_OK`. El brillo sigue sin poder medirse en QEMU: T7 cierra el
+*contrato* y el *lugar único* para medirlo, no el límite del laboratorio.
+
+**Docs.** `docs/desktop/orion-hardware-service.md` (contrato + permisos + consumo),
+`docs/evidence/desktop-mvp/t7-hardware/` (informe literal + serial), §9 de
+`DESKTOP-MVP-STATUS.md` y fila T7 de la misión.
