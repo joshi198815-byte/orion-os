@@ -1,0 +1,31 @@
+[Unit]
+Description=ORION OS hardware state service (battery, brightness, sensors)
+Documentation=file:///usr/share/doc/orion/T7-HARDWARE-SERVICE.md
+# Se necesita el bus de sistema y los nodos de sysfs ya poblados por udev: sin
+# udev-settle el servicio puede arrancar antes de que exista /sys/class/backlight
+# y publicar Available=false de forma transitoria.
+After=dbus.service systemd-udev-settle.service
+Wants=dbus.service systemd-udev-settle.service
+ConditionPathExists=/sys/class/power_supply
+
+[Service]
+Type=simple
+# Sin privilegios de root: la regla udev 90-orion-backlight.rules deja el nodo de
+# backlight en el grupo video (0664), y bateria/hwmon son legibles en 0444.
+User=orion
+Group=video
+SupplementaryGroups=video
+ExecStart=/usr/bin/orion-hardware
+Restart=on-failure
+RestartSec=3
+# Solo necesita leer sysfs y hablar por el socket del bus de sistema.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+# Sin esto ProtectSystem=strict deja sysfs de solo lectura; la escritura de
+# brillo ocurre sobre /sys/class/backlight/*/brightness.
+ReadWritePaths=/sys/class/backlight
+
+[Install]
+WantedBy=multi-user.target

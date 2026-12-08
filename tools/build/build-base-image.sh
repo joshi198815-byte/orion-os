@@ -205,6 +205,42 @@ ln -sfn /usr/lib/systemd/system/orion-session@.service \
     "${ORION_ROOTFS}/etc/systemd/system/multi-user.target.wants/orion-session@orion.service"
 log "unidades de sesion: $(ls -1 "${ORION_ROOTFS}/usr/lib/systemd/system/" | grep -c '^orion-' || true) orion-* + wants de sesion"
 
+# --- servicio orion-hardware (T7) -------------------------------------------
+# Unico proceso que lee/escribe bateria, brillo y sensores. El shell deja de
+# tocar sysfs de forma directa: consulta org.orion.Hardware1 en el bus de
+# sistema (desktop/shell/orion-shell/src/systemstatus.cpp).
+#
+# El binario se compila en el HOST (no en el chroot: ahi no hay cmake ni Qt6 y
+# el build cruzado seria otra variable). Si falta cmake o Qt6 se instala igual
+# la unidad + la politica D-Bus y se avisa: el servicio queda sin binario y el
+# shell cae al fallback sysfs documentado, sin inventar datos.
+step "servicio orion-hardware (T7)"
+ORION_HW_SRC="${ORION_ROOT_DIR}/services/hardware/orion-hardware"
+ORION_HW_BUILD="${ORION_ROOT_DIR}/out/orion-hardware-build"
+if command -v cmake >/dev/null 2>&1; then
+  rm -rf "$ORION_HW_BUILD"
+  if cmake -S "$ORION_HW_SRC" -B "$ORION_HW_BUILD" -DCMAKE_BUILD_TYPE=Release \
+        >/dev/null 2>&1 && cmake --build "$ORION_HW_BUILD" -j"$(nproc)" >/dev/null 2>&1; then
+    install -d -m 0755 "${ORION_ROOTFS}/usr/bin"
+    install -m 0755 "$ORION_HW_BUILD/orion-hardware" "${ORION_ROOTFS}/usr/bin/orion-hardware"
+    log "orion-hardware: binario instalado en el rootfs"
+  else
+    log "aviso: orion-hardware no compilo; el shell usara el fallback sysfs"
+  fi
+else
+  log "aviso: cmake ausente en el host; orion-hardware no se compila (fallback sysfs)"
+fi
+install -m 0644 "${ORION_HW_SRC}/data/orion-hardware.service" \
+  "${ORION_ROOTFS}/usr/lib/systemd/system/orion-hardware.service"
+install -d -m 0755 "${ORION_ROOTFS}/usr/share/dbus-1/system.d"
+install -m 0644 "${ORION_HW_SRC}/data/org.orion.Hardware1.conf" \
+  "${ORION_ROOTFS}/usr/share/dbus-1/system.d/org.orion.Hardware1.conf"
+# Habilitacion determinista (en chroot no corre systemd): equivale a
+# `systemctl enable orion-hardware.service`.
+ln -sfn /usr/lib/systemd/system/orion-hardware.service \
+  "${ORION_ROOTFS}/etc/systemd/system/multi-user.target.wants/orion-hardware.service"
+log "orion-hardware: unidad + politica D-Bus + wants de multi-user.target"
+
 # --- audio de sesion (T4) ----------------------------------------------------
 # El control rápido (SystemStatus::probeAudio) ejecuta `wpctl get-volume` /
 # `pactl get-sink-volume`, que hablan con el *user manager* del usuario por
