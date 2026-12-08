@@ -462,15 +462,33 @@ fi
 
 # Un DESKTOP=PASS sobre un fotograma congelado no vale si la sesion cayo a
 # consola: el ultimo frame queda en pantalla aunque no haya compositor vivo.
+#
+# T2 (2026-12-08): el prompt "orion login:" NO es evidencia de caida. Lo imprime
+# serial-getty@ttyS0, que arranca en todo boot (serial-c.log:761-762) y comparte
+# el puerto donde la sonda escribe sus marcas (serial-c.log:778). La version
+# anterior marcaba DOWN al ver ese prompt sin marcas P5, de modo que una corrida
+# sin la sonda P5 -- o con la sonda fallada -- se reportaba como "el guest volvio
+# a fbcon", cosa que el serial desmentia: en la corrida DOWN de 2026-12-01 no
+# habia una sola linea de parada de orion-session (P5-ESCRITORIOS-VIRTUALES §5).
+# Ahora DOWN exige evidencia POSITIVA de parada; sin parada y con evidencia de
+# arranque la sesion se reporta UP.
 SESSION_VERDICT=UP
-if grep -aq 'orion login:' "$SER" 2>/dev/null; then
-  # El prompt de getty puede venir de un arranque anterior en el mismo serial:
-  # si la sonda P5 dejo sus marcas, la sesion grafica existio de verdad.
-  if grep -aq 'P5MARK selector_open' "$SER" 2>/dev/null; then
-    SESSION_VERDICT=UP_POR_MARCAS
-  else
-    SESSION_VERDICT=DOWN
-  fi
+SESSION_START=$(grep -ac 'Started orion-session@' "$SER" 2>/dev/null || true)
+SESSION_STOP=$(grep -acE 'Stopped .*orion-session|orion-session[^ ]*\.service: (Failed|Stopped)|Failed to start orion-session|Stopped target graphical' "$SER" 2>/dev/null || true)
+SESSION_LOGIN=$(grep -ac 'orion login:' "$SER" 2>/dev/null || true)
+say "  sesion en el serial: start=${SESSION_START:-0} stop=${SESSION_STOP:-0} getty=${SESSION_LOGIN:-0}"
+if [ "${SESSION_STOP:-0}" -gt 0 ]; then
+  # Parada explicita de la unidad de sesion: la caida es real.
+  SESSION_VERDICT=DOWN
+elif grep -aq 'P5MARK selector_open' "$SER" 2>/dev/null \
+  || grep -aq 'P6MARK windows_tracked' "$SER" 2>/dev/null; then
+  # Marcas que solo puede escribir una sonda con el compositor vivo.
+  SESSION_VERDICT=UP_POR_MARCAS
+elif [ "${SESSION_START:-0}" -gt 0 ]; then
+  # Arranco la sesion y nada la detuvo: viva, aunque la sonda no haya marcado.
+  SESSION_VERDICT=UP_POR_SERVICIO
+else
+  SESSION_VERDICT=DOWN
 fi
 # El frame base se captura SIN puntero encima, y el Dock se auto-oculta: no
 # puede probar la deuda del §2 (Dock reflejando ventanas reales). Esa prueba es

@@ -656,5 +656,38 @@ class MonitorStaticTests(unittest.TestCase):
             self.assertIn(state, body)
 
 
+# --- desktop-prove: veredicto de sesion (T2) -------------------------------
+PROVE = LAB_DIR / "desktop-prove.sh"
+
+
+class ProveSessionVerdictStaticTests(unittest.TestCase):
+    """T2: el veredicto de sesion no puede confundir el getty con una caida.
+
+    El prompt `orion login:` lo imprime `serial-getty@ttyS0` en todo arranque y
+    comparte el puerto del serial con las marcas de las sondas
+    (`docs/evidence/desktop-mvp/p6-dock/in-guest/serial-c.log:761` y `:778`). La
+    version anterior marcaba `SESSION=DOWN` al ver ese prompt sin marcas P5, así
+    que una corrida sin sonda P5 se reportaba como "el guest volvió a fbcon".
+    """
+
+    def setUp(self):
+        if not PROVE.is_file():
+            self.fail("falta tools/lab/desktop-prove.sh")
+        self.body = read(PROVE)
+
+    def test_down_exige_parada_real(self):
+        self.assertIn("SESSION_STOP", self.body)
+        self.assertIn("Stopped .*orion-session", self.body)
+        # El prompt de getty no puede decidir el veredicto por sí solo.
+        self.assertNotIn("if grep -aq 'orion login:' \"$SER\"", self.body)
+        self.assertIn("SESSION_VERDICT=UP_POR_SERVICIO", self.body)
+
+    def test_cuenta_arranque_y_parada(self):
+        self.assertIn("Started orion-session@", self.body)
+        self.assertIn("SESSION_START", self.body)
+        # La evidencia del serial se reporta con sus tres números.
+        self.assertIn("start=${SESSION_START:-0} stop=${SESSION_STOP:-0}", self.body)
+
+
 if __name__ == "__main__":
     unittest.main()
