@@ -533,6 +533,43 @@ class PackagesTests(unittest.TestCase):
         build = read(REPO / "tools" / "build" / "build-base-image.sh")
         self.assertIn("90-orion-backlight.rules", build)
 
+    def test_regla_polkit_de_configuracion_instalada(self):
+        """T5: Settings cambia hora/hostname sin autenticación interactiva.
+
+        `SettingsPanel` llama a `org.freedesktop.timedate1` y
+        `org.freedesktop.hostname1`; sus políticas de serie son `auth_admin` y la
+        sesión ORION no tiene agente polkit, así que la llamada D-Bus moría con
+        "Interactive authentication required" (deuda §10 del STATUS).
+        """
+        rule = (REPO / "platform" / "system-base" / "config" / "polkit"
+                / "50-orion-settings.rules")
+        self.assertTrue(rule.is_file(), "falta la regla polkit de configuración")
+        text = read(rule)
+        for action in ("org.freedesktop.timedate1.set-timezone",
+                       "org.freedesktop.timedate1.set-ntp",
+                       "org.freedesktop.hostname1.set-hostname"):
+            self.assertIn(action, text, f"la regla no cubre {action}")
+        # El grupo de administración de la imagen es `sudo` (Debian/Ubuntu), no
+        # `wheel`: la regla tiene que aceptar el que existe de verdad.
+        self.assertIn('isInGroup("sudo")', text)
+        self.assertIn('isInGroup("wheel")', text)
+        self.assertIn("polkit.Result.YES", text)
+        # T5 (2026-12-08): el criterio es SOLO grupo. La sesión de escritorio de
+        # la imagen no es `local`/`active` para polkit (sesión 1 con seat vacío,
+        # ControlGroup vacío y Type=unspecified; medido in-guest en
+        # docs/evidence/desktop-mvp/t2-t5/guest-t5.txt), así que exigir sesión
+        # niega también el camino legítimo del panel. Si alguien vuelve a atar
+        # la regla a una sesión, este test lo tiene que frenar.
+        self.assertNotIn("subject.local", text)
+        self.assertNotIn("subject.active", text)
+        self.assertIn("grupo administrador", text)
+        # Instalación en la imagen y demonio que evalúa la regla.
+        build = read(REPO / "tools" / "build" / "build-base-image.sh")
+        self.assertIn("50-orion-settings.rules", build)
+        self.assertIn("/etc/polkit-1/rules.d", build)
+        self.assertIn("polkitd", read(REPO / "platform" / "system-base" / "config"
+                                      / "packages-graphical.txt"))
+
 
 if __name__ == "__main__":
     unittest.main()

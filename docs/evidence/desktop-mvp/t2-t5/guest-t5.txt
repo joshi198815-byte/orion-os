@@ -1,0 +1,49 @@
+start utc=2026-12-08T01:33:31Z
+rule=PRESENTE lines=75
+rule_criterio=if (!subject.isInGroup("sudo") && !subject.isInGroup("wheel")) {|
+diag_rule=PRESENTE diag_policy=PRESENTE
+rules_etc=49-orion-t5-diag.rules,50-orion-settings.rules,
+polkit_user=polkitd privtmp=yes
+polkit_version=pkaction version 127
+admin_user=orion groups=orion,adm,sudo,audio,video,input,render
+[!p]104\[0m[?7h[1G[0J[6n[32766;32766H[6nT5MARK timedated=active hostnamed=active
+orion login: T5MARK polkit_activo=active
+procesos_admin=(sd-pam),dbus-daemon,pipewire,pipewire-pulse,systemd,wireplumber,
+session 1 uid=1000 active=yes remote=no seat=none type=unspecified service=systemd-user cg=none
+shell_pid=AUSENTE kwin_pid=AUSENTE
+sesion_real=AUSENTE cgroup=none origen=user-manager
+session_probe=proceso_del_usuario (sin sesion de logind del escritorio)
+diag_lineas=8
+ATRIBUTO_Local=NO
+detalle_local=diag_local exit=1 Not authorized.
+ATRIBUTO_Active=NO
+detalle_active=diag_active exit=1 Not authorized.
+ATRIBUTO_Group=SI
+detalle_group=diag_group exit=0 polkit.result=yes
+ATRIBUTO_Seat=NO
+detalle_seat=diag_seat exit=1 Not authorized.
+ATRIBUTO_Session=NO
+detalle_session=diag_session exit=1 Not authorized.
+detalle_pkcheck_tz=pkcheck_set_timezone exit=0 polkit.result=yes
+detalle_pkcheck_host=pkcheck_set_hostname exit=0 polkit.result=yes
+detalle_self_cgroup=self_cgroup=0::/system.slice/orion-t5.service|
+modo_funcional=proceso_sin_sesion
+real_tz=pid=- moved=no out=rc=0
+timezone_after=Asia/Tokyo
+SET_TIMEZONE=OK
+real_host=pid=- moved=no out=rc=0
+hostname_after=orion-t5-probe
+SET_HOSTNAME=OK
+real_ntp=pid=- moved=no out=rc=0
+ntp_after=no
+SET_NTP=OK
+sin_sesion_out= rc=0
+SIN_SESION=PERMITIDO (tradeoff del criterio solo-grupo: el grupo sudo ya equivale a root)
+probe_user=t5probe groups=t5probe
+fuera_grupo_tz=pid=- moved=no out=Failed to set time zone: Access denied as the requested operation requires interactive authentication. However, interactive authentication has not been enabled by the calling program.|rc=1
+fuera_grupo_sin_sesion=Failed to set time zone: Access denied as the requested operation requires interactive authentication. However, interactive authentication has not been enabled by the calling program.
+fuera_grupo_timezone=America/Bogota
+FUERA_GRUPO=BLOQUEADO
+journal_polkit=
+restore tz=Etc/UTC host=orion ntp=yes
+done

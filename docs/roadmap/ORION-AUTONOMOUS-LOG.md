@@ -5,7 +5,89 @@ los próximos pasos. No se anotan planes sin evidencia.
 
 ---
 
+## 2026-12-08 · T5 · Regla polkit medida in-guest: el criterio `local && active` era inviable
+
+**Tarea.** Cerrar la deuda del §10 (Settings cambia zona horaria, NTP y hostname
+sin autenticación interactiva). La corrida anterior dejaba `SET_TIMEZONE=FAIL` y
+`SET_HOSTNAME=FAIL` con una sonda que medía con `su` —es decir, con una sesión de
+logind distinta de la del escritorio— y una regla que exigía
+`subject.local && subject.active`.
+
+**Diagnóstico (medido, no supuesto).** `polkitd` 127 no tiene `--debug` (la
+primera instrumentación dejó `polkit.service` fallando en bucle:
+`Error parsing options: Unknown option --debug`). Se instrumentó con acciones
+propias `org.orion.t5.diag.*` (`tools/testing/t5-polkit-diag.{policy,rules}`),
+donde `pkcheck` exit 0 significa "el atributo se cumple":
+
+```
+session 1 uid=1000 active=yes remote=no seat=none type=unspecified service=systemd-user cg=none
+ATRIBUTO_Local=NO     ATRIBUTO_Active=NO    ATRIBUTO_Group=SI
+ATRIBUTO_Seat=NO      ATRIBUTO_Session=NO
+```
+
+La sesión del escritorio **no es una sesión de logind con asiento**: `Seat`
+vacío, `ControlGroup` vacío, `Type=unspecified`, `subject.session` falso. Con ese
+dato, `subject.local`/`subject.active` son falsos en el camino real del panel: la
+regla anterior negaba todo (no sólo la sonda) y aun así habría negado también a
+un `ssh` de un administrador. El método anterior estaba mal por dos lados, no por
+uno.
+
+**Decisión.** La regla pasa a **solo grupo administrador** (`sudo`/`wheel`), con
+el tradeoff escrito en su encabezado (`50-orion-settings.rules`): el grupo `sudo`
+ya equivale a root, `sshd` no está en la imagen base (`packages-optional.txt`,
+deshabilitado en Fase 2) y no existe agente polkit para autenticación
+interactiva. Arreglar la sesión para que sea `seat0` es cambio de arranque de
+sesión → queda como deuda estructural (T2/T7), no se toca acá.
+
+**Resultado in-guest** (`docs/evidence/desktop-mvp/t2-t5/guest-t5.txt`, v4,
+01:33:31Z, QEMU TCG, `systemd.unit=orion-graphical.target`):
+
+```
+SET_TIMEZONE=OK   timezone_after=Asia/Tokyo
+SET_HOSTNAME=OK   hostname_after=orion-t5-probe
+SET_NTP=OK        ntp_after=no
+FUERA_GRUPO=BLOQUEADO  (t5probe: "Access denied ... requires interactive authentication")
+FINAL: restore tz=Etc/UTC host=orion ntp=yes
+detalle_pkcheck_tz=pkcheck_set_timezone exit=0 polkit.result=yes
+```
+
+**Cadena.** `tools/testing/t5-probe-verify.sh` monta la imagen, instala la regla
+versionada + la de diagnóstico, deshabilita la sonda de T4 y corre
+`t5-guest-polkit.sh` (v3) como unidad. La v3 toma el PID de
+`orion-shell`/`kwin_wayland` y mueve el proceso de prueba al cgroup de la sesión
+real; si no hay compositor mide un proceso del usuario tal como queda hoy y lo
+declara (`session_probe=proceso_del_usuario`). Esto último es también la deuda
+T2: en esta corrida no hubo `orion-shell` ni `kwin_wayland` en el guest.
+
+**Tests.** `python3 -m unittest tests.unit.test_desktop tests.unit.test_lab` →
+`84 passed` (el test de la regla ahora falla si alguien la vuelve a atar a
+`subject.local`/`subject.active` sin arreglar la sesión).
+
+**Docs.** STATUS §10 y su tabla, MISSION T5, `docs/evidence/desktop-mvp/t2-t5/README.md`
+con la evidencia vigente y la v1 archivada como superada.
+
+## 2026-12-08 · T2 · El prompt de getty ya no se confunde con "la sesión cayó"
+
+**Tarea.** El veredicto `session=DOWN` de `tools/lab/desktop-prove.sh` se
+disparaba al ver `orion login:` en el serial, pero ese prompt lo imprime
+`serial-getty@ttyS0` en todo arranque y comparte el puerto con las marcas de las
+sondas.
+
+**Cambio.** `SESSION_VERDICT=DOWN` ahora exige evidencia **positiva** de parada
+(`Stopped …orion-session`, `Failed to start orion-session`, `Stopped target
+graphical`); con arranque y sin parada se reporta `UP_POR_SERVICIO`, y las marcas
+de sonda (`P5MARK selector_open`, `P6MARK windows_tracked`) siguen dando
+`UP_POR_MARCAS`. Se reporta `start/stop/getty` para que la evidencia sea
+auditable.
+
+**Tests.** `ProveSessionVerdictStaticTests` en `tests/unit/test_lab.py` (incluido
+en los `84 passed` del bloque anterior).
+
+---
+
 ## 2026-12-07 · T1-recaptura · T1_DOCK=CAPTURADO con dots y marca en la misma corrida
+
+
 
 **Tarea.** Recapturar el Dock con ventanas reales usando el pipeline versionado
 (`tools/lab/desktop-prove.sh`) para que el frame y la marca `P6MARK windows_tracked`

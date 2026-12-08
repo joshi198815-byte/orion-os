@@ -193,7 +193,7 @@ marca presente. Criterio de medición del frame: `tools/lab/dock-activity.py`
 veredicto genérico (2.82% vs ruido 1.72%) no distingue Dock de fondo y marca
 `DOCK_AUSENTE` sobre el mismo frame que sí tiene Dock.
 B1 no se reprodujo en esta corrida (`session=UP_POR_MARCAS` hasta el veredicto).
-| T2 | **Causa raíz del `session=DOWN`**: el guest vuelve a `fbcon` ~1 min después de arrancar la sesión, con el shell reportando sus superficies | Nada | `tools/lab/lab-units.sh` + journal del guest con el motivo (OOM, timeout de logind, kill de kwin) |
+| T2 | **Causa raíz del `session=DOWN`**: el guest vuelve a `fbcon` ~1 min después de arrancar la sesión, con el shell reportando sus superficies | Nada | **PARCIAL 2026-12-08**: veredicto corregido — `desktop-prove.sh` exigía marcas P5 para no marcar `DOWN` y confundía el prompt de `serial-getty@ttyS0` con una caída; ahora `DOWN` requiere parada positiva de `orion-session` (`UP_POR_SERVICIO` si arrancó y nadie la detuvo). Sigue abierto: en la corrida T5 del 2026-12-08 no hubo `orion-shell` ni `kwin_wayland` vivos (la sesión existe, sin compositor) |
 | T3 | **Regenerar `docs/roadmap/DESKTOP-MVP-STATUS.md`** contra la suite vigente (números reales, no los de 2026-12-02) | T1 | **HECHO 2026-12-07**: `Ran 294 tests in 85.912s` / `OK (skipped=10)` y suite C++ `392 checks` / `RESULTADO=PASS`, ambos pegados en el doc con su comando |
 | T4 | **Copia de los binarios de audio/brillo a la imagen** (`wpctl`/`pactl` e `brightnessctl`) y ejercitar los controles rápidos | Nada | **HECHO 2026-12-07 (audio)**: in-guest `VOLUME_BEFORE=0.40 → 0.42 → 0.73 → RESTORED 0.42`, `MUTE_TOGGLED=SI`, `T4_VERDICT=AUDIO_OK` (`docs/evidence/desktop-mvp/t4-audio-brightness/guest-t4.txt`). Brillo sigue bloqueado por el laboratorio: QEMU no expone `/sys/class/backlight` (`BRIGHTNESS_BACKLIGHT_DEVICES=0`) |
 
@@ -201,7 +201,7 @@ B1 no se reprodujo en esta corrida (`session=UP_POR_MARCAS` hasta el veredicto).
 
 | ID | Tarea | Depende de | Verificación |
 |---|---|---|---|
-| T5 | Reglas polkit para `timedatectl`/`hostnamectl` en el grupo `wheel` (deuda declarada del §10) | Nada | `settingsservice` cambia hora y hostname sin autenticación interactiva en el guest |
+| T5 | Reglas polkit para `timedatectl`/`hostnamectl` en el grupo administrador (deuda declarada del §10) | Nada | **HECHO 2026-12-08**: `polkitd` en `packages-graphical.txt` + regla `50-orion-settings.rules` por grupo `sudo`/`wheel`. In-guest: `SET_TIMEZONE=OK` / `SET_HOSTNAME=OK` / `SET_NTP=OK`, `FUERA_GRUPO=BLOQUEADO`, y las reglas de diagnóstico midieron `ATRIBUTO_Local=NO` / `ATRIBUTO_Active=NO` / `ATRIBUTO_Session=NO` (`docs/evidence/desktop-mvp/t2-t5/guest-t5.txt`). El criterio `local && active` resultó inviable: la sesión del escritorio no es una sesión de logind con asiento |
 | T6 | Empaquetado de la fuente Inter + hoja de estilo `QtQuick.Controls` ORION | Nada | `test_design_system.py` extendido; captura con Inter aplicada |
 | T7 | Servicio `orion-hardware` real (batería/brillo/sensores) sustituyendo la lectura directa de sysfs | T4 | Unidad systemd + D-Bus con test |
 | T8 | **ISO instalable** (`xorriso`/`live-build` sobre la imagen ya validada) | T2 (sesión estable) | Arranque desde ISO en QEMU y `e2e-install.sh` completo |

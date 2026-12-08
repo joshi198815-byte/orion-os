@@ -158,3 +158,13 @@ brightnessctl
 fonts-inter
 fonts-noto-core
 fontconfig
+
+# --- Configuracion del sistema (T5): regla polkit para Settings ---
+# `SettingsPanel` cambia zona horaria/NTP/hostname por D-Bus a timedated y
+# hostnamed. Sin polkitd el demonio de polkit no existe y la llamada cae en la
+# politica de serie `auth_admin`, que en la sesion ORION no tiene agente de
+# autenticacion -> "Interactive authentication required" (deuda §10 del STATUS).
+# `polkitd` trae /usr/share/polkit-1 y el servicio org.freedesktop.PolicyKit1;
+# la regla versionada es platform/system-base/config/polkit/50-orion-settings.rules
+# y la instala tools/build/build-base-image.sh en /etc/polkit-1/rules.d/.
+polkitd

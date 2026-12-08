@@ -247,6 +247,23 @@ install -m 0644 "${ORION_ROOT_DIR}/platform/system-base/config/90-orion-backligh
     "${ORION_UDEV_RULES}/90-orion-backlight.rules"
 log "brillo: 90-orion-backlight.rules instalada ($(wc -l < "${ORION_UDEV_RULES}/90-orion-backlight.rules") lineas)"
 
+# --- configuracion del sistema (T5) ------------------------------------------
+# `SettingsPanel` llama a timedated/hostnamed por D-Bus; sin agente de
+# autenticacion en la sesion ORION la politica de serie (`auth_admin`) aborta con
+# "Interactive authentication required". La regla concede a las sesiones locales
+# activas del grupo administrador (`sudo` en la imagen; `wheel` por portabilidad):
+# mismo criterio que la regla udev de brillo del bloque anterior.
+step "polkit (regla de configuracion del sistema)"
+ORION_POLKIT_RULES="${ORION_ROOTFS}/etc/polkit-1/rules.d"
+if [ -d "${ORION_ROOTFS}/usr/share/polkit-1" ] || [ -d "${ORION_ROOTFS}/etc/polkit-1" ]; then
+  install -d -m 0755 "$ORION_POLKIT_RULES"
+  install -m 0644 "${ORION_ROOT_DIR}/platform/system-base/config/polkit/50-orion-settings.rules" \
+      "${ORION_POLKIT_RULES}/50-orion-settings.rules"
+  log "polkit: 50-orion-settings.rules instalada ($(wc -l < "${ORION_POLKIT_RULES}/50-orion-settings.rules") lineas)"
+else
+  log "aviso: polkit ausente en el rootfs; sin regla de timedated/hostnamed (Settings usara la politica de serie)"
+fi
+
 # --- manifiesto -------------------------------------------------------------
 step "manifiesto de paquetes"
 manifest="${ORION_OUT}/${ORION_IMAGE_BASENAME}.rootfs.manifest"

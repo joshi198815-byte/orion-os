@@ -39,7 +39,7 @@ copiaron estados por inercia: cada fila cita archivo o corrida.
 | 7 | Escritorios virtuales | IMPLEMENTADO (deuda: frame in-guest del selector abierto) |
 | 8 | Notificaciones | IMPLEMENTADO — toast único, pila de 3 y acciones con 99 checks |
 | 9 | Controles rápidos | **PARCIAL** — el camino activo nunca se ejercitó en el guest (faltan `wpctl`/`pactl`/`brightnessctl`) |
-| 10 | Configuración del sistema | IMPLEMENTADO (deuda: regla polkit en la imagen) |
+| 10 | Configuración del sistema | IMPLEMENTADO (T5: regla polkit por grupo + `polkitd` en la imagen, medido in-guest) |
 | 11 | Bloqueo de pantalla | IMPLEMENTADO |
 | 12 | Cierre de sesión | IMPLEMENTADO |
 | 13 | Reinicio y apagado | IMPLEMENTADO |
@@ -509,10 +509,18 @@ propagación de stderr, panel empaquetado, consumo en barra y dock);
 captura `docs/evidence/desktop-mvp/settings/*-configuracion.png` del modo
 `orion-shell --screenshot`.
 
-**Deuda.** Las escrituras privilegiadas dependen de polkit en la imagen: en una
-sesión sin agente que autorice, `timedatectl`/`hostnamectl` fallan y el panel lo
-dice con el motivo del sistema. Empaquetar una regla polkit para el grupo
-`wheel` es trabajo de imagen, no del shell.
+**Deuda (resuelta en T5, 2026-12-08).** Las escrituras privilegiadas dependían de
+polkit y de una sesión que lo autorizara. Medido in-guest
+(`docs/evidence/desktop-mvp/t2-t5/guest-t5.txt`): la sesión del escritorio **no
+es `local`/`active`** para polkit (sesión 1 del user manager con `Seat` vacío,
+`ControlGroup` vacío, `Type=unspecified`; `ATRIBUTO_Local=NO`,
+`ATRIBUTO_Active=NO`, `ATRIBUTO_Session=NO`), así que la regla
+`platform/system-base/config/polkit/50-orion-settings.rules` concede por **grupo
+administrador** (`sudo`/`wheel`) y `polkitd` se empaqueta en la imagen
+(`packages-graphical.txt` + `build-base-image.sh`). Verificado: `SET_TIMEZONE=OK`,
+`SET_HOSTNAME=OK`, `SET_NTP=OK` sin agente, y `FUERA_GRUPO=BLOQUEADO` para quien
+no está en el grupo. Queda como deuda estructural (T2/T7) que la sesión del
+escritorio no sea una sesión de logind con asiento `seat0`.
 
 ## 11. Bloqueo de pantalla — IMPLEMENTADO
 
