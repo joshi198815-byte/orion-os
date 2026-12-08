@@ -128,7 +128,7 @@ Archivos: barra superior, dock, menú ORION, controles rápidos (es donde se ve 
 ## Reproducir
 
 ```bash
-bash .jarvis/scripts/t6-fontconfig-hermetic.sh   # antes/después, sin QEMU
+bash tools/testing/t6-fontconfig-hermetic.sh     # antes/después, sin QEMU
 bash tools/testing/t6-chain.sh                   # si hay que rehacer la imagen
 bash tools/testing/t6-probe-verify.sh            # corrida in-guest
 python -m unittest tests.unit.test_design_system # contrato (16 tests)
