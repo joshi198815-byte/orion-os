@@ -168,6 +168,26 @@ baseline de seguridad in-guest; instalador particionando y hardening
    registrado es del 2026-11-29 (`build/logs/e2e-install-20261129T140541Z.log`),
    anterior a T4/T5/T6/T7/T12. La imagen que se entrega hoy **no** tiene un
    instalación+segundo arranque verificado posterior a esos cambios.
+
+2.b **Encadenado del artefacto gráfico (corregido 2026-12-09).**
+   `tools/build/build.sh` solo construía rootfs + imagen: el shell y los
+   lanzadores de sesión los ponía `tools/graphical/install-graphical.sh`
+   (compila dentro del chroot → `/usr/bin/orion-shell`, instala
+   `orion-session-shell` y las unidades), script que nadie invocaba. Reconstruir
+   la imagen tal cual dejaba al guest sin `orion-session-shell` (exit 127, causa
+   de T2). Ahora el orquestador acepta `--with-graphical`, exporta
+   `ORION_WITH_GRAPHICAL=1` para el rootfs y corre el instalador gráfico entre el
+   rootfs y el empaquetado, con un aviso explícito cuando no se pide:
+
+   ```
+   tools/build/build.sh --with-graphical    # rootfs + capa gráfica + imagen
+   ```
+
+   Verificado: `bash -n` → `SYNTAX_OK`; `--help` lista el flag;
+   `--image-only --with-graphical` aborta con exit=1
+   (`--with-graphical necesita construir el rootfs`). Queda pendiente el build
+   completo (~30 min) + arranque para confirmar que la imagen resultante trae
+   `/usr/bin/orion-shell` y sesión `UP` sobreviviendo la ventana.
 3. **T8 — ISO instalable.** Solo hay `.img` en `build/out*`; no existe `.iso`.
    Falta arranque desde ISO en QEMU + `e2e-install.sh` completo.
 4. **Login gráfico (B3).** No hay display-manager: la sesión entra por
