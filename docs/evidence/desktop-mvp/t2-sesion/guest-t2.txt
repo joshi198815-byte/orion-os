@@ -1,0 +1,722 @@
+# ORION T2 - ventana de sesion in-guest (sonda real del guest)
+# imagen: orion-os-test.img sha(arranque)=25b5441d2a81eafb
+# recuperado: 2026-12-09T15:47:24Z por tools/lab/t2-run-journal.sh
+
+ORION-T2 SESSION WINDOW
+START=2026-12-09T15:42:33Z WINDOW_S=180 SAMPLE_S=10
+UNIT=orion-session@orion.service
+
+== serie temporal ==
+t=0s verdict=UP unit=active/running sessions=2 wayland=1 kwin=1 shell=1 tty=tty1
+t=10s verdict=UP unit=active/running sessions=2 wayland=1 kwin=1 shell=1 tty=tty1
+t=20s verdict=UP unit=active/running sessions=2 wayland=1 kwin=1 shell=1 tty=tty1
+t=30s verdict=UP unit=active/running sessions=2 wayland=1 kwin=1 shell=1 tty=tty1
+t=40s verdict=UP unit=active/running sessions=2 wayland=1 kwin=1 shell=1 tty=tty1
+t=50s verdict=UP unit=active/running sessions=2 wayland=1 kwin=1 shell=1 tty=tty1
+t=60s verdict=UP unit=active/running sessions=2 wayland=1 kwin=1 shell=1 tty=tty1
+t=70s verdict=UP unit=active/running sessions=2 wayland=1 kwin=1 shell=1 tty=tty1
+t=80s verdict=UP unit=active/running sessions=2 wayland=1 kwin=1 shell=1 tty=tty1
+t=90s verdict=UP unit=active/running sessions=2 wayland=1 kwin=1 shell=1 tty=tty1
+t=100s verdict=UP unit=active/running sessions=2 wayland=1 kwin=1 shell=1 tty=tty1
+t=110s verdict=UP unit=active/running sessions=2 wayland=1 kwin=1 shell=1 tty=tty1
+t=120s verdict=UP unit=active/running sessions=2 wayland=1 kwin=1 shell=1 tty=tty1
+t=130s verdict=UP unit=active/running sessions=2 wayland=1 kwin=1 shell=1 tty=tty1
+t=140s verdict=UP unit=active/running sessions=2 wayland=1 kwin=1 shell=1 tty=tty1
+t=150s verdict=UP unit=active/running sessions=2 wayland=1 kwin=1 shell=1 tty=tty1
+t=160s verdict=UP unit=active/running sessions=2 wayland=1 kwin=1 shell=1 tty=tty1
+t=170s verdict=UP unit=active/running sessions=2 wayland=1 kwin=1 shell=1 tty=tty1
+t=180s verdict=UP unit=active/running sessions=2 wayland=1 kwin=1 shell=1 tty=tty1
+
+FIRST_DOWN_AT=none
+T2_SESSION=UP_STABLE
+
+== systemctl status orion-session@orion.service ==
+● orion-session@orion.service - ORION OS graphical session (Wayland + KWin)
+     Loaded: loaded (/usr/lib/systemd/system/orion-session@.service; enabled; preset: enabled)
+     Active: active (running) since Wed 2026-12-09 15:42:00 UTC; 4min 4s ago
+ Invocation: 9c6e5fbc91c74befa3570f3c66d48705
+       Docs: file:///usr/share/doc/orion/GRAPHICAL-ARCHITECTURE.md
+   Main PID: 750 (orion-session)
+      Tasks: 0 (limit: 2530)
+     Memory: 1.5M (peak: 2.2M)
+        CPU: 267ms
+     CGroup: /system.slice/system-orion\x2dsession.slice/orion-session@orion.service
+             ‣ 750 /bin/bash /usr/bin/orion-session
+
+Dec 09 15:42:00 orion systemd[1]: Started orion-session@orion.service - ORION OS graphical session (Wayland + KWin).
+Dec 09 15:42:01 orion (orion-session)[750]: pam_unix(orion-session:session): session opened for user orion(uid=1000) by (uid=0)
+
+== loginctl sessions ==
+SESSION  UID USER  SEAT  LEADER CLASS   TTY  IDLE SINCE
+      1 1000 orion -     755    manager -    no   -
+     c1 1000 orion seat0 750    user    tty1 no   -
+
+2 sessions listed.
+-- session 1 --
+Id=1
+TTY=
+Remote=no
+Type=unspecified
+Active=yes
+State=active
+-- session c1 --
+Id=c1
+TTY=tty1
+Remote=no
+Type=wayland
+Active=yes
+State=active
+
+== journalctl -u orion-session@orion.service (sin filtro) ==
+Started orion-session@orion.service - ORION OS graphical session (Wayland + KWin).
+pam_unix(orion-session:session): session opened for user orion(uid=1000) by (uid=0)
+
+== journalctl -b (subsistemas de la sesion) ==
+Dec 09 15:41:21.124198 orion kernel: scsi host4: ahci
+Dec 09 15:41:21.142469 orion kernel: scsi host5: ahci
+Dec 09 15:41:21.145071 orion kernel: ata1: SATA max UDMA/133 abar m4096@0xfebda000 port 0xfebda100 irq 33 lpm-pol 1
+Dec 09 15:41:21.151744 orion kernel: ata2: SATA max UDMA/133 abar m4096@0xfebda000 port 0xfebda180 irq 33 lpm-pol 1
+Dec 09 15:41:21.152256 orion kernel: ata3: SATA max UDMA/133 abar m4096@0xfebda000 port 0xfebda200 irq 33 lpm-pol 1
+Dec 09 15:41:21.152485 orion kernel: ata4: SATA max UDMA/133 abar m4096@0xfebda000 port 0xfebda280 irq 33 lpm-pol 1
+Dec 09 15:41:21.152926 orion kernel: ata5: SATA max UDMA/133 abar m4096@0xfebda000 port 0xfebda300 irq 33 lpm-pol 1
+Dec 09 15:41:21.153104 orion kernel: ata6: SATA max UDMA/133 abar m4096@0xfebda000 port 0xfebda380 irq 33 lpm-pol 1
+Dec 09 15:41:21.153278 orion kernel: hid: raw HID events driver (C) Jiri Kosina
+Dec 09 15:41:21.153466 orion kernel: ata2: SATA link down (SStatus 0 SControl 300)
+Dec 09 15:41:21.154030 orion kernel: ata1: SATA link down (SStatus 0 SControl 300)
+Dec 09 15:41:21.154212 orion kernel: ata4: SATA link down (SStatus 0 SControl 300)
+Dec 09 15:41:21.154379 orion kernel: ata6: SATA link down (SStatus 0 SControl 300)
+Dec 09 15:41:21.154878 orion kernel: ata5: SATA link down (SStatus 0 SControl 300)
+Dec 09 15:41:21.155062 orion kernel: ata3: SATA link up 1.5 Gbps (SStatus 113 SControl 300)
+Dec 09 15:41:21.155299 orion kernel: ata3.00: ATAPI: QEMU DVD-ROM, 2.5+, max UDMA/100
+Dec 09 15:41:21.160321 orion kernel: ata3.00: applying bridge limits
+Dec 09 15:41:21.161157 orion kernel: ata3.00: configured for UDMA/100
+Dec 09 15:41:21.171036 orion kernel: scsi 2:0:0:0: CD-ROM            QEMU     QEMU DVD-ROM     2.5+ PQ: 0 ANSI: 5
+Dec 09 15:41:21.182394 orion kernel: sr 2:0:0:0: [sr0] scsi3-mmc drive: 4x/4x cd/rw xa/form2 tray
+Dec 09 15:41:21.184292 orion kernel: cdrom: Uniform CD-ROM driver Revision: 3.20
+Dec 09 15:41:21.194968 orion kernel: sr 2:0:0:0: Attached scsi CD-ROM sr0
+Dec 09 15:41:21.222085 orion kernel: sr 2:0:0:0: Attached scsi generic sg0 type 5
+Dec 09 15:41:21.227192 orion kernel: usbcore: registered new interface driver usbhid
+Dec 09 15:41:21.227906 orion kernel: usbhid: USB HID core driver
+Dec 09 15:41:21.228123 orion kernel: input: ImExPS/2 Generic Explorer Mouse as /devices/platform/i8042/serio1/input/input3
+Dec 09 15:41:21.243427 orion kernel: e1000e 0000:00:01.0 enp0s1: renamed from eth0
+Dec 09 15:41:21.246975 orion kernel: input: QEMU QEMU USB Tablet as /devices/pci0000:00/0000:00:04.0/usb1/1-1/1-1:1.0/0003:0627:0001.0001/input/input4
+Dec 09 15:41:21.255990 orion kernel: hid-generic 0003:0627:0001.0001: input,hidraw0: USB HID v0.01 Mouse [QEMU QEMU USB Tablet] on usb-0000:00:04.0-1/input0
+Dec 09 15:41:21.256384 orion kernel: input: QEMU QEMU USB Keyboard as /devices/pci0000:00/0000:00:04.0/usb1/1-2/1-2:1.0/0003:0627:0001.0002/input/input5
+Dec 09 15:41:21.265935 orion kernel: hid-generic 0003:0627:0001.0002: input,hidraw1: USB HID v1.11 Keyboard [QEMU QEMU USB Keyboard] on usb-0000:00:04.0-2/input0
+Dec 09 15:41:21.266351 orion kernel: EXT4-fs (vda2): orphan cleanup on readonly fs
+Dec 09 15:41:21.266879 orion kernel: EXT4-fs (vda2): mounted filesystem 9328fc73-46af-4628-b21b-187c6a38d367 ro with ordered data mode. Quota mode: none.
+Dec 09 15:41:21.268052 orion systemd[1]: Inserted module 'autofs4'
+Dec 09 15:41:21.269010 orion kernel: NET: Registered PF_VSOCK protocol family
+Dec 09 15:41:21.269246 orion systemd[1]: systemd 259.5-0ubuntu3 running in system mode (+PAM +AUDIT +SELINUX +APPARMOR +IMA +IPE +SMACK +SECCOMP +GCRYPT -GNUTLS +OPENSSL +ACL +BLKID +CURL +ELFUTILS +FIDO2 +IDN2 -IDN +KMOD +LIBCRYPTSETUP +LIBCRYPTSETUP_PLUGINS +LIBFDISK +PCRE2 +PWQUALITY +P11KIT +QRENCODE +TPM2 +BZIP2 +LZ4 +XZ +ZLIB +ZSTD +BPF_FRAMEWORK +BTF -XKBCOMMON -UTMP +SYSVINIT +LIBARCHIVE)
+Dec 09 15:41:21.269458 orion systemd[1]: Detected virtualization qemu.
+Dec 09 15:41:21.269979 orion systemd[1]: Detected architecture x86-64.
+Dec 09 15:41:21.270165 orion systemd[1]: Hostname set to <orion>.
+Dec 09 15:41:21.270350 orion systemd[1]: bpf-restrict-fs: BPF LSM hook not enabled in the kernel, BPF LSM not supported.
+Dec 09 15:41:21.270759 orion systemd[1]: Queued start job for default target orion-graphical.target.
+Dec 09 15:41:21.271035 orion systemd[1]: Created slice system-modprobe.slice - Slice /system/modprobe.
+Dec 09 15:41:21.271321 orion systemd[1]: Created slice system-orion\x2dsession.slice - Slice /system/orion-session.
+Dec 09 15:41:21.271700 orion systemd[1]: Created slice system-serial\x2dgetty.slice - Slice /system/serial-getty.
+Dec 09 15:41:21.272011 orion systemd[1]: Created slice system-systemd\x2dfsck.slice - Slice /system/systemd-fsck.
+Dec 09 15:41:21.272202 orion systemd[1]: Created slice user.slice - User and Session Slice.
+Dec 09 15:41:21.272386 orion systemd[1]: Started systemd-ask-password-console.path - Dispatch Password Requests to Console Directory Watch.
+Dec 09 15:41:21.275264 orion systemd[1]: Started systemd-ask-password-wall.path - Forward Password Requests to Wall Directory Watch.
+Dec 09 15:41:21.276140 orion systemd[1]: Set up automount proc-sys-fs-binfmt_misc.automount - Arbitrary Executable File Formats File System Automount Point.
+Dec 09 15:41:21.276711 orion systemd[1]: Expecting device dev-disk-by\x2dlabel-ORIONESP.device - /dev/disk/by-label/ORIONESP...
+Dec 09 15:41:21.277045 orion systemd[1]: Expecting device dev-ttyS0.device - /dev/ttyS0...
+Dec 09 15:41:21.277257 orion systemd[1]: Reached target imports.target - Image Downloads.
+Dec 09 15:41:21.277725 orion systemd[1]: Reached target paths.target - Path Units.
+Dec 09 15:41:21.277939 orion systemd[1]: Reached target remote-fs.target - Remote File Systems.
+Dec 09 15:41:21.278127 orion systemd[1]: Reached target slices.target - Slice Units.
+Dec 09 15:41:21.278308 orion systemd[1]: Reached target swap.target - Swaps.
+Dec 09 15:41:21.279057 orion systemd[1]: Listening on systemd-ask-password.socket - Query the User Interactively for a Password.
+Dec 09 15:41:21.279779 orion systemd[1]: Listening on systemd-creds.socket - Credential Encryption/Decryption.
+Dec 09 15:41:21.280000 orion systemd[1]: Listening on systemd-factory-reset.socket - Factory Reset Management.
+Dec 09 15:41:21.280199 orion systemd[1]: Listening on systemd-journald-dev-log.socket - Journal Socket (/dev/log).
+Dec 09 15:41:21.283054 orion systemd[1]: Listening on systemd-journald.socket - Journal Sockets.
+Dec 09 15:41:21.283811 orion systemd[1]: Listening on systemd-mute-console.socket - Console Output Muting Service Socket.
+Dec 09 15:41:21.284065 orion systemd[1]: systemd-pcrextend.socket - TPM PCR Measurements skipped, unmet condition check ConditionSecurity=measured-uki
+Dec 09 15:41:21.284281 orion systemd[1]: systemd-pcrlock.socket - Make TPM PCR Policy skipped, unmet condition check ConditionSecurity=measured-uki
+Dec 09 15:41:21.286772 orion systemd[1]: Listening on systemd-udevd-control.socket - udev Control Socket.
+Dec 09 15:41:21.287706 orion systemd[1]: Listening on systemd-udevd-kernel.socket - udev Kernel Socket.
+Dec 09 15:41:21.287947 orion systemd[1]: Listening on systemd-udevd-varlink.socket - udev Varlink Socket.
+Dec 09 15:41:21.288139 orion systemd[1]: Mounting dev-hugepages.mount - Huge Pages File System...
+Dec 09 15:41:21.288329 orion systemd[1]: Mounting dev-mqueue.mount - POSIX Message Queue File System...
+Dec 09 15:41:21.288700 orion systemd[1]: Mounting sys-kernel-debug.mount - Kernel Debug File System...
+Dec 09 15:41:21.289035 orion systemd[1]: Mounting sys-kernel-tracing.mount - Kernel Trace File System...
+Dec 09 15:41:21.289229 orion systemd[1]: Starting systemd-journald.service - Journal Service...
+Dec 09 15:41:21.289422 orion systemd[1]: Starting keyboard-setup.service - Set the console keyboard layout...
+Dec 09 15:41:21.289915 orion systemd[1]: Starting kmod-static-nodes.service - Create List of Static Device Nodes...
+Dec 09 15:41:21.290207 orion systemd[1]: modprobe@configfs.service - Load Kernel Module configfs skipped, unmet condition check ConditionKernelModuleLoaded=!configfs
+Dec 09 15:41:21.290417 orion systemd[1]: Mounting sys-kernel-config.mount - Kernel Configuration File System...
+Dec 09 15:41:21.290949 orion systemd[1]: modprobe@drm.service - Load Kernel Module drm skipped, unmet condition check ConditionKernelModuleLoaded=!drm
+Dec 09 15:41:21.291274 orion systemd[1]: Starting modprobe@efi_pstore.service - Load Kernel Module efi_pstore...
+Dec 09 15:41:21.291718 orion systemd[1]: modprobe@fuse.service - Load Kernel Module fuse skipped, unmet condition check ConditionKernelModuleLoaded=!fuse
+Dec 09 15:41:21.291950 orion systemd[1]: Mounting sys-fs-fuse-connections.mount - FUSE Control File System...
+Dec 09 15:41:21.292314 orion systemd[1]: Starting nftables.service - ORION OS nftables firewall (política de mínimo privilegio)...
+Dec 09 15:41:21.294212 orion systemd[1]: Starting systemd-fsck-root.service - File System Check on Root Device...
+Dec 09 15:41:21.295054 orion systemd[1]: systemd-hibernate-clear.service - Clear Stale Hibernate Storage Info skipped, unmet condition check ConditionPathExists=/sys/firmware/efi/efivars/HibernateLocation-8cf2644b-4b0b-428f-9387-6d876050dc67
+Dec 09 15:41:21.299875 orion systemd-journald[197]: Collecting audit messages is disabled.
+Dec 09 15:41:21.302407 orion systemd[1]: Starting systemd-modules-load.service - Load Kernel Modules...
+Dec 09 15:41:21.303093 orion systemd[1]: systemd-pcrmachine.service - TPM PCR Machine ID Measurement skipped, unmet condition check ConditionSecurity=measured-uki
+Dec 09 15:41:21.303383 orion systemd[1]: systemd-pcrproduct.service - TPM NvPCR Product ID Measurement skipped, unmet condition check ConditionSecurity=measured-uki
+Dec 09 15:41:21.303758 orion systemd[1]: systemd-tpm2-setup-early.service - Early TPM SRK Setup skipped, unmet condition check ConditionSecurity=measured-uki
+Dec 09 15:41:21.303965 orion systemd[1]: Starting systemd-udev-load-credentials.service - Load udev Rules from Credentials...
+Dec 09 15:41:21.304153 orion systemd[1]: Starting systemd-udev-trigger.service - Coldplug All udev Devices...
+Dec 09 15:41:21.304336 orion systemd[1]: Mounted dev-hugepages.mount - Huge Pages File System.
+Dec 09 15:41:21.305965 orion systemd[1]: Mounted dev-mqueue.mount - POSIX Message Queue File System.
+Dec 09 15:41:21.306365 orion systemd[1]: Mounted sys-kernel-debug.mount - Kernel Debug File System.
+Dec 09 15:41:21.306817 orion systemd[1]: Mounted sys-kernel-tracing.mount - Kernel Trace File System.
+Dec 09 15:41:21.307010 orion systemd[1]: Finished kmod-static-nodes.service - Create List of Static Device Nodes.
+Dec 09 15:41:21.307268 orion systemd[1]: Mounted sys-kernel-config.mount - Kernel Configuration File System.
+Dec 09 15:41:21.307471 orion systemd[1]: modprobe@efi_pstore.service: Deactivated successfully.
+Dec 09 15:41:21.311879 orion systemd[1]: Finished modprobe@efi_pstore.service - Load Kernel Module efi_pstore.
+Dec 09 15:41:21.312451 orion systemd[1]: Mounted sys-fs-fuse-connections.mount - FUSE Control File System.
+Dec 09 15:41:21.313195 orion systemd[1]: Finished systemd-fsck-root.service - File System Check on Root Device.
+Dec 09 15:41:21.313768 orion kernel: [drm] pci: virtio-vga detected at 0000:00:03.0
+Dec 09 15:41:21.321191 orion kernel: virtio-pci 0000:00:03.0: vgaarb: deactivate vga console
+Dec 09 15:41:21.323423 orion systemd[1]: Finished systemd-udev-load-credentials.service - Load udev Rules from Credentials.
+Dec 09 15:41:21.324073 orion kernel: Console: switching to colour dummy device 80x25
+Dec 09 15:41:21.325930 orion kernel: [drm] features: -virgl +edid -resource_blob -host_visible
+Dec 09 15:41:21.327026 orion kernel: [drm] features: -context_init
+Dec 09 15:41:21.327317 orion kernel: [drm] number of scanouts: 1
+Dec 09 15:41:21.327778 orion kernel: [drm] number of cap sets: 0
+Dec 09 15:41:21.336256 orion kernel: virtio-pci 0000:00:03.0: [drm] Registered 1 planes with drm panic
+Dec 09 15:41:21.337066 orion kernel: [drm] Initialized virtio_gpu 0.1.0 for 0000:00:03.0 on minor 0
+Dec 09 15:41:21.337354 orion systemd[1]: Starting systemd-remount-fs.service - Remount Root and Kernel File Systems...
+Dec 09 15:41:21.339040 orion systemd[1]: Starting systemd-tmpfiles-setup-dev-early.service - Create Static Device Nodes in /dev gracefully...
+Dec 09 15:41:21.339422 orion kernel: fbcon: virtio_gpudrmfb (fb0) is primary device
+Dec 09 15:41:21.340135 orion kernel: Console: switching to colour frame buffer device 80x30
+Dec 09 15:41:21.349105 orion kernel: virtio-pci 0000:00:03.0: [drm] fb0: virtio_gpudrmfb frame buffer device
+Dec 09 15:41:21.349800 orion systemd[1]: Finished keyboard-setup.service - Set the console keyboard layout.
+Dec 09 15:41:21.352156 orion systemd-journald[197]: Journal started
+Dec 09 15:41:21.353907 orion systemd-journald[197]: Runtime Journal (/run/log/journal/f02e283ccba64e59aae85f99c59cc9ef) is 3.6M, max 29M, 25.3M free.
+Dec 09 15:41:20.086772 orion systemd-modules-load[211]: Using 2 probe threads
+Dec 09 15:41:20.296817 orion systemd-modules-load[211]: Module 'drm' is built in
+Dec 09 15:41:21.207284 orion systemd-modules-load[211]: Inserted module 'virtio_gpu'
+Dec 09 15:41:21.411020 orion systemd[1]: Finished systemd-modules-load.service - Load Kernel Modules.
+Dec 09 15:41:21.485051 orion systemd[1]: Started systemd-journald.service - Journal Service.
+Dec 09 15:41:21.502488 orion systemd-fsck[216]: ORIONROOT: clean, 106472/194688 files, 644837/778496 blocks
+Dec 09 15:41:21.689015 orion kernel: EXT4-fs (vda2): re-mounted 9328fc73-46af-4628-b21b-187c6a38d367 r/w.
+Dec 09 15:41:21.783092 orion systemd[1]: Finished systemd-remount-fs.service - Remount Root and Kernel File Systems.
+Dec 09 15:41:21.997717 orion nft[224]: table inet orion {
+Dec 09 15:41:21.997717 orion nft[224]:         chain entrada {
+Dec 09 15:41:21.997717 orion nft[224]:                 type filter hook input priority filter; policy drop;
+Dec 09 15:41:22.021952 orion nft[224]:                 iifname "lo" accept
+Dec 09 15:41:22.021952 orion nft[224]:                 oifname "lo" accept
+Dec 09 15:41:22.021952 orion nft[224]:                 ct state established,related accept
+Dec 09 15:41:22.021952 orion nft[224]:                 ct state invalid drop
+Dec 09 15:41:22.021952 orion nft[224]:                 ip6 nexthdr ipv6-icmp accept
+Dec 09 15:41:22.034425 orion nft[224]:                 udp sport 67 udp dport 68 accept
+Dec 09 15:41:22.034425 orion nft[224]:                 counter packets 0 bytes 0 drop
+Dec 09 15:41:22.034425 orion nft[224]:         }
+Dec 09 15:41:22.034425 orion nft[224]:         chain salida {
+Dec 09 15:41:22.034425 orion nft[224]:                 type filter hook output priority filter; policy accept;
+Dec 09 15:41:22.034425 orion nft[224]:         }
+Dec 09 15:41:22.034425 orion nft[224]:         chain reenviar {
+Dec 09 15:41:22.034425 orion nft[224]:                 type filter hook forward priority filter; policy drop;
+Dec 09 15:41:22.034425 orion nft[224]:         }
+Dec 09 15:41:22.034425 orion nft[224]: }
+Dec 09 15:41:22.079281 orion systemd[1]: Finished nftables.service - ORION OS nftables firewall (política de mínimo privilegio).
+Dec 09 15:41:22.096076 orion systemd[1]: Finished systemd-tmpfiles-setup-dev-early.service - Create Static Device Nodes in /dev gracefully.
+Dec 09 15:41:22.212860 orion systemd[1]: systemd-hwdb-update.service - Rebuild Hardware Database skipped, unmet condition check ConditionNeedsUpdate=/etc
+Dec 09 15:41:22.233077 orion systemd[1]: Starting systemd-journal-flush.service - Flush Journal to Persistent Storage...
+Dec 09 15:41:22.244243 orion systemd[1]: systemd-pstore.service - Platform Persistent Storage Archival skipped, unmet condition check ConditionDirectoryNotEmpty=/sys/fs/pstore
+Dec 09 15:41:22.289878 orion systemd[1]: Starting systemd-random-seed.service - Load/Save OS Random Seed...
+Dec 09 15:41:22.358463 orion systemd[1]: Starting systemd-sysctl.service - Apply Kernel Variables...
+Dec 09 15:41:22.382374 orion systemd[1]: systemd-sysusers.service - Create System Users skipped, no trigger condition checks were met.
+Dec 09 15:41:22.541142 orion systemd[1]: Starting systemd-timesyncd.service - Network Time Synchronization...
+Dec 09 15:41:22.622920 orion systemd-journald[197]: Time spent on flushing to /var/log/journal/f02e283ccba64e59aae85f99c59cc9ef is 613.090ms for 646 entries.
+Dec 09 15:41:22.622920 orion systemd-journald[197]: System Journal (/var/log/journal/f02e283ccba64e59aae85f99c59cc9ef) is 168M, max 292M, 123.9M free.
+Dec 09 15:41:23.667399 orion systemd-journald[197]: Received client request to flush runtime journal.
+Dec 09 15:41:22.666822 orion systemd[1]: Starting systemd-tmpfiles-setup-dev.service - Create Static Device Nodes in /dev...
+Dec 09 15:41:22.696303 orion systemd[1]: systemd-tpm2-setup.service - TPM SRK Setup skipped, unmet condition check ConditionSecurity=measured-uki
+Dec 09 15:41:22.700330 orion systemd[1]: systemd-pcrnvdone.service - TPM PCR NvPCR Initialization Separator skipped, unmet condition check ConditionSecurity=measured-uki
+Dec 09 15:41:22.994127 orion systemd[1]: Finished systemd-random-seed.service - Load/Save OS Random Seed.
+Dec 09 15:41:23.433113 orion systemd[1]: Finished systemd-sysctl.service - Apply Kernel Variables.
+Dec 09 15:41:23.546928 orion systemd[1]: Finished systemd-tmpfiles-setup-dev.service - Create Static Device Nodes in /dev.
+Dec 09 15:41:23.568644 orion systemd[1]: Reached target local-fs-pre.target - Preparation for Local File Systems.
+Dec 09 15:41:23.620008 orion systemd[1]: Mounting tmp.mount - /tmp...
+Dec 09 15:41:23.760373 orion systemd[1]: Starting systemd-udevd.service - Rule-based Manager for Device Events and Files...
+Dec 09 15:41:23.829697 orion systemd[1]: Finished systemd-journal-flush.service - Flush Journal to Persistent Storage.
+Dec 09 15:41:24.267229 orion systemd[1]: Mounted tmp.mount - /tmp.
+Dec 09 15:41:24.706232 orion systemd[1]: Started systemd-timesyncd.service - Network Time Synchronization.
+Dec 09 15:41:24.728921 orion systemd[1]: Reached target time-set.target - System Time Set.
+Dec 09 15:41:25.175315 orion systemd-udevd[254]: Using default interface naming scheme 'v259'.
+Dec 09 15:41:25.611208 orion systemd[1]: Started systemd-udevd.service - Rule-based Manager for Device Events and Files.
+Dec 09 15:41:26.259132 orion systemd[1]: Finished systemd-udev-trigger.service - Coldplug All udev Devices.
+Dec 09 15:41:26.294917 orion systemd[1]: Starting systemd-udev-settle.service - Wait for udev To Complete Device Initialization...
+Dec 09 15:41:26.505064 orion udevadm[262]: systemd-udev-settle.service is deprecated. Please fix orion-hardware.service, orion-session@orion.service not to pull it in.
+Dec 09 15:41:31.074972 orion systemd[1]: Found device dev-ttyS0.device - /dev/ttyS0.
+Dec 09 15:41:33.375980 orion systemd[1]: Found device dev-disk-by\x2dlabel-ORIONESP.device - /dev/disk/by-label/ORIONESP.
+Dec 09 15:41:33.632993 orion systemd[1]: Starting systemd-fsck@dev-disk-by\x2dlabel-ORIONESP.service - File System Check on /dev/disk/by-label/ORIONESP...
+Dec 09 15:41:34.186029 orion systemd-fsck[309]: fsck.fat 4.2 (2021-01-31)
+Dec 09 15:41:34.186029 orion systemd-fsck[309]: /dev/vda1: 6 files, 925/130811 clusters
+Dec 09 15:41:34.226205 orion systemd[1]: Finished systemd-fsck@dev-disk-by\x2dlabel-ORIONESP.service - File System Check on /dev/disk/by-label/ORIONESP.
+Dec 09 15:41:34.275928 orion systemd[1]: Mounting boot-efi.mount - /boot/efi...
+Dec 09 15:41:34.529390 orion systemd[1]: Mounted boot-efi.mount - /boot/efi.
+Dec 09 15:41:34.552228 orion systemd[1]: Reached target local-fs.target - Local File Systems.
+Dec 09 15:41:34.581912 orion systemd[1]: Listening on systemd-sysext.socket - System Extension Image Management.
+Dec 09 15:41:34.582350 orion systemd-timesyncd[246]: Network configuration changed, trying to establish connection.
+Dec 09 15:41:34.618340 orion systemd[1]: Starting apparmor.service - Load AppArmor profiles...
+Dec 09 15:41:34.672066 orion systemd[1]: Starting console-setup.service - Set console font and keymap...
+Dec 09 15:41:34.744861 orion systemd[1]: Starting netplan-configure.service - Netplan Backend Configuration...
+Dec 09 15:41:34.855019 orion systemd[1]: Starting systemd-binfmt.service - Set Up Additional Binary Formats...
+Dec 09 15:41:34.986685 orion systemd[1]: Starting systemd-tmpfiles-setup.service - Create System Files and Directories...
+Dec 09 15:41:35.353990 orion apparmor.systemd[316]: Restarting AppArmor
+Dec 09 15:41:35.433009 orion systemd[1]: Finished console-setup.service - Set console font and keymap.
+Dec 09 15:41:35.671412 orion apparmor.systemd[316]: Reloading AppArmor profiles
+Dec 09 15:41:35.685144 orion systemd[1]: proc-sys-fs-binfmt_misc.automount: Got automount request for /proc/sys/fs/binfmt_misc, triggered by 319 (systemd-binfmt)
+Dec 09 15:41:35.789325 orion systemd[1]: Mounting proc-sys-fs-binfmt_misc.mount - Arbitrary Executable File Formats File System...
+Dec 09 15:41:36.021292 orion systemd-timesyncd[246]: Network configuration changed, trying to establish connection.
+Dec 09 15:41:36.323785 orion systemd[1]: Finished systemd-tmpfiles-setup.service - Create System Files and Directories.
+Dec 09 15:41:36.409236 orion systemd[1]: ldconfig.service - Rebuild Dynamic Linker Cache skipped, no trigger condition checks were met.
+Dec 09 15:41:36.414181 orion systemd[1]: systemd-firstboot.service - Initial Setup skipped, unmet condition check ConditionFirstBoot=yes
+Dec 09 15:41:36.421250 orion systemd[1]: first-boot-complete.target - First Boot Complete skipped, unmet condition check ConditionFirstBoot=yes
+Dec 09 15:41:36.425176 orion systemd[1]: systemd-journal-catalog-update.service - Rebuild Journal Catalog skipped, unmet condition check ConditionNeedsUpdate=/var
+Dec 09 15:41:36.426289 orion systemd[1]: systemd-machine-id-commit.service - Save Transient machine-id to Disk skipped, unmet condition check ConditionPathIsMountPoint=/etc/machine-id
+Dec 09 15:41:36.433093 orion systemd[1]: systemd-update-done.service - Update is Completed skipped, no trigger condition checks were met.
+Dec 09 15:41:36.460750 orion kernel: audit: type=1400 audit(1796830896.455:2): apparmor="STATUS" operation="profile_load" profile="unconfined" name="Discord" pid=337 comm="apparmor_parser"
+Dec 09 15:41:36.464061 orion kernel: audit: type=1400 audit(1796830896.459:3): apparmor="STATUS" operation="profile_load" profile="unconfined" name="1password" pid=336 comm="apparmor_parser"
+Dec 09 15:41:36.548084 orion systemd[1]: Mounted proc-sys-fs-binfmt_misc.mount - Arbitrary Executable File Formats File System.
+Dec 09 15:41:36.573849 orion kernel: audit: type=1400 audit(1796830896.571:4): apparmor="STATUS" operation="profile_load" profile="unconfined" name=4D6F6E676F444220436F6D70617373 pid=340 comm="apparmor_parser"
+Dec 09 15:41:36.593024 orion kernel: audit: type=1400 audit(1796830896.588:5): apparmor="STATUS" operation="profile_load" profile="unconfined" name="QtWebEngineProcess" pid=341 comm="apparmor_parser"
+Dec 09 15:41:36.617821 orion systemd[1]: Finished systemd-binfmt.service - Set Up Additional Binary Formats.
+Dec 09 15:41:36.758809 orion kernel: audit: type=1400 audit(1796830896.755:6): apparmor="STATUS" operation="profile_load" profile="unconfined" name="alsamixer" pid=345 comm="apparmor_parser"
+Dec 09 15:41:36.851323 orion kernel: audit: type=1400 audit(1796830896.847:7): apparmor="STATUS" operation="profile_load" profile="unconfined" name="Xorg" pid=343 comm="apparmor_parser"
+Dec 09 15:41:36.852366 orion kernel: audit: type=1400 audit(1796830896.848:8): apparmor="STATUS" operation="profile_load" profile="unconfined" name="Xorg_wrap" pid=343 comm="apparmor_parser"
+Dec 09 15:41:36.917836 orion kernel: audit: type=1400 audit(1796830896.914:9): apparmor="STATUS" operation="profile_load" profile="unconfined" name="babeld" pid=347 comm="apparmor_parser"
+Dec 09 15:41:36.967771 orion kernel: audit: type=1400 audit(1796830896.963:10): apparmor="STATUS" operation="profile_load" profile="unconfined" name="balena-etcher" pid=350 comm="apparmor_parser"
+Dec 09 15:41:37.063789 orion kernel: audit: type=1400 audit(1796830897.059:11): apparmor="STATUS" operation="profile_load" profile="unconfined" name="bfdd" pid=351 comm="apparmor_parser"
+Dec 09 15:41:37.178148 orion systemd[1]: Finished netplan-configure.service - Netplan Backend Configuration.
+Dec 09 15:41:37.191937 orion systemd[1]: Reached target network-pre.target - Preparation for Network.
+Dec 09 15:41:40.910874 orion kernel: lpc_ich 0000:00:1f.0: I/O space for GPIO uninitialized
+Dec 09 15:41:41.463170 orion kernel: kauditd_printk_skb: 101 callbacks suppressed
+Dec 09 15:41:41.467936 orion kernel: audit: type=1400 audit(1796830901.460:113): apparmor="STATUS" operation="profile_load" profile="unconfined" name="syslog-ng" pid=452 comm="apparmor_parser"
+Dec 09 15:41:41.509790 orion kernel: audit: type=1400 audit(1796830901.507:114): apparmor="STATUS" operation="profile_load" profile="unconfined" name="sbuild" pid=454 comm="apparmor_parser"
+Dec 09 15:41:41.555021 orion kernel: audit: type=1400 audit(1796830901.551:115): apparmor="STATUS" operation="profile_load" profile="unconfined" name="sbuild-abort" pid=455 comm="apparmor_parser"
+Dec 09 15:41:41.563857 orion kernel: audit: type=1400 audit(1796830901.560:116): apparmor="STATUS" operation="profile_load" profile="unconfined" name="sbuild-adduser" pid=456 comm="apparmor_parser"
+Dec 09 15:41:41.622949 orion kernel: audit: type=1400 audit(1796830901.618:117): apparmor="STATUS" operation="profile_load" profile="unconfined" name="sbuild-checkpackages" pid=458 comm="apparmor_parser"
+Dec 09 15:41:41.638960 orion kernel: audit: type=1400 audit(1796830901.634:118): apparmor="STATUS" operation="profile_load" profile="unconfined" name="sbuild-apt" pid=457 comm="apparmor_parser"
+Dec 09 15:41:41.685116 orion kernel: audit: type=1400 audit(1796830901.681:119): apparmor="STATUS" operation="profile_load" profile="unconfined" name="sbuild-clean" pid=459 comm="apparmor_parser"
+Dec 09 15:41:41.728319 orion kernel: audit: type=1400 audit(1796830901.723:120): apparmor="STATUS" operation="profile_load" profile="unconfined" name="sbuild-createchroot" pid=460 comm="apparmor_parser"
+Dec 09 15:41:41.754832 orion kernel: audit: type=1400 audit(1796830901.752:121): apparmor="STATUS" operation="profile_load" profile="unconfined" name="sbuild-destroychroot" pid=461 comm="apparmor_parser"
+Dec 09 15:41:41.806828 orion kernel: audit: type=1400 audit(1796830901.804:122): apparmor="STATUS" operation="profile_load" profile="unconfined" name="sbuild-hold" pid=463 comm="apparmor_parser"
+Dec 09 15:41:42.805749 orion kernel: parport_pc 00:02: reported by Plug and Play ACPI
+Dec 09 15:41:42.824709 orion kernel: parport0: PC-style at 0x378, irq 7 [PCSPP,TRISTATE]
+Dec 09 15:41:44.188186 orion systemd[1]: Finished apparmor.service - Load AppArmor profiles.
+Dec 09 15:41:44.378873 orion kernel: i801_smbus 0000:00:1f.3: SMBus using PCI interrupt
+Dec 09 15:41:44.391028 orion kernel: i2c i2c-0: Memory type 0x07 not supported yet, not instantiating SPD
+Dec 09 15:41:45.435666 orion systemd[1]: Listening on systemd-rfkill.socket - Load/Save RF Kill Switch Status /dev/rfkill Watch.
+Dec 09 15:41:48.195806 orion kernel: ppdev: user-space parallel port driver
+Dec 09 15:41:48.450418 orion kernel: kvm_amd: Nested Virtualization enabled
+Dec 09 15:41:48.451803 orion kernel: kvm_amd: Nested Paging enabled
+Dec 09 15:41:48.452267 orion kernel: kvm_amd: Virtual GIF supported
+Dec 09 15:41:48.452761 orion kernel: kvm_amd: PMU virtualization is disabled
+Dec 09 15:41:49.137920 orion systemd[1]: Finished systemd-udev-settle.service - Wait for udev To Complete Device Initialization.
+Dec 09 15:41:49.180425 orion systemd[1]: Reached target sysinit.target - System Initialization.
+Dec 09 15:41:49.209725 orion systemd[1]: Started apt-daily.timer - Daily apt download activities.
+Dec 09 15:41:49.213058 orion systemd[1]: Started apt-daily-upgrade.timer - Daily apt upgrade and clean activities.
+Dec 09 15:41:49.216324 orion systemd[1]: Started dpkg-db-backup.timer - Daily dpkg database backup timer.
+Dec 09 15:41:49.219478 orion systemd[1]: Started e2scrub_all.timer - Periodic ext4 Online Metadata Check for All Filesystems.
+Dec 09 15:41:49.227889 orion systemd[1]: Started fstrim.timer - Discard unused filesystem blocks once a week.
+Dec 09 15:41:49.231910 orion systemd[1]: Started motd-news.timer - Message of the Day.
+Dec 09 15:41:49.234844 orion systemd[1]: Started systemd-tmpfiles-clean.timer - Daily Cleanup of Temporary Directories.
+Dec 09 15:41:49.237324 orion systemd[1]: Reached target boot-complete.target - Boot Completion Check.
+Dec 09 15:41:49.239785 orion systemd[1]: Reached target timers.target - Timer Units.
+Dec 09 15:41:49.253178 orion systemd[1]: Listening on dbus.socket - D-Bus System Message Bus Socket.
+Dec 09 15:41:49.257356 orion systemd[1]: Listening on systemd-hostnamed.socket - Hostname Service Socket.
+Dec 09 15:41:49.261295 orion systemd[1]: Listening on systemd-logind-varlink.socket - User Login Management Varlink Socket.
+Dec 09 15:41:49.264156 orion systemd[1]: Reached target sockets.target - Socket Units.
+Dec 09 15:41:49.267715 orion systemd[1]: systemd-pcrphase-sysinit.service - TPM PCR Barrier (Initialization) skipped, unmet condition check ConditionSecurity=measured-uki
+Dec 09 15:41:49.268876 orion systemd[1]: Reached target basic.target - Basic System.
+Dec 09 15:41:49.285566 orion systemd[1]: System is tainted: unmerged-bin
+Dec 09 15:41:49.365694 orion systemd[1]: Starting dbus.service - D-Bus System Message Bus...
+Dec 09 15:41:49.414297 orion systemd[1]: Starting e2scrub_reap.service - Remove Stale Online ext4 Metadata Check Snapshots...
+Dec 09 15:41:49.426836 orion systemd[1]: getty-static.service - getty on tty2-tty6 if dbus and logind are not available skipped, unmet condition check ConditionPathExists=!/usr/bin/dbus-daemon
+Dec 09 15:41:49.477907 orion systemd[1]: Starting grub-initrd-fallback.service - GRUB failed boot detection...
+Dec 09 15:41:49.523945 orion systemd[1]: Starting grub2-common.service - Record successful boot for GRUB...
+Dec 09 15:41:49.587864 orion systemd[1]: Starting orion-t12-baseline.service - ORION T12 - baseline de seguridad in-guest (read-only)...
+Dec 09 15:41:49.706751 orion systemd[1]: Starting orion-t6.service - ORION T6 - sonda de tipografia y estilo...
+Dec 09 15:41:50.190368 orion dbus-daemon[538]: dbus[538]: Unknown username "whoopsie" in message bus configuration file
+Dec 09 15:41:50.407980 orion systemd[1]: Starting systemd-logind.service - User Login Management...
+Dec 09 15:41:50.420289 orion systemd[1]: systemd-pcrphase.service - TPM PCR Barrier (User) skipped, unmet condition check ConditionSecurity=measured-uki
+Dec 09 15:41:50.628852 orion dbus-daemon[538]: [system] AppArmor D-Bus mediation is enabled
+Dec 09 15:41:50.682043 orion systemd[1]: Started dbus.service - D-Bus System Message Bus.
+Dec 09 15:41:51.149132 orion systemd[1]: e2scrub_reap.service: Deactivated successfully.
+Dec 09 15:41:51.182201 orion systemd[1]: Finished e2scrub_reap.service - Remove Stale Online ext4 Metadata Check Snapshots.
+Dec 09 15:41:52.010212 orion systemd[1]: Starting NetworkManager.service - Network Manager...
+Dec 09 15:41:52.173932 orion systemd[1]: Started orion-hardware.service - ORION OS hardware state service (battery, brightness, sensors).
+Dec 09 15:41:52.319771 orion systemd[1]: grub-initrd-fallback.service: Deactivated successfully.
+Dec 09 15:41:52.363072 orion systemd[1]: Finished grub-initrd-fallback.service - GRUB failed boot detection.
+Dec 09 15:41:53.019198 orion systemd-logind[545]: New seat seat0.
+Dec 09 15:41:53.423899 orion systemd-logind[545]: Watching system buttons on /dev/input/event4 (QEMU QEMU USB Keyboard)
+Dec 09 15:41:53.431946 orion systemd-logind[545]: Watching system buttons on /dev/input/event0 (Power Button)
+Dec 09 15:41:53.432605 orion systemd-logind[545]: Watching system buttons on /dev/input/event1 (AT Translated Set 2 keyboard)
+Dec 09 15:41:54.280393 orion systemd[1]: Started systemd-logind.service - User Login Management.
+Dec 09 15:41:54.351295 orion systemd[1]: grub2-common.service: Deactivated successfully.
+Dec 09 15:41:54.365316 orion systemd[1]: Finished grub2-common.service - Record successful boot for GRUB.
+Dec 09 15:41:54.513047 orion systemd[1]: Created slice user-1000.slice - User Slice of UID 1000.
+Dec 09 15:41:54.548326 orion systemd[1]: Starting user-runtime-dir@1000.service - User Runtime Directory /run/user/1000...
+Dec 09 15:41:55.570155 orion systemd-user-runtime-dir[614]: Successfully configured disk quota for UID 1000 on /dev/shm to 1.1G
+Dec 09 15:41:55.636715 orion systemd[1]: Finished user-runtime-dir@1000.service - User Runtime Directory /run/user/1000.
+Dec 09 15:41:55.641230 orion NetworkManager[567]: <info>  [1796830915.6252] NetworkManager (version 1.54.3) is starting... (boot:8d544b60-65eb-4e37-8198-ffd5210719fc)
+Dec 09 15:41:55.648349 orion NetworkManager[567]: <info>  [1796830915.6480] Read config: /etc/NetworkManager/NetworkManager.conf, /usr/lib/NetworkManager/conf.d/{10-default-firewall-use-iptables.conf,10-globally-managed-devices.conf}, /etc/NetworkManager/conf.d/default-wifi-powersave-on.conf
+Dec 09 15:41:55.734512 orion orion-hardware[568]: orion-hardware: org.orion.Hardware1 en /org/orion/Hardware1 (sysfsRoot=/)
+Dec 09 15:41:56.278751 orion NetworkManager[567]: <info>  [1796830916.2782] manager[0x61e17831bea0]: monitoring kernel firmware directory '/lib/firmware'.
+Dec 09 15:41:56.282959 orion NetworkManager[567]: <info>  [1796830916.2826] monitoring ifupdown state file '/run/network/ifstate'.
+Dec 09 15:41:56.316382 orion dbus-daemon[538]: [system] Activating via systemd: service name='org.freedesktop.hostname1' unit='dbus-org.freedesktop.hostname1.service' requested by ':1.5' (uid=0 pid=567 comm="/usr/sbin/NetworkManager --no-daemon" label="unconfined")
+Dec 09 15:41:56.394258 orion systemd[1]: Starting systemd-hostnamed.service - Hostname Service...
+Dec 09 15:41:58.482106 orion systemd[1]: Started systemd-hostnamed.service - Hostname Service.
+Dec 09 15:41:58.535394 orion dbus-daemon[538]: [system] Successfully activated service 'org.freedesktop.hostname1'
+Dec 09 15:41:58.705731 orion NetworkManager[567]: <info>  [1796830918.7052] hostname: hostname: using hostnamed
+Dec 09 15:41:58.708876 orion NetworkManager[567]: <info>  [1796830918.7083] hostname: static hostname changed from (none) to "orion"
+Dec 09 15:41:58.771006 orion NetworkManager[567]: <info>  [1796830918.7706] dns-mgr: init: dns=default,systemd-resolved rc-manager=symlink (auto)
+Dec 09 15:41:58.798950 orion NetworkManager[567]: <info>  [1796830918.7983] manager[0x61e17831bea0]: rfkill: Wi-Fi hardware radio set enabled
+Dec 09 15:41:58.801015 orion NetworkManager[567]: <info>  [1796830918.7994] manager[0x61e17831bea0]: rfkill: WWAN hardware radio set enabled
+Dec 09 15:41:58.903346 orion NetworkManager[567]: <info>  [1796830918.9029] Loaded device plugin: NMTeamFactory (/usr/lib/x86_64-linux-gnu/NetworkManager/1.54.3/libnm-device-plugin-team.so)
+Dec 09 15:41:58.920354 orion NetworkManager[567]: <info>  [1796830918.9200] Loaded device plugin: NMAtmManager (/usr/lib/x86_64-linux-gnu/NetworkManager/1.54.3/libnm-device-plugin-adsl.so)
+Dec 09 15:41:58.941157 orion NetworkManager[567]: <info>  [1796830918.9373] Loaded device plugin: NMWifiFactory (/usr/lib/x86_64-linux-gnu/NetworkManager/1.54.3/libnm-device-plugin-wifi.so)
+Dec 09 15:41:59.031197 orion NetworkManager[567]: <info>  [1796830919.0302] Loaded device plugin: NMBluezManager (/usr/lib/x86_64-linux-gnu/NetworkManager/1.54.3/libnm-device-plugin-bluetooth.so)
+Dec 09 15:41:59.050125 orion NetworkManager[567]: <info>  [1796830919.0498] Loaded device plugin: NMWwanFactory (/usr/lib/x86_64-linux-gnu/NetworkManager/1.54.3/libnm-device-plugin-wwan.so)
+Dec 09 15:41:59.061716 orion NetworkManager[567]: <info>  [1796830919.0612] manager: rfkill: Wi-Fi enabled by radio killswitch; enabled by state file
+Dec 09 15:41:59.071971 orion NetworkManager[567]: <info>  [1796830919.0713] manager: rfkill: WWAN enabled by radio killswitch; enabled by state file
+Dec 09 15:41:59.078884 orion NetworkManager[567]: <info>  [1796830919.0783] manager: Networking is enabled by state file
+Dec 09 15:41:59.127994 orion dbus-daemon[538]: [system] Activating via systemd: service name='org.freedesktop.nm_dispatcher' unit='dbus-org.freedesktop.nm-dispatcher.service' requested by ':1.5' (uid=0 pid=567 comm="/usr/sbin/NetworkManager --no-daemon" label="unconfined")
+Dec 09 15:41:59.179196 orion NetworkManager[567]: <info>  [1796830919.1788] settings: Loaded settings plugin: ifupdown ("/usr/lib/x86_64-linux-gnu/NetworkManager/1.54.3/libnm-settings-plugin-ifupdown.so")
+Dec 09 15:41:59.187811 orion NetworkManager[567]: <info>  [1796830919.1872] settings: Loaded settings plugin: keyfile (internal)
+Dec 09 15:41:59.196157 orion NetworkManager[567]: <info>  [1796830919.1943] ifupdown: management mode: unmanaged
+Dec 09 15:41:59.203982 orion NetworkManager[567]: <info>  [1796830919.2033] ifupdown: interfaces file /etc/network/interfaces doesn't exist
+Dec 09 15:41:59.216806 orion systemd[1]: Starting NetworkManager-dispatcher.service - Network Manager Script Dispatcher Service...
+Dec 09 15:41:59.557369 orion NetworkManager[567]: <info>  [1796830919.5570] dhcp: init: Using DHCP client 'internal'
+Dec 09 15:41:59.601720 orion NetworkManager[567]: <info>  [1796830919.6011] manager: (lo): new Loopback device (/org/freedesktop/NetworkManager/Devices/1)
+Dec 09 15:41:59.723240 orion NetworkManager[567]: <info>  [1796830919.7228] manager: (enp0s1): new Ethernet device (/org/freedesktop/NetworkManager/Devices/2)
+Dec 09 15:41:59.783270 orion NetworkManager[567]: <info>  [1796830919.7829] failed to open /run/network/ifstate
+Dec 09 15:41:59.808645 orion systemd[1]: Started NetworkManager.service - Network Manager.
+Dec 09 15:41:59.822932 orion systemd[1]: Reached target network.target - Network.
+Dec 09 15:41:59.852842 orion NetworkManager[567]: <info>  [1796830919.8523] bus-manager: acquired D-Bus service "org.freedesktop.NetworkManager"
+Dec 09 15:41:59.875770 orion systemd[1]: Starting systemd-user-sessions.service - Permit User Sessions...
+Dec 09 15:41:59.958188 orion NetworkManager[567]: <info>  [1796830919.9579] manager: startup complete
+Dec 09 15:41:59.986967 orion NetworkManager[567]: <info>  [1796830919.9848] modem-manager: oFono is not available
+Dec 09 15:42:00.018350 orion dbus-daemon[538]: [system] Successfully activated service 'org.freedesktop.nm_dispatcher'
+Dec 09 15:42:00.032068 orion systemd[1]: Started NetworkManager-dispatcher.service - Network Manager Script Dispatcher Service.
+Dec 09 15:42:00.577347 orion systemd[1]: Finished systemd-user-sessions.service - Permit User Sessions.
+Dec 09 15:42:00.653846 orion systemd[1]: Started orion-session@orion.service - ORION OS graphical session (Wayland + KWin).
+Dec 09 15:42:00.718366 orion systemd[1]: Started serial-getty@ttyS0.service - Serial Getty on ttyS0.
+Dec 09 15:42:00.732802 orion systemd[1]: Reached target getty.target - Login Prompts.
+Dec 09 15:42:00.773739 orion systemd[1]: Starting setvtrgb.service - Set console scheme...
+Dec 09 15:42:00.804076 orion systemd[1]: Starting user@1000.service - User Manager for UID 1000...
+Dec 09 15:42:01.146214 orion (systemd)[755]: pam_unix(systemd-user:session): session opened for user orion(uid=1000) by orion(uid=0)
+Dec 09 15:42:01.320506 orion systemd-logind[545]: New session '1' of user 'orion' with class 'manager' and type 'unspecified'.
+Dec 09 15:42:01.513853 orion systemd[1]: Finished setvtrgb.service - Set console scheme.
+Dec 09 15:42:01.551306 orion systemd[1]: Created slice system-getty.slice - Slice /system/getty.
+Dec 09 15:42:01.802042 orion (orion-session)[750]: pam_unix(orion-session:session): session opened for user orion(uid=1000) by (uid=0)
+Dec 09 15:42:02.020902 orion systemd-logind[545]: New session 'c1' of user 'orion' with class 'user' and type 'wayland'.
+Dec 09 15:42:03.781335 orion systemd[1]: Finished orion-t12-baseline.service - ORION T12 - baseline de seguridad in-guest (read-only).
+Dec 09 15:42:03.871840 orion systemd[1]: Reached target multi-user.target - Multi-User System.
+Dec 09 15:42:03.904125 orion systemd[1]: Starting orion-t7.service - ORION T7 - sonda del servicio orion-hardware...
+Dec 09 15:42:03.936793 orion systemd[1]: Starting orion-t2-probe.service - ORION OS T2 - ventana de sesion grafica (sonda de diagnostico)...
+Dec 09 15:42:04.173189 orion systemd[755]: Queued start job for default target default.target.
+Dec 09 15:42:04.257769 orion systemd[755]: Created slice app.slice - User Application Slice.
+Dec 09 15:42:04.271383 orion systemd[755]: Created slice session.slice - User Core Session Slice.
+Dec 09 15:42:04.272255 orion systemd[755]: Reached target paths.target - Paths.
+Dec 09 15:42:04.275343 orion systemd[755]: Reached target timers.target - Timers.
+Dec 09 15:42:04.304356 orion systemd[755]: Starting dbus.socket - D-Bus User Message Bus Socket...
+Dec 09 15:42:04.311315 orion systemd[755]: Listening on dirmngr.socket - GnuPG network certificate management daemon.
+Dec 09 15:42:04.316365 orion systemd[755]: Listening on gpg-agent-browser.socket - GnuPG cryptographic agent and passphrase cache (access for web browsers).
+Dec 09 15:42:04.323673 orion systemd[755]: Listening on gpg-agent-extra.socket - GnuPG cryptographic agent and passphrase cache (restricted).
+Dec 09 15:42:04.362014 orion systemd[755]: Starting gpg-agent-ssh.socket - GnuPG cryptographic agent (ssh-agent emulation)...
+Dec 09 15:42:04.401087 orion systemd[755]: Starting gpg-agent.socket - GnuPG cryptographic agent and passphrase cache...
+Dec 09 15:42:04.407078 orion systemd[755]: Listening on keyboxd.socket - GnuPG public key management service.
+Dec 09 15:42:04.413830 orion systemd[755]: Listening on pipewire-pulse.socket - PipeWire PulseAudio.
+Dec 09 15:42:04.422307 orion systemd[755]: Listening on pipewire.socket - PipeWire Multimedia System Sockets.
+Dec 09 15:42:04.520875 orion systemd[755]: Listening on systemd-ask-password.socket - Query the User Interactively for a Password.
+Dec 09 15:42:04.717035 orion orion-t7.sh[803]: == 0. identidad del guest ==
+Dec 09 15:42:05.065018 orion orion-t7.sh[809]: DATE=2026-12-09T15:42:04Z
+Dec 09 15:42:05.194174 orion systemd[755]: Listening on gpg-agent.socket - GnuPG cryptographic agent and passphrase cache.
+Dec 09 15:42:05.263344 orion systemd[755]: Listening on dbus.socket - D-Bus User Message Bus Socket.
+Dec 09 15:42:05.349710 orion systemd[755]: Listening on gpg-agent-ssh.socket - GnuPG cryptographic agent (ssh-agent emulation).
+Dec 09 15:42:05.360319 orion systemd[755]: Reached target sockets.target - Sockets.
+Dec 09 15:42:05.365240 orion systemd[755]: Reached target basic.target - Basic System.
+Dec 09 15:42:05.377977 orion systemd[1]: Started user@1000.service - User Manager for UID 1000.
+Dec 09 15:42:05.413894 orion systemd[755]: Starting dbus.service - D-Bus User Message Bus...
+Dec 09 15:42:05.446316 orion systemd[1]: Started session-c1.scope - Session c1 of User orion.
+Dec 09 15:42:05.481425 orion systemd[755]: Started pipewire.service - PipeWire Multimedia Service.
+Dec 09 15:42:05.549806 orion orion-t7.sh[816]: KERNEL=7.0.0-14-generic
+Dec 09 15:42:05.849100 orion orion-t7.sh[824]: SERVICE_PRESENT=SI
+Dec 09 15:42:06.033777 orion orion-t7.sh[829]: UNIT_PRESENT=SI
+Dec 09 15:42:06.218147 orion orion-t7.sh[833]: DBUS_POLICY_PRESENT=SI
+Dec 09 15:42:06.364732 orion dbus-daemon[818]: [session uid=1000 pid=818 pidfd=5] AppArmor D-Bus mediation is enabled
+Dec 09 15:42:06.377098 orion systemd[755]: Started dbus.service - D-Bus User Message Bus.
+Dec 09 15:42:06.519937 orion orion-t7.sh[838]: == 1. espera del servicio (max 90 s) ==
+Dec 09 15:42:06.813066 orion systemd[755]: Started wireplumber.service - Multimedia Service Session Manager.
+Dec 09 15:42:06.915988 orion systemd[755]: Started filter-chain.service - PipeWire filter chain daemon.
+Dec 09 15:42:07.006636 orion orion-t7.sh[846]: SYSTEMCTL_IS_ACTIVE=active
+Dec 09 15:42:07.075061 orion systemd[755]: Started pipewire-pulse.service - PipeWire PulseAudio.
+Dec 09 15:42:07.084829 orion systemd[755]: Reached target default.target - Main User Target.
+Dec 09 15:42:07.093992 orion systemd[755]: Startup finished in 5.489s.
+Dec 09 15:42:07.250164 orion pipewire[819]: mod.rt: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
+Dec 09 15:42:07.272082 orion pipewire[819]: mod.rt: RTKit does not give us MaxRealtimePriority, using 1
+Dec 09 15:42:07.308817 orion pipewire[819]: mod.rt: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
+Dec 09 15:42:07.309012 orion pipewire[819]: mod.rt: RTKit does not give us MinNiceLevel, using 0
+Dec 09 15:42:07.328363 orion pipewire[819]: mod.rt: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
+Dec 09 15:42:07.328711 orion pipewire[819]: mod.rt: RTKit does not give us RTTimeUSecMax, using -1
+Dec 09 15:42:07.715253 orion orion-t7.sh[853]: SHOW ActiveState=active
+Dec 09 15:42:07.715253 orion orion-t7.sh[853]: SHOW SubState=running
+Dec 09 15:42:07.715253 orion orion-t7.sh[853]: SHOW NRestarts=0
+Dec 09 15:42:07.715253 orion orion-t7.sh[853]: SHOW ExecMainStartTimestamp=Wed 2026-12-09 15:41:52 UTC
+Dec 09 15:42:08.027219 orion orion-t7.sh[862]: WANTS_LINK=/usr/lib/systemd/system/orion-hardware.service
+Dec 09 15:42:08.141791 orion orion-t7.sh[867]: == 2. lectura directa del binario (misma logica, sin bus) ==
+Dec 09 15:42:08.467854 orion orion-t7.sh[870]: PRINT BatteryAvailable=false
+Dec 09 15:42:08.467854 orion orion-t7.sh[870]: PRINT BatteryPercentage=0
+Dec 09 15:42:08.467854 orion orion-t7.sh[870]: PRINT BatteryState=unknown
+Dec 09 15:42:08.467854 orion orion-t7.sh[870]: PRINT BatteryReason=sin /sys/class/power_supply (equipo sin bateria)
+Dec 09 15:42:08.467854 orion orion-t7.sh[870]: PRINT BrightnessAvailable=false
+Dec 09 15:42:08.467854 orion orion-t7.sh[870]: PRINT BrightnessPercent=0
+Dec 09 15:42:08.467854 orion orion-t7.sh[870]: PRINT BrightnessReason=sin /sys/class/backlight (QEMU no expone backlight)
+Dec 09 15:42:08.467854 orion orion-t7.sh[870]: PRINT BacklightDevice=
+Dec 09 15:42:08.467854 orion orion-t7.sh[870]: PRINT SensorsCount=0
+Dec 09 15:42:08.686847 orion orion-t7.sh[873]: == 3. el nombre esta en el bus de sistema ==
+Dec 09 15:42:09.281706 orion orion-t7.sh[880]: NAME                                PID PROCESS         USER             CONNECTION    UNIT                              SESSION DESCRIPTION
+Dec 09 15:42:09.281706 orion orion-t7.sh[880]: :1.10                               878 busctl          root             :1.10         orion-t7.service                  -       -
+Dec 09 15:42:09.281706 orion orion-t7.sh[880]: :1.4                                568 orion-hardware  orion            :1.4          orion-hardware.service            -       -
+Dec 09 15:42:09.281706 orion orion-t7.sh[880]: :1.8                                755 systemd         orion            :1.8          user@1000.service                 -       -
+Dec 09 15:42:09.281706 orion orion-t7.sh[880]: :1.9                                819 pipewire        orion            :1.9          user@1000.service                 -       -
+Dec 09 15:42:09.281706 orion orion-t7.sh[880]: org.orion.Hardware1                 568 orion-hardware  orion            :1.4          orion-hardware.service            -       -
+Dec 09 15:42:09.472670 orion orion-t7.sh[889]: == 4. introspeccion de la interfaz ==
+Dec 09 15:42:09.944805 orion orion-t7.sh[895]: INTROSPECT NAME                 TYPE     SIGNATURE RESULT/VALUE                                          FLAGS
+Dec 09 15:42:09.944805 orion orion-t7.sh[895]: INTROSPECT .Refresh             method   -         -                                                     -
+Dec 09 15:42:09.944805 orion orion-t7.sh[895]: INTROSPECT .SensorNames         method   -         as                                                    -
+Dec 09 15:42:09.944805 orion orion-t7.sh[895]: INTROSPECT .SetBrightness       method   i         s                                                     -
+Dec 09 15:42:09.944805 orion orion-t7.sh[895]: INTROSPECT .Summary             method   -         a{sv}                                                 -
+Dec 09 15:42:09.944805 orion orion-t7.sh[895]: INTROSPECT .BacklightDevice     property s         ""                                                    emits-change
+Dec 09 15:42:09.944805 orion orion-t7.sh[895]: INTROSPECT .BatteryAvailable    property b         false                                                 emits-change
+Dec 09 15:42:09.944805 orion orion-t7.sh[895]: INTROSPECT .BatteryPercentage   property i         0                                                     emits-change
+Dec 09 15:42:09.944805 orion orion-t7.sh[895]: INTROSPECT .BatteryReason       property s         "sin /sys/class/power_supply (equipo sin bateria)"    emits-change
+Dec 09 15:42:09.944805 orion orion-t7.sh[895]: INTROSPECT .BatteryState        property s         "unknown"                                             emits-change
+Dec 09 15:42:09.944805 orion orion-t7.sh[895]: INTROSPECT .BrightnessAvailable property b         false                                                 emits-change
+Dec 09 15:42:09.944805 orion orion-t7.sh[895]: INTROSPECT .BrightnessPercent   property i         0                                                     emits-change
+Dec 09 15:42:09.944805 orion orion-t7.sh[895]: INTROSPECT .BrightnessReason    property s         "sin /sys/class/backlight (QEMU no expone backlight)" emits-change
+Dec 09 15:42:09.944805 orion orion-t7.sh[895]: INTROSPECT .LastError           property s         ""                                                    emits-change
+Dec 09 15:42:09.944805 orion orion-t7.sh[895]: INTROSPECT .Sensors             property as        0                                                     emits-change
+Dec 09 15:42:09.944805 orion orion-t7.sh[895]: INTROSPECT .Changed             signal   -         -                                                     -
+Dec 09 15:42:10.038328 orion pipewire-pulse[850]: mod.rt: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
+Dec 09 15:42:10.038817 orion pipewire-pulse[850]: mod.rt: RTKit does not give us MaxRealtimePriority, using 1
+Dec 09 15:42:10.090853 orion pipewire-pulse[850]: mod.rt: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
+Dec 09 15:42:10.093133 orion pipewire-pulse[850]: mod.rt: RTKit does not give us MinNiceLevel, using 0
+Dec 09 15:42:10.141712 orion pipewire-pulse[850]: mod.rt: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
+Dec 09 15:42:10.153286 orion pipewire-pulse[850]: mod.rt: RTKit does not give us RTTimeUSecMax, using -1
+Dec 09 15:42:10.278050 orion systemd[1]: NetworkManager-dispatcher.service: Deactivated successfully.
+Dec 09 15:42:10.346718 orion orion-t7.sh[902]: == 5. propiedades por busctl (lectura literal) ==
+Dec 09 15:42:10.606232 orion wireplumber[844]: mod.rt: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
+Dec 09 15:42:10.606638 orion wireplumber[844]: mod.rt: RTKit does not give us MaxRealtimePriority, using 1
+Dec 09 15:42:10.658221 orion wireplumber[844]: mod.rt: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
+Dec 09 15:42:10.658771 orion wireplumber[844]: mod.rt: RTKit does not give us MinNiceLevel, using 0
+Dec 09 15:42:10.687959 orion wireplumber[844]: mod.rt: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
+Dec 09 15:42:10.688186 orion wireplumber[844]: mod.rt: RTKit does not give us RTTimeUSecMax, using -1
+Dec 09 15:42:10.821779 orion orion-t7.sh[913]: PROP BatteryAvailable rc=0 -> b false
+Dec 09 15:42:11.162758 orion orion-t7.sh[920]: PROP BatteryPercentage rc=0 -> i 0
+Dec 09 15:42:11.602804 orion orion-t7.sh[928]: PROP BatteryState rc=0 -> s "unknown"
+Dec 09 15:42:11.661300 orion runuser[926]: pam_unix(runuser:session): session opened for user orion(uid=1000) by (uid=0)
+Dec 09 15:42:11.971369 orion orion-t7.sh[935]: PROP BatteryReason rc=0 -> s "sin /sys/class/power_supply (equipo sin bateria)"
+Dec 09 15:42:12.135709 orion wireplumber[844]: m-snapd-permission-prompting: <WpAudioPermissionPrompting:0x5e8cb4dc7b70> Failed to connect to snapd: No such file or directory
+Dec 09 15:42:12.320203 orion orion-t7.sh[943]: PROP BrightnessAvailable rc=0 -> b false
+Dec 09 15:42:12.756080 orion orion-t7.sh[953]: PROP BrightnessPercent rc=0 -> i 0
+Dec 09 15:42:13.197016 orion orion-t7.sh[959]: PROP BrightnessReason rc=0 -> s "sin /sys/class/backlight (QEMU no expone backlight)"
+Dec 09 15:42:13.597844 orion orion-t7.sh[965]: PROP BacklightDevice rc=0 -> s ""
+Dec 09 15:42:13.966277 orion orion-t7.sh[969]: PROP Sensors rc=0 -> as 0
+Dec 09 15:42:14.338678 orion orion-t7.sh[974]: PROP LastError rc=0 -> s ""
+Dec 09 15:42:14.530067 orion orion-t7.sh[976]: == 6. metodos de solo lectura ==
+Dec 09 15:42:14.788054 orion dbus-daemon[538]: [system] Activating via systemd: service name='org.freedesktop.timedate1' unit='dbus-org.freedesktop.timedate1.service' requested by ':1.28' (uid=1000 pid=983 comm="/usr/bin/timedatectl show -p Timezone --value" label="unconfined")
+Dec 09 15:42:14.950794 orion orion-t7.sh[985]: SENSORNAMES=as 0
+Dec 09 15:42:14.966755 orion wireplumber[844]: wp-device: SPA handle 'api.bluez5.enum.dbus' could not be loaded; is it installed?
+Dec 09 15:42:14.980043 orion wireplumber[844]: s-monitors: PipeWire's BlueZ SPA plugin is missing or broken. Bluetooth devices will not be supported.
+Dec 09 15:42:14.990408 orion systemd[1]: Starting systemd-timedated.service - Time & Date Service...
+Dec 09 15:42:15.505351 orion wireplumber[844]: wp-device: SPA handle 'api.bluez5.midi.enum' could not be loaded; is it installed?
+Dec 09 15:42:15.514231 orion wireplumber[844]: s-monitors: PipeWire's BlueZ MIDI SPA missing or broken. Bluetooth not supported.
+Dec 09 15:42:15.525775 orion wireplumber[844]: pw.resource: can't create node: No such file or directory
+Dec 09 15:42:15.536346 orion wireplumber[844]: wp-node: failed to create node from factory 'spa-node-factory'
+Dec 09 15:42:15.536921 orion wireplumber[844]: s-monitors: Failed to create BLE MIDI server.
+Dec 09 15:42:15.897871 orion orion-t7.sh[992]: SUMMARY=a{sv} 8 "batteryAvailable" b false "batteryPercentage" i 0 "batteryReason" s "sin /sys/class/power_supply (equipo sin bateria)" "batteryState" s "unknown" "brightnessAvailable" b false "brightnessPercent" i 0 "brightnessReason" s "sin /sys/class/backlight (QEMU no expone backlight)" "sensors" as 0
+Dec 09 15:42:16.064175 orion wireplumber[844]: wp-device: SPA handle 'api.libcamera.enum.manager' could not be loaded; is it installed?
+Dec 09 15:42:16.067236 orion wireplumber[844]: s-monitors-libcamera: PipeWire's libcamera SPA plugin is missing or broken. Some camera types may not be supported.
+Dec 09 15:42:16.367728 orion orion-t7.sh[1002]: == 7. SetBrightness como el usuario de sesion (grupo video) y como root ==
+Dec 09 15:42:16.789419 orion orion-t7.sh[1012]: ORION_GROUPS=orion adm sudo audio video input render
+Dec 09 15:42:16.961098 orion runuser[1014]: pam_unix(runuser:session): session opened for user orion(uid=1000) by (uid=0)
+Dec 09 15:42:17.138978 orion runuser[1014]: pam_unix(runuser:session): session closed for user orion
+Dec 09 15:42:17.604767 orion orion-t7.sh[1021]: SET_AS_ORION=Call failed: sin /sys/class/backlight (QEMU no expone backlight)
+Dec 09 15:42:18.056171 orion runuser[1025]: pam_unix(runuser:session): session opened for user orion(uid=1000) by (uid=0)
+Dec 09 15:42:18.370550 orion runuser[1025]: pam_unix(runuser:session): session closed for user orion
+Dec 09 15:42:18.714355 orion orion-t7.sh[1030]: SET_OUT_OF_RANGE=Call failed: porcentaje fuera de rango: 250 (se acepta 0..100)
+Dec 09 15:42:19.023345 orion systemd[1]: Started systemd-timedated.service - Time & Date Service.
+Dec 09 15:42:19.066792 orion dbus-daemon[538]: [system] Successfully activated service 'org.freedesktop.timedate1'
+Dec 09 15:42:19.188850 orion orion-t7.sh[1036]: SET_AS_ROOT=Call failed: sin /sys/class/backlight (QEMU no expone backlight)
+Dec 09 15:42:19.297768 orion orion-t7.sh[1038]: == 8. estado de sysfs que el servicio observa ==
+Dec 09 15:42:19.804758 orion orion-t7.sh[1045]: POWER_SUPPLY=
+Dec 09 15:42:20.252270 orion orion-t7.sh[1051]: BACKLIGHT=
+Dec 09 15:42:20.487848 orion orion-t7.sh[1056]: HWMON=
+Dec 09 15:42:20.575402 orion orion-t7.sh[1058]: == 9. veredicto ==
+Dec 09 15:42:21.053011 orion orion-t7.sh[1064]: T7_SERVICE_ACTIVE=SI
+Dec 09 15:42:21.134669 orion orion-t7.sh[1066]: T7_BRIGHTNESS_AVAILABLE=b false
+Dec 09 15:42:21.212259 orion orion-t7.sh[1068]: T7_BRIGHTNESS_REASON=s "sin /sys/class/backlight (QEMU no expone backlight)"
+Dec 09 15:42:21.500824 orion orion-t7.sh[1075]: T7_VERDICT=SERVICE_OK
+Dec 09 15:42:21.655799 orion orion-t7.sh[1077]: T7=DONE
+Dec 09 15:42:21.908462 orion systemd[1]: Finished orion-t7.service - ORION T7 - sonda del servicio orion-hardware.
+Dec 09 15:42:29.001264 orion systemd[1]: systemd-hostnamed.service: Deactivated successfully.
+Dec 09 15:42:29.029362 orion systemd[1]: systemd-hostnamed.service: Consumed 1.210s CPU time over 32.611s wall clock time, 2.5M memory peak.
+Dec 09 15:42:34.077061 orion runuser[926]: pam_unix(runuser:session): session closed for user orion
+Dec 09 15:42:34.618679 orion runuser[1115]: pam_unix(runuser:session): session opened for user orion(uid=1000) by (uid=0)
+Dec 09 15:42:34.814141 orion runuser[1115]: pam_unix(runuser:session): session closed for user orion
+Dec 09 15:42:35.136442 orion runuser[1121]: pam_unix(runuser:session): session opened for user orion(uid=1000) by (uid=0)
+Dec 09 15:42:35.306421 orion runuser[1121]: pam_unix(runuser:session): session closed for user orion
+Dec 09 15:42:36.037220 orion systemd[1]: Finished orion-t6.service - ORION T6 - sonda de tipografia y estilo.
+Dec 09 15:42:36.067216 orion systemd[1]: Reached target orion-graphical.target - ORION OS graphical target.
+Dec 09 15:42:57.521042 orion systemd[1]: systemd-timedated.service: Deactivated successfully.
+Dec 09 15:42:57.527718 orion systemd[1]: systemd-timedated.service: Consumed 1.124s CPU time over 42.531s wall clock time, 2.5M memory peak.
+
+== systemd: resultado real de la unidad ==
+ActiveState=active
+SubState=running
+StatusErrno=0
+Result=success
+NRestarts=0
+ExecMainCode=0
+ExecMainStatus=0
+-- ExecStart declarado --
+# /usr/lib/systemd/system/orion-session@.service
+[Unit]
+Description=ORION OS graphical session (Wayland + KWin)
+Documentation=file:///usr/share/doc/orion/GRAPHICAL-ARCHITECTURE.md
+# La sesion grafica depende del sistema base, no al reves: si falla, el sistema
+# sigue arrancando en consola.
+After=systemd-user-sessions.service systemd-logind.service systemd-udev-settle.service
+# systemd-udev-settle garantiza /dev/dri/card* antes de ExecStart: en QEMU el
+# nodo DRM aparece tarde y kwin aborta si no existe. orion-session ademas espera
+# el nodo por su cuenta (ORION_DRM_WAIT), asi que un settle omitido no rompe.
+Wants=systemd-logind.service systemd-udev-settle.service
+Conflicts=getty@tty1.service
+ConditionPathExists=/usr/bin/kwin_wayland
+ConditionPathExists=/usr/bin/orion-session
+
+[Service]
+Type=simple
+# Usuario de sesion real, nunca privilegiado: systemd rechaza esa configuracion.
+User=%i
+PAMName=orion-session
+# %h en una unidad de SISTEMA resuelve al home del service manager (/root,
+# 0700 root), no al del usuario de la instancia. systemd hace chdir antes de
+# ExecStart y con User=%i falla con status=200/CHDIR. Se usa la ruta explicita
+# del usuario instanciado, que es el contrato de esta unidad (@<usuario>).
+WorkingDirectory=/home/%i
+Environment=XDG_SESSION_TYPE=wayland
+Environment=XDG_CURRENT_DESKTOP=ORION
+# Una sesion grafica necesita una VT y un seat: pam_systemd registra la sesion
+# en seat0 solo si el stdin es una tty. Sin seat, KWin no puede tomar el master
+# DRM y kwin_wayland_drm aborta con "No suitable DRM devices have been found"
+
+== hardware grafico visible en el guest ==
+dri_nodes=by-path card0 renderD128 
+dri_card=crw-rw----+ 1 root video 226, 0 Dec  9 15:42 /dev/dri/card0|
+vga=
+modules=virtio_gpu virtio_dma_buf 
+
+== /home/orion/.local/state/orion ==
+total 120
+-rw-rw-r-- 1 orion orion   648 Dec  9 15:42 kwin.log
+-rw-rw-r-- 1 orion orion 22305 Dec  9 15:42 session.log
+-rw-r--r-- 1 orion orion 64964 Dec  9 15:42 shell-diag.log
+-rw-rw-r-- 1 orion orion 13082 Dec  9 15:42 shell-stderr.log
+-rw-rw-r-- 1 orion orion     5 Dec  9 15:42 shell.pid
+-- session.log (22305B) --
+2026-12-09T15:26:46Z orion-session: bus de sesion disponible: unix:path=/run/user/1000/bus
+2026-12-09T15:26:47Z orion-session: audio de sesion: pila gestionada por el user manager (pipewire.socket activo)
+2026-12-09T15:26:47Z orion-session: audio de sesion: pipewire pid=user-manager wireplumber=user-manager pulse=user-manager pactl_socket=si tras 0s
+2026-12-09T15:26:48Z orion-session: DRM disponible tras 0s: by-path card0 card1 renderD128 
+2026-12-09T15:26:49Z orion-session: DRM /dev/dri/card0 crw-rw---- root:video (e2:0) driver=virtio-pci
+2026-12-09T15:26:50Z orion-session: DRM /dev/dri/card1 crw-rw---- root:video (e2:1) driver=bochs-drm
+2026-12-09T15:26:52Z orion-session: DRM probe /dev/dri/card0: open=OK
+2026-12-09T15:26:53Z orion-session: DRM probe /dev/dri/card1: open=OK
+2026-12-09T15:26:53Z orion-session: DRM fijado para KWin: KWIN_DRM_DEVICES=/dev/dri/card0
+2026-12-09T15:26:53Z orion-session: deteccion DRM finalizada (KWIN_DRM_DEVICES=/dev/dri/card0)
+2026-12-09T15:26:53Z orion-session: render node presente: /dev/dri/renderD128
+2026-12-09T15:26:54Z orion-session: Mesa: 'virtio-pci' no tiene driver DRI; se fija kms_swrast (KMS + llvmpipe)
+2026-12-09T15:26:54Z orion-session: driver DRM virtio: KWIN_DRM_NO_AMS=1 (el pageflip atomico no completa bajo TCG)
+2026-12-09T15:26:55Z orion-session: intento 1 de 2: kwin_wayland --xwayland
+2026-12-09T15:26:55Z orion-session: kwin_wayland pid=989 args=--xwayland
+2026-12-09T15:26:59Z orion-session: socket wayland-0 listo tras 3s: lanzando orion-session-shell
+2026-12-09T15:26:59Z orion-session: orion-session-shell pid=1053
+2026-12-09T15:26:59Z orion-session-shell: WAYLAND_DISPLAY=<vacio> XDG_RUNTIME_DIR=/run/user/1000
+2026-12-09T15:26:59Z orion-session-shell: lanzando /usr/bin/orion-shell (intento 1, stderr -> /home/orion/.local/state/orion/shell-stderr.log)
+2026-12-09T15:34:23Z orion-session: inicio de sesion grafica (usuario=orion, host=orion)
+2026-12-09T15:34:23Z orion-session: entorno: HOME=/home/orion XDG_RUNTIME_DIR=/run/user/1000 sesion=c1
+2026-12-09T15:34:23Z orion-session: bus de sesion disponible: unix:path=/run/user/1000/bus
+2026-12-09T15:34:24Z orion-session: audio de sesion: pila gestionada por el user manager (pipewire.socket activo)
+2026-12-09T15:34:24Z orion-session: audio de sesion: pipewire pid=user-manager wireplumber=user-manager pulse=user-manager pactl_socket=si tras 0s
+2026-12-09T15:34:25Z orion-session: DRM disponible tras 0s: by-path card0 card1 renderD128 
+2026-12-09T15:34:26Z orion-session: DRM /dev/dri/card0 crw-rw---- root:video (e2:0) driver=virtio-pci
+2026-12-09T15:34:26Z orion-session: DRM /dev/dri/card1 crw-rw---- root:video (e2:1) driver=bochs-drm
+2026-12-09T15:34:29Z orion-session: DRM probe /dev/dri/card0: open=OK
+2026-12-09T15:34:30Z orion-session: DRM probe /dev/dri/card1: open=OK
+2026-12-09T15:34:30Z orion-session: DRM fijado para KWin: KWIN_DRM_DEVICES=/dev/dri/card0
+2026-12-09T15:34:30Z orion-session: deteccion DRM finalizada (KWIN_DRM_DEVICES=/dev/dri/card0)
+2026-12-09T15:34:30Z orion-session: render node presente: /dev/dri/renderD128
+2026-12-09T15:34:31Z orion-session: Mesa: 'virtio-pci' no tiene driver DRI; se fija kms_swrast (KMS + llvmpipe)
+2026-12-09T15:34:31Z orion-session: driver DRM virtio: KWIN_DRM_NO_AMS=1 (el pageflip atomico no completa bajo TCG)
+2026-12-09T15:34:32Z orion-session: intento 1 de 2: kwin_wayland --xwayland
+2026-12-09T15:34:32Z orion-session: kwin_wayland pid=985 args=--xwayland
+2026-12-09T15:34:36Z orion-session: socket wayland-0 listo tras 3s: lanzando orion-session-shell
+2026-12-09T15:34:36Z orion-session: orion-session-shell pid=1041
+2026-12-09T15:34:36Z orion-session-shell: WAYLAND_DISPLAY=<vacio> XDG_RUNTIME_DIR=/run/user/1000
+2026-12-09T15:34:37Z orion-session-shell: lanzando /usr/bin/orion-shell (intento 1, stderr -> /home/orion/.local/state/orion/shell-stderr.log)
+2026-12-09T15:38:32Z orion-session: inicio de sesion grafica (usuario=orion, host=orion)
+2026-12-09T15:38:32Z orion-session: entorno: HOME=/home/orion XDG_RUNTIME_DIR=/run/user/1000 sesion=c1
+2026-12-09T15:38:33Z orion-session: bus de sesion disponible: unix:path=/run/user/1000/bus
+2026-12-09T15:38:33Z orion-session: audio de sesion: pila gestionada por el user manager (pipewire.socket activo)
+2026-12-09T15:38:33Z orion-session: audio de sesion: pipewire pid=user-manager wireplumber=user-manager pulse=user-manager pactl_socket=si tras 0s
+2026-12-09T15:38:34Z orion-session: DRM disponible tras 0s: by-path card0 
+2026-12-09T15:38:35Z orion-session: DRM /dev/dri/card0 crw-rw---- root:video (e2:0) driver=bochs-drm
+2026-12-09T15:38:37Z orion-session: DRM probe /dev/dri/card0: open=OK
+2026-12-09T15:38:37Z orion-session: DRM fijado para KWin: KWIN_DRM_DEVICES=/dev/dri/card0
+2026-12-09T15:38:37Z orion-session: deteccion DRM finalizada (KWIN_DRM_DEVICES=/dev/dri/card0)
+2026-12-09T15:38:38Z orion-session: sin render node (/dev/dri/renderD*): el backend DRM no puede crear contexto GBM
+2026-12-09T15:38:38Z orion-session: ORION_FORCE_VIRTUAL=1 implicito: sin render node no se intenta DRM
+2026-12-09T15:38:38Z orion-session: Mesa: 'bochs-drm' no tiene driver DRI; se fija kms_swrast (KMS + llvmpipe)
+2026-12-09T15:38:39Z orion-session: backend DRM omitido por ORION_FORCE_VIRTUAL=1
+2026-12-09T15:38:39Z orion-session: el backend DRM fallo (kwin_wayland_drm: Atomic Mode Setting requested off via environment variable. Using legacy mode on GPU "/dev/dri/card0"); se intenta el backend virtual (sin aceleracion)
+2026-12-09T15:38:40Z orion-session: backend elegido: virtual (software/llvmpipe), flag XWayland='--xwayland'
+2026-12-09T15:38:40Z orion-session: kwin_wayland pid=983 args=--virtual --xwayland
+2026-12-09T15:38:43Z orion-session: socket wayland-0 listo tras 2s: lanzando orion-session-shell
+2026-12-09T15:38:43Z orion-session: orion-session-shell pid=1039
+2026-12-09T15:38:44Z orion-session-shell: WAYLAND_DISPLAY=<vacio> XDG_RUNTIME_DIR=/run/user/1000
+2026-12-09T15:38:44Z orion-session-shell: lanzando /usr/bin/orion-shell (intento 1, stderr -> /home/orion/.local/state/orion/shell-stderr.log)
+2026-12-09T15:42:06Z orion-session: inicio de sesion grafica (usuario=orion, host=orion)
+2026-12-09T15:42:06Z orion-session: entorno: HOME=/home/orion XDG_RUNTIME_DIR=/run/user/1000 sesion=c1
+2026-12-09T15:42:06Z orion-session: bus de sesion disponible: unix:path=/run/user/1000/bus
+2026-12-09T15:42:07Z orion-session: audio de sesion: pila gestionada por el user manager (pipewire.socket activo)
+2026-12-09T15:42:07Z orion-session: audio de sesion: pipewire pid=user-manager wireplumber=user-manager pulse=user-manager pactl_socket=si tras 0s
+2026-12-09T15:42:08Z orion-session: DRM disponible tras 0s: by-path card0 renderD128 
+2026-12-09T15:42:09Z orion-session: DRM /dev/dri/card0 crw-rw---- root:video (e2:0) driver=virtio-pci
+2026-12-09T15:42:11Z orion-session: DRM probe /dev/dri/card0: open=OK
+2026-12-09T15:42:11Z orion-session: DRM fijado para KWin: KWIN_DRM_DEVICES=/dev/dri/card0
+2026-12-09T15:42:11Z orion-session: deteccion DRM finalizada (KWIN_DRM_DEVICES=/dev/dri/card0)
+2026-12-09T15:42:11Z orion-session: render node presente: /dev/dri/renderD128
+2026-12-09T15:42:12Z orion-session: Mesa: 'virtio-pci' no tiene driver DRI; se fija kms_swrast (KMS + llvmpipe)
+2026-12-09T15:42:12Z orion-session: driver DRM virtio: KWIN_DRM_NO_AMS=1 (el pageflip atomico no completa bajo TCG)
+2026-12-09T15:42:12Z orion-session: intento 1 de 2: kwin_wayland --xwayland
+2026-12-09T15:42:12Z orion-session: kwin_wayland pid=954 args=--xwayland
+2026-12-09T15:42:17Z orion-session: socket wayland-0 listo tras 3s: lanzando orion-session-shell
+2026-12-09T15:42:17Z orion-session: orion-session-shell pid=1017
+2026-12-09T15:42:17Z orion-session-shell: WAYLAND_DISPLAY=<vacio> XDG_RUNTIME_DIR=/run/user/1000
+2026-12-09T15:42:17Z orion-session-shell: lanzando /usr/bin/orion-shell (intento 1, stderr -> /home/orion/.local/state/orion/shell-stderr.log)
+-- kwin.log (648B) --
+No backend specified, automatically choosing drm
+Accepting client connections on sockets: QList("wayland-0")
+kwin_wayland_drm: Atomic Mode Setting requested off via environment variable. Using legacy mode on GPU "/dev/dri/card0"
+kwin_wayland_drm: Setting gamma failed! Function not implemented
+kwin_core: Failed to load cursor theme "default"
+kwin_core: Failed to load cursor theme "default"
+kwin_wayland_drm: Setting gamma failed! Function not implemented
+qt.qpa.services: Failed to register with host portal QDBusError("org.freedesktop.DBus.Error.ServiceUnknown", "The name org.freedesktop.portal.Desktop was not provided by any .service files")
+
+== last-graphical-failure ==
+
+END=2026-12-09T15:46:07Z

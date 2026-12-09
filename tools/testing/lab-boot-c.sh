@@ -73,7 +73,14 @@ GPU_ARGS=(-device virtio-gpu-pci,edid=on,xres="${ORION_XRES:-1280}",yres="${ORIO
 case "${ORION_GPU:-ref}" in
   # virtio-vga: NO es la referencia. Sirve solo para reproducir el fallback a
   # 640x480, que es el bug que la referencia evita.
-  virtio|virtio-vga) GPU_ARGS=(-device virtio-vga,id=gpu0) ;;
+  # virtio|virtio-vga) GPU_ARGS=(-device virtio-vga,id=gpu0) ;;
+  # virtio-vga es la unica GPU del laboratorio que combina (a) backend DRM real
+  # de KWin -necesario para que el escritorio se componga- y (b) scanout legible
+  # por `screendump` de QMP. virtio-gpu-pci compone pero el dump sale negro, y
+  # -vga std no expone render node. Medido 2026-12-09:
+  # docs/evidence/desktop-mvp/t2-sesion/frame-virtio-vga.png (escritorio real).
+  # El EDID se mantiene para no volver al head legacy de 640x480.
+  virtio|virtio-vga) GPU_ARGS=(-device virtio-vga,id=gpu0,edid=on,xres="${ORION_XRES:-1280}",yres="${ORION_YRES:-800}") ;;
   # Prueba controlada VirGL (autorizacion sobre 97b5f38): unico camino que
   # habilita el backend GL. Lo selecciona .jarvis/scripts/virgl-run-once.sh.
   # virtio-vga-gl NO expone la propiedad gl=<bool> en QEMU 10.2.1 (evidencia

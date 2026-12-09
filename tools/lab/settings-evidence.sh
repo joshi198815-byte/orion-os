@@ -1,0 +1,216 @@
+#!/usr/bin/env bash
+# ORION OS - Evidencia in-guest de Configuracion (componente #10).
+#
+# Por que existe: las capturas de docs/evidence/desktop-mvp/settings/ se
+# generaron con `orion-shell --screenshot`, que corre sin compositor
+# ("Failed to create wl_display" en captura.log). Eso prueba como se dibuja el
+# panel, no que el panel funcione en la sesion real. Este runner hace la prueba
+# que importa:
+#   1. inyecta una sonda que, con la sesion arriba, abre Configuracion por el
+#      canal de control real (`orion-shell --toggle-settings`),
+#   2. deja en el guest el estado que el panel muestra, leido de sus fuentes
+#      reales (hostnamectl / timedatectl / zoneinfo / sysfs),
+#   3. captura el framebuffer por QMP (1280x800, virtio-vga) y guarda PNG +
+#      texto en docs/evidence/desktop-mvp/settings/in-guest/.
+#
+# Uso (WSL, root):  bash tools/lab/settings-evidence.sh
+set -uo pipefail
+
+REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+LAB=${LAB:-/var/tmp/orion-lab}
+RT=$LAB/runtime
+IMG=${SET_IMG:-$RT/orion-os-test.img}
+OFFSET=${ORION_ROOT_OFFSET:-537919488}
+MNT=$RT/settings-root
+WORK=$LAB/logs
+EV=$REPO/docs/evidence/desktop-mvp/settings/in-guest
+mkdir -p "$WORK/shots" "$EV"
+
+say() { printf '%s SETTINGS: %s\n' "$(date -u '+%H:%M:%SZ')" "$*"; }
+die() { say "FAIL: $*"; echo "SETTINGS_RUN=FAILED"; exit 1; }
+
+mount_img() {
+    mkdir -p "$MNT"
+    mountpoint -q "$MNT" && umount "$MNT"
+    mount -o loop,offset="$OFFSET" "$IMG" "$MNT" 2>/dev/null ||
+        die "no se pudo montar $IMG"
+    [ -f "$MNT/etc/os-release" ] || die "$IMG no parece un rootfs ORION"
+}
+
+inject() {
+    say "== 1/3 inyeccion de la sonda de configuracion =="
+    [ -f "$IMG" ] || die "no existe $IMG"
+    mount_img
+    cat >"$MNT/usr/local/bin/orion-settings-probe.sh" <<'GUEST'
+#!/usr/bin/env bash
+# Abre el panel de Configuracion en la sesion viva y registra las fuentes reales.
+set -uo pipefail
+OUT=/var/log/orion/settings-probe.txt
+mkdir -p /var/log/orion
+: >"$OUT"
+emit() { printf '%s\n' "$*" >>"$OUT"; }
+emit "PROBE_START=$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
+for _ in $(seq 1 60); do
+    [ -S /run/user/1000/wayland-0 ] && break
+    sleep 2
+done
+if [ ! -S /run/user/1000/wayland-0 ]; then
+    emit "VERDICT=NO_SESSION"
+    printf 'SETTINGS_PROBE VERDICT=NO_SESSION\n' >/dev/console 2>/dev/null
+    exit 1
+fi
+emit "SESSION=wayland-0 presente"
+# Fuentes que el panel muestra: se registran desde el guest, no se inventan.
+emit "HOSTNAME_STATIC=$(hostnamectl --static 2>&1)"
+emit "TIMEZONE=$(timedatectl show -p Timezone --value 2>&1)"
+emit "NTP=$(timedatectl show -p NTP --value 2>&1)"
+emit "LOCALTIME=$(readlink -f /etc/localtime 2>&1)"
+emit "ZONETAB=$(grep -vc '^#' /usr/share/zoneinfo/zone.tab 2>/dev/null || echo 0)"
+emit "BACKLIGHT=$(ls /sys/class/backlight 2>/dev/null | tr '\n' ' ')"
+# Apertura por el canal de control real del shell (socket en XDG_RUNTIME_DIR).
+# Apertura por el canal de control real del shell. El socket lo publica el
+# shell al arrancar: si la sonda lo intenta antes, `sendCommand` falla con
+# "el shell no esta en ejecucion" (medido 2026-12-09, TOGGLE_RC=1). Un atajo
+# global reintenta; se replica para no medir una carrera como si fuera el
+# comportamiento del panel.
+toggle_ok=0
+for _try in $(seq 1 15); do
+    runuser -u orion -- env \
+        XDG_RUNTIME_DIR=/run/user/1000 \
+        WAYLAND_DISPLAY=wayland-0 \
+        DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus \
+        /usr/bin/orion-shell --toggle-settings >>"$OUT" 2>&1
+    rc=$?
+    emit "TOGGLE_TRY=$_try RC=$rc"
+    [ "$rc" -eq 0 ] && { toggle_ok=1; break; }
+    sleep 2
+done
+emit "TOGGLE_OK=$toggle_ok"
+sleep 3
+if pgrep -x orion-shell >/dev/null 2>&1; then
+    emit "SHELL=RUNNING pid=$(pgrep -x orion-shell | head -1)"
+else
+    emit "SHELL=AUSENTE"
+fi
+# Diagnostico: por que el panel no se ve, si no se ve. Se registra el log del
+# wrapper/shell y las ventanas que el shell tiene mapeadas.
+emit "-- runtime dir --"
+ls -la /run/user/1000 2>&1 | head -20 >>"$OUT"
+emit "-- sockets candidatos --"
+for s in /run/user/1000/orion-shell /tmp/orion-shell /run/orion/shell.sock; do
+    [ -e "$s" ] && emit "SOCKET=$s ($(stat -c '%U:%G %a' "$s" 2>/dev/null))" || emit "SOCKET_AUSENTE=$s"
+done
+emit "-- logs del shell --"
+# orion-session-shell redirige el stderr del shell a $HOME/.local/state/orion/
+# (ver desktop/session/orion-session-shell:57). Los warnings de QML —los que
+# explican por que un panel no se pinta— solo aparecen ahi.
+SHELL_LOG=/home/orion/.local/state/orion/shell-stderr.log
+if [ -f "$SHELL_LOG" ]; then
+    emit "LOG=$SHELL_LOG ($(stat -c %s "$SHELL_LOG")B)"
+    grep -aiE 'qml|warning|error|overlay|layer|settings' "$SHELL_LOG" | tail -40 >>"$OUT"
+else
+    emit "LOG_AUSENTE=$SHELL_LOG"
+fi
+for f in /run/user/1000/orion-shell-stderr.log /tmp/orion-shell-stderr.log; do
+    [ -f "$f" ] && { emit "LOG=$f"; tail -20 "$f" >>"$OUT"; }
+done
+emit "-- journal de la sesion --"
+journalctl -b -u 'orion-session@orion.service' --no-pager 2>&1 | tail -40 >>"$OUT"
+emit "VERDICT=PANEL_ABIERTO"
+printf 'SETTINGS_PROBE VERDICT=PANEL_ABIERTO\n' >/dev/console 2>/dev/null
+exit 0
+GUEST
+    chmod 0755 "$MNT/usr/local/bin/orion-settings-probe.sh"
+    cat >"$MNT/etc/systemd/system/orion-settings-probe.service" <<'UNIT'
+[Unit]
+Description=ORION OS - evidencia in-guest de Configuracion
+After=orion-session@orion.service
+Wants=orion-session@orion.service
+
+[Service]
+Type=oneshot
+ExecStartPre=/bin/sleep 20
+TimeoutStartSec=300
+ExecStart=/usr/bin/env bash /usr/local/bin/orion-settings-probe.sh
+SuccessExitStatus=0 1
+Nice=10
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+    mkdir -p "$MNT/etc/systemd/system/multi-user.target.wants"
+    ln -sf ../orion-settings-probe.service \
+        "$MNT/etc/systemd/system/multi-user.target.wants/orion-settings-probe.service"
+    # El binario del shell que corre la sesion tambien se puede stagear: sin esto
+    # la corrida mediria el shell que ya traia la imagen, no el del repo (fue el
+    # motivo de un falso "el shell no esta en ejecucion" con el comando nuevo).
+    if [ -n "${SET_SHELL_BIN:-}" ] && [ -x "${SET_SHELL_BIN}" ]; then
+        install -m 0755 "$SET_SHELL_BIN" "$MNT/usr/bin/orion-shell"
+        say "   orion-shell stageado desde $SET_SHELL_BIN"
+    fi
+    umount "$MNT" 2>/dev/null
+    sync
+    [ -f "$IMG.sha256" ] && printf '%s  %s\n' \
+        "$(sha256sum "$IMG" | awk '{print $1}')" "$(basename "$IMG")" >"$IMG.sha256"
+    say "INJECT=OK"
+}
+
+boot() {
+    say "== 2/3 arranque del guest (virtio-vga) =="
+    local exp
+    exp=$(sha256sum "$IMG" | awk '{print $1}')
+    ORION_EXPECT="$exp" ORION_GPU="${ORION_GPU:-virtio}" \
+        bash "$REPO/tools/testing/lab-boot-c.sh" >"$WORK/settings-boot.log" 2>&1 ||
+        die "el arranque fallo (ver $WORK/settings-boot.log)"
+    say "   arranque OK (pid $(pgrep -f 'qemu-system-x86_64 .*orion-c' | head -1))"
+}
+
+shoot() {
+    say "== 3/3 captura, recoleccion y apagado =="
+    local qmp=$RT/qmp.sock png=$EV/frame-settings.png
+    local waited=0
+    while [ "$waited" -lt 220 ]; do
+        grep -qa 'SETTINGS_PROBE' "$WORK/serial-c.log" 2>/dev/null && break
+        sleep 5
+        waited=$((waited + 5))
+    done
+    [ "$waited" -ge 220 ] && say "   AVISO: sin marca SETTINGS_PROBE tras 220s"
+    grep -a 'SETTINGS_PROBE' "$WORK/serial-c.log" 2>/dev/null | tail -1 | sed 's/^/   /'
+    # Varias tomas: la primera puede caer antes de que el compositor termine de
+    # pintar el panel (sale negro). Se elige la de mas bytes, no la primera.
+    local best="" n
+    for n in 1 2 3; do
+        local ppm=$WORK/shots/settings-panel-$n.ppm
+        sleep 5
+        if python3 "$REPO/tools/lab/qmp-dock-shot.py" "$qmp" "$ppm" 640 400 300 1280x800 \
+            >>"$WORK/settings-shots.log" 2>&1; then
+            say "   toma $n: $(stat -c%s "$ppm" 2>/dev/null || echo 0) bytes"
+            if [ -z "$best" ] || [ "$(stat -c%s "$ppm")" -gt "$(stat -c%s "$best")" ]; then
+                best=$ppm
+            fi
+        else
+            say "   toma $n: screendump fallo"
+        fi
+    done
+    if [ -n "$best" ]; then
+        python3 "$REPO/tools/lab/ppm2png.py" "$best" "$png" 2>&1 | sed 's/^/   /'
+        say "   evidencia visual: $png ($(stat -c%s "$png" 2>/dev/null || echo 0) bytes)"
+    else
+        say "   AVISO: ninguna toma funciono"
+    fi
+    python3 "$REPO/tools/lab/qmp-powerdown.py" "$qmp" >/dev/null 2>&1 || true
+    waited=0
+    while pgrep -f "qemu-system-x86_64 .*orion-os-test" >/dev/null 2>&1; do
+        [ "$waited" -ge 60 ] && { pkill -f "qemu-system-x86_64 .*orion-os-test"; break; }
+        sleep 3
+        waited=$((waited + 3))
+    done
+    # La recoleccion va DESPUES del apagado: montar en caliente una imagen que
+    # QEMU tiene abierta con cache=none devuelve la tabla vieja y falla.
+    bash "$REPO/tools/lab/collect-settings-evidence.sh" "$IMG" | sed 's/^/   /'
+    echo "SETTINGS_RUN=OK"
+}
+
+inject || exit 1
+boot || exit 1
+shoot

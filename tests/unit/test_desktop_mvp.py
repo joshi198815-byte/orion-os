@@ -225,6 +225,49 @@ class HardwareServiceInstallTest(unittest.TestCase):
         self.assertIn("RESULTADO=PASS", body)
 
 
+class SessionLauncherTest(unittest.TestCase):
+    """T2: la sesion grafica no puede morir antes de KWin (regresion 2026-12-09).
+
+    Los dos fallos medidos in-guest: (a) `set -u` + ORION_PIPEWIRE_PID sin
+    default abortaba el lanzador en el mensaje de audio, antes de KWin; (b) KWin
+    no ejecutaba `--exit-with-session=/usr/bin/orion-session-shell`, asi que el
+    guest quedaba con compositor y sin shell. Evidencia:
+    docs/evidence/desktop-mvp/t2-sesion/guest-t2.txt.
+    """
+
+    def setUp(self):
+        self.launcher = read(REPO / "desktop" / "session" / "orion-session")
+        self.build = read(REPO / "tools" / "build" / "build-base-image.sh")
+
+    def test_no_unbound_variable_in_the_audio_message(self):
+        # El patron crudo (sin :-) es exactamente el bug: con set -u aborta.
+        self.assertNotIn("pid=$ORION_PIPEWIRE_PID ", self.launcher)
+        self.assertIn("${ORION_PIPEWIRE_PID:-no}", self.launcher)
+
+    def test_shell_lifecycle_does_not_depend_on_kwin_flag(self):
+        invocations = [
+            line for line in self.launcher.splitlines()
+            if "--exit-with-session=/usr/bin/orion-session-shell" in line
+            and not line.lstrip().startswith("#")
+        ]
+        self.assertEqual(invocations, [], "el lanzador no debe pasar el shell a KWin")
+        self.assertIn("run_kwin", self.launcher)
+        self.assertIn("orion-session-shell &", self.launcher)
+
+    def test_image_installs_the_three_session_launchers(self):
+        for name in ("orion-session", "orion-session-shell", "orion-session-fallback"):
+            self.assertIn(name, self.build)
+        self.assertIn("/usr/bin/$s", self.build)
+
+    def test_t2_probe_and_runner_are_versioned(self):
+        for rel in ("tools/lab/guest-t2-journal.sh", "tools/lab/t2-run-journal.sh"):
+            path = REPO / rel
+            self.assertTrue(path.is_file(), f"falta {rel}")
+
+    def test_image_build_rejects_the_t2_regression(self):
+        self.assertIn("ORION_PIPEWIRE_PID wireplumber", self.build)
+
+
 class QmlNoHardcodedGeometryTest(unittest.TestCase):
     """P1: ningun panel nuevo fija tamanios absolutos grandes."""
 

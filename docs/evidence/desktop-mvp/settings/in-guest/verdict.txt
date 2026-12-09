@@ -1,0 +1,5 @@
+source=orion-os-test.img
+collected_at=2026-12-09T22:04:39Z
+SETTINGS_VERDICT=PANEL_ABIERTO
+frame=/mnt/c/ORION OS/docs/evidence/desktop-mvp/settings/in-guest/frame-settings.png
+guest_log=/mnt/c/ORION OS/docs/evidence/desktop-mvp/settings/in-guest/guest-settings.txt

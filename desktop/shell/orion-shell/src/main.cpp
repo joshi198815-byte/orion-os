@@ -176,6 +176,8 @@ int runControlCommand(int argc, char *argv[])
             word = QStringLiteral("orion");
         else if (std::strcmp(arg, "--toggle-desktops") == 0)
             word = QStringLiteral("desktops");
+        else if (std::strcmp(arg, "--toggle-settings") == 0)
+            word = QStringLiteral("settings");
         else
             continue;
 

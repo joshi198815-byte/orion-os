@@ -34,6 +34,13 @@ public:
         // rectangulo del toast y no se come el clic del escritorio (con el rol
         // Overlay mediria 1280x800 y la zona de entrada taparia todo).
         ToastPanel = 4,
+        // Overlay CON teclado, para la pantalla de bloqueo. Separado de Overlay
+        // porque el grab de teclado es lo unico que diferencia las superficies
+        // que se componen de las que no: con keyboard=1 el overlay de paneles
+        // nunca llego a pantalla (medido in-guest 2026-12-09, syncOverlay
+        // wanted=true y frame sin panel), mientras barra, dock y toast —las tres
+        // con keyboard=0— se pintan siempre.
+        OverlayKeyboard = 5,
     };
     Q_ENUM(LayerRole)
 

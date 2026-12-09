@@ -33,6 +33,12 @@ constexpr int kAnchorsDock = static_cast<int>(orion::layershell::AnchorBottom)
 // lados del mismo eje el rectangulo se estiraria de borde a borde.
 constexpr int kAnchorsToast = static_cast<int>(orion::layershell::AnchorBottom)
     | static_cast<int>(orion::layershell::AnchorRight);
+// Overlay: los cuatro bordes. Declararlos explicitos es lo que diferencia a las
+// superficies que el compositor compone de las que no.
+constexpr int kAnchorsFull = static_cast<int>(orion::layershell::AnchorTop)
+    | static_cast<int>(orion::layershell::AnchorBottom)
+    | static_cast<int>(orion::layershell::AnchorLeft)
+    | static_cast<int>(orion::layershell::AnchorRight);
 
 // Tamano del output que aloja la ventana. Ultimo recurso 1920x1080 para no
 // anunciar nunca un eje en 0 al compositor.
@@ -93,8 +99,16 @@ void OrionLayerShell::configure(QObject *window, int role) const
         orion::layershell::configure(quickWindow, 0, -1, false);
         break;
     case Overlay:
-        // Capa superior a pantalla completa, sin reserva, con foco on-demand.
-        orion::layershell::configure(quickWindow, 0, -1, true);
+        // Capa superior a pantalla completa y sin reserva. Anclajes explicitos
+        // (los cuatro bordes): es lo mismo que hacen la barra y el dock, las
+        // unicas superficies que se ven de forma fiable. Anunciar el rol sin
+        // anclajes dejaba la superficie sin componer.
+        orion::layershell::configure(quickWindow, kAnchorsFull, -1, false);
+        break;
+    case OverlayKeyboard:
+        // Igual que Overlay pero reclamando el teclado: solo la pantalla de
+        // bloqueo lo necesita.
+        orion::layershell::configure(quickWindow, kAnchorsFull, -1, true);
         break;
     case TopPanel:
     default: {

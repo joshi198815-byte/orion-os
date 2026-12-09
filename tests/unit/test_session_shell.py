@@ -132,15 +132,36 @@ class SessionShellWrapperTest(unittest.TestCase):
 
 
 class OrionSessionInvocationTest(unittest.TestCase):
+    """El ciclo de vida shell/KWin lo lleva este script, no el flag de KWin.
+
+    `--exit-with-session=` se midio roto en la imagen (anunciaba el socket y se
+    quedaba sin shell, docs/evidence/desktop-mvp/t2-sesion/guest-t2.txt), asi
+    que el contrato vigente es: `run_kwin` espera `wayland-0`, lanza el wrapper
+    y cierra KWin cuando el shell muere. Ambos backends pasan por ahi.
+    """
+
     def test_usa_el_wrapper_para_ambos_backends(self) -> None:
         text = read(ORION_SESSION)
-        self.assertEqual(
-            text.count("--exit-with-session=/usr/bin/orion-session-shell"),
-            2,
-            "el backend DRM y el virtual deben usar el wrapper",
+        self.assertNotIn(
+            "\n        --exit-with-session=", text,
+            "el flag de KWin no puede volver: se midio sin shell",
         )
+        llamadas = re.findall(r"^\s*run_kwin\s+\S", text, re.MULTILINE)
+        self.assertEqual(
+            len(llamadas), 2,
+            "el backend DRM y el virtual deben pasar por run_kwin",
+        )
+        # El wrapper se lanza dentro de run_kwin, y solo despues del socket.
+        cuerpo = text.split("run_kwin() {", 1)[1].split("\n}", 1)[0]
+        socket = cuerpo.index('wayland-0" ]')
+        lanzamiento = cuerpo.index("orion-session-shell &")
+        self.assertLess(socket, lanzamiento,
+                        "el shell se lanza despues de que wayland-0 exista")
+        self.assertIn('wait "$shell_pid"', cuerpo)
+        self.assertIn('kill "$kwin_pid"', cuerpo.split('wait "$shell_pid"', 1)[1],
+                      "si el shell muere, KWin se cierra")
         # Sin backend virtual no hay red de seguridad en VM: se exige el flag.
-        self.assertIn("kwin_wayland --virtual", text)
+        self.assertIn("run_kwin --virtual", text)
 
 
 class LayerShellProtocolTest(unittest.TestCase):
@@ -174,8 +195,16 @@ class LayerShellProtocolTest(unittest.TestCase):
 
     def test_background_y_overlay_no_reservan_espacio(self) -> None:
         headers = read(SHELL_DIR / "src" / "layershell_qml.cpp")
-        # exclusiveZone = -1 en Background/Overlay (no son bandas).
-        self.assertGreaterEqual(headers.count("configure(quickWindow, 0, -1"), 2)
+        # exclusiveZone = -1: ninguna de las dos reserva espacio como una banda.
+        # Background sigue anunciandose sin anclajes; Overlay paso a anclarse a
+        # los cuatro bordes porque sin anclajes KWin no lo componia (medido
+        # in-guest 2026-12-09: syncOverlay wanted=true y frame sin panel). Lo que
+        # se exige ahora es que ambas sigan con zona exclusiva -1 y que Overlay
+        # no reclame teclado.
+        self.assertGreaterEqual(headers.count(", -1,"), 2)
+        overlay = headers.split("case Overlay:", 1)[1].split("break;", 1)[0]
+        self.assertIn("kAnchorsFull", overlay)
+        self.assertIn("false", overlay)
         # Paneles anclados a tres bordes: izquierda+derecha para ancho completo.
         self.assertIn("kAnchorsTop", headers)
         self.assertIn("kAnchorsDock", headers)

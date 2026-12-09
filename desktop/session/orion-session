@@ -95,8 +95,18 @@ if command -v pipewire >/dev/null 2>&1; then
     # esta sesion: arrancar otro pipewire a mano competiria por el socket. Solo
     # se lanza la pila si el user manager no la tiene.
     ORION_AUDIO_MANAGED=0
+    # Con `set -u`, una variable sin inicializar aborta el script ENTERO y la
+    # sesion muere antes de KWin (fallo real de T2: el mensaje de audio de la
+    # linea 122 leia ORION_PIPEWIRE_PID sin asignar cuando la pila la gestiona
+    # el user manager). "no" = no se lanzo aqui; "user-manager" = ya estaba.
+    ORION_PIPEWIRE_PID=no
+    ORION_WIREPLUMBER_PID=no
+    ORION_PIPEWIRE_PULSE_PID=no
     if systemctl --user is-active --quiet pipewire.socket 2>/dev/null; then
         ORION_AUDIO_MANAGED=1
+        ORION_PIPEWIRE_PID=user-manager
+        ORION_WIREPLUMBER_PID=user-manager
+        ORION_PIPEWIRE_PULSE_PID=user-manager
         log "audio de sesion: pila gestionada por el user manager (pipewire.socket activo)"
     fi
     if [ "$ORION_AUDIO_MANAGED" -eq 0 ]; then
@@ -119,7 +129,7 @@ if command -v pipewire >/dev/null 2>&1; then
         sleep 1
         audio_waited=$((audio_waited + 1))
     done
-    log "audio de sesion: pipewire pid=$ORION_PIPEWIRE_PID wireplumber=${ORION_WIREPLUMBER_PID:-no} pactl_socket=$([ -S "${XDG_RUNTIME_DIR}/pulse/native" ] && echo si || echo no) tras ${audio_waited}s"
+    log "audio de sesion: pipewire pid=${ORION_PIPEWIRE_PID:-no} wireplumber=${ORION_WIREPLUMBER_PID:-no} pulse=${ORION_PIPEWIRE_PULSE_PID:-no} pactl_socket=$([ -S "${XDG_RUNTIME_DIR}/pulse/native" ] && echo si || echo no) tras ${audio_waited}s"
 else
     log "pipewire no esta instalado: el control de audio del shell queda deshabilitado"
 fi
@@ -251,11 +261,74 @@ case "$ORION_DRM_DRIVER" in
         ;;
 esac
 
+# virtio-gpu bajo TCG no completa los pageflips atomicos: KWin aborta el backend
+# DRM con `Pageflip timed out! This is a bug in the virtio_gpu kernel driver` y el
+# guest se queda sin compositor (medido 2026-12-09,
+# docs/evidence/desktop-mvp/t2-sesion/guest-t2.txt). Con KWIN_DRM_NO_AMS=1 KWin
+# usa el camino de flips legacy, que si completa en este driver; en GPU fisica el
+# variable no aplica porque el driver no es virtio.
+case "${ORION_DRM_DRIVER:-}" in
+    virtio-pci|virtio_gpu|virtio-drm)
+        export KWIN_DRM_NO_AMS=1
+        log "driver DRM virtio: KWIN_DRM_NO_AMS=1 (el pageflip atomico no completa bajo TCG)"
+        ;;
+esac
+
 drm_attempt=1
 if [ "$ORION_FORCE_VIRTUAL" = "1" ]; then
     log "backend DRM omitido por ORION_FORCE_VIRTUAL=1"
     drm_attempt=$((ORION_MAX_ATTEMPTS + 1))
 fi
+
+# --- ciclo de vida KWin + shell ---------------------------------------------
+# KWin 6.6 acepta `--exit-with-session=/usr/bin/orion-session-shell`, pero en la
+# imagen NO ejecuto ese programa: anuncio el socket y se quedo vivo, dejando el
+# guest con compositor y sin shell (medido 2026-12-09,
+# docs/evidence/desktop-mvp/t2-sesion/guest-t2.txt). El ciclo de vida pasa a este
+# script, que no depende del flag: espera `wayland-0`, lanza el shell y cierra
+# KWin cuando el shell muere.
+ORION_SHELL_PID=""
+KWIN_STATUS=0
+run_kwin() {
+    kwin_wayland "$@" --no-lockscreen >"$ORION_SESSION_LOG_DIR/kwin.log" 2>&1 &
+    kwin_pid=$!
+    log "kwin_wayland pid=$kwin_pid args=$*"
+    (
+        waited_shell=0
+        while [ "$waited_shell" -lt 30 ]; do
+            [ -S "${XDG_RUNTIME_DIR}/wayland-0" ] && break
+            sleep 1
+            waited_shell=$((waited_shell + 1))
+        done
+        if [ ! -S "${XDG_RUNTIME_DIR}/wayland-0" ]; then
+            log "ERROR: wayland-0 no aparecio en 30s; no se lanza el shell"
+            kill "$kwin_pid" 2>/dev/null
+            exit 1
+        fi
+        log "socket wayland-0 listo tras ${waited_shell}s: lanzando orion-session-shell"
+        orion-session-shell &
+        shell_pid=$!
+        printf '%s\n' "$shell_pid" >"$ORION_SESSION_LOG_DIR/shell.pid"
+        log "orion-session-shell pid=$shell_pid"
+        wait "$shell_pid"
+        shell_rc=$?
+        log "orion-session-shell termino con estado $shell_rc: se cierra kwin"
+        kill "$kwin_pid" 2>/dev/null
+    ) &
+    watcher_pid=$!
+    wait "$kwin_pid"
+    KWIN_STATUS=$?
+    kill "$watcher_pid" 2>/dev/null
+    ORION_SHELL_PID=$(cat "$ORION_SESSION_LOG_DIR/shell.pid" 2>/dev/null)
+    rm -f "$ORION_SESSION_LOG_DIR/shell.pid"
+    if [ -n "$ORION_SHELL_PID" ] && kill -0 "$ORION_SHELL_PID" 2>/dev/null; then
+        log "deteniendo orion-session-shell (pid=$ORION_SHELL_PID): kwin ya no corre"
+        kill "$ORION_SHELL_PID" 2>/dev/null
+        sleep 1
+        kill -9 "$ORION_SHELL_PID" 2>/dev/null
+    fi
+}
+
 while [ "$drm_attempt" -le "$ORION_MAX_ATTEMPTS" ]; do
     log "intento $drm_attempt de $ORION_MAX_ATTEMPTS: kwin_wayland $ORION_XWAYLAND_FLAG"
     # shellcheck disable=SC2086 # el flag debe expandirse sin comillas
@@ -264,10 +337,8 @@ while [ "$drm_attempt" -le "$ORION_MAX_ATTEMPTS" ]; do
     # greeter encima del escritorio antes de que el shell dibuje (verificado:
     # el greeter necesita PAM/seat y sin el deja un frame de texto a pantalla
     # completa que se confunde con una sesion rota).
-    kwin_wayland $ORION_XWAYLAND_FLAG --no-lockscreen \
-        --exit-with-session=/usr/bin/orion-session-shell \
-        >"$ORION_SESSION_LOG_DIR/kwin.log" 2>&1
-    status=$?
+    run_kwin $ORION_XWAYLAND_FLAG
+    status=$KWIN_STATUS
     log "kwin_wayland termino con estado $status ($(stat -c %s "$ORION_SESSION_LOG_DIR/kwin.log" 2>/dev/null || echo '?')B en kwin.log)"
     if [ -s "$ORION_SESSION_LOG_DIR/kwin.log" ]; then
         tail -n 20 "$ORION_SESSION_LOG_DIR/kwin.log" | while IFS= read -r l; do log "[kwin] $l"; done
@@ -306,10 +377,8 @@ if [ "$ORION_ALLOW_VIRTUAL" = "1" ]; then
     export QT_QUICK_BACKEND=software
     log "backend elegido: virtual (software/llvmpipe), flag XWayland='${ORION_XWAYLAND_FLAG:-<ninguno>}'"
     # shellcheck disable=SC2086
-    kwin_wayland --virtual $ORION_XWAYLAND_FLAG \
-        --exit-with-session=/usr/bin/orion-session-shell \
-        >"$ORION_SESSION_LOG_DIR/kwin.log" 2>&1
-    status=$?
+    run_kwin --virtual $ORION_XWAYLAND_FLAG
+    status=$KWIN_STATUS
     log "kwin_wayland (virtual) termino con estado $status"
     if [ -s "$ORION_SESSION_LOG_DIR/kwin.log" ]; then
         tail -n 20 "$ORION_SESSION_LOG_DIR/kwin.log" | while IFS= read -r l; do log "[kwin] $l"; done

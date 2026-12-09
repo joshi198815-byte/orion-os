@@ -71,7 +71,7 @@ Item {
         if (toastWindow)
             LayerShell.configure(toastWindow, OrionLayerShell.ToastPanel);
         if (lockWindow)
-            LayerShell.configure(lockWindow, OrionLayerShell.Overlay);
+            LayerShell.configure(lockWindow, OrionLayerShell.OverlayKeyboard);
     }
 
     function closeOverlays() {
@@ -92,8 +92,24 @@ Item {
     function syncOverlay() {
         const wanted = launcherOpen || orionOpen || sessionMenuOpen || quickSettingsOpen
                        || notificationsOpen || desktopSwitcherOpen || settingsOpen;
-        if (wanted && !overlayWindow.visible)
+        // Rastro para diagnosticar in-guest: el canal de control puede confirmar
+        // el comando (ACK ok) y aun asi no haber panel en pantalla, y desde
+        // fuera ambos casos se ven igual. Este log va a shell-stderr.log.
+        console.info("orion-shell: syncOverlay wanted=" + wanted
+                     + " visible=" + overlayWindow.visible
+                     + " settings=" + settingsOpen)
+        if (wanted && !overlayWindow.visible) {
+            // Layer-shell: la superficie queda configurada cuando la ventana se
+            // crea. Si nace oculta y se muestra mas tarde, el compositor puede
+            // conservar la configuracion previa (sin anchors ni tamaño) y el
+            // panel no aparece aunque el estado diga "abierto" — medido
+            // in-guest 2026-12-09: canal de control con ACK ok, TOGGLE_OK=1 y
+            // frame sin panel. Se re-configura justo antes de mostrar.
+            LayerShell.configure(overlayWindow, OrionLayerShell.Overlay);
+            overlayWindow.visible = true;
             overlayWindow.show();
+            overlayWindow.requestActivate();
+        }
         else if (!wanted && overlayWindow.visible)
             overlayWindow.hide();
     }
@@ -169,6 +185,14 @@ Item {
             const wasOpen = root.desktopSwitcherOpen;
             root.closeOverlays();
             root.desktopSwitcherOpen = !wasOpen;
+        }
+        // Configuracion por linea de comandos: `orion-shell --toggle-settings`
+        // abre el panel en la sesion viva (lo usa la evidencia in-guest y sirve
+        // para atarlo a un atajo sin tocar el codigo).
+        function onToggleSettings() {
+            const wasOpen = root.settingsOpen;
+            root.closeOverlays();
+            root.settingsOpen = !wasOpen;
         }
     }
 

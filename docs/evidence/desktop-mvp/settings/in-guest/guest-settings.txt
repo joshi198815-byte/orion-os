@@ -1,0 +1,81 @@
+PROBE_START=2026-12-09T22:03:48Z
+SESSION=wayland-0 presente
+HOSTNAME_STATIC=orion
+TIMEZONE=Etc/UTC
+NTP=yes
+LOCALTIME=/usr/share/zoneinfo/Etc/UTC
+ZONETAB=418
+BACKLIGHT=
+orion-shell: el shell no esta en ejecucion
+TOGGLE_TRY=1 RC=1
+orion-shell: el shell no esta en ejecucion
+TOGGLE_TRY=2 RC=1
+TOGGLE_TRY=3 RC=0
+TOGGLE_OK=1
+SHELL=RUNNING pid=920
+-- runtime dir --
+total 0
+drwx------ 6 orion orion 280 Dec  9 22:03 .
+drwxr-xr-x 3 root  root   60 Dec  9 22:03 ..
+srw-rw-rw- 1 orion orion   0 Dec  9 22:03 bus
+drwx------ 3 orion orion  60 Dec  9 22:03 dbus-1
+drwx------ 2 orion orion 160 Dec  9 22:03 gnupg
+srwxrwxr-x 1 orion orion   0 Dec  9 22:03 orion-shell
+srw-rw-rw- 1 orion orion   0 Dec  9 22:03 pipewire-0
+srw-rw-rw- 1 orion orion   0 Dec  9 22:03 pipewire-0-manager
+-rw-rw---- 1 orion orion   0 Dec  9 22:03 pipewire-0-manager.lock
+-rw-rw---- 1 orion orion   0 Dec  9 22:03 pipewire-0.lock
+drwxr-xr-x 2 orion orion  80 Dec  9 22:03 pulse
+drwxr-xr-x 6 orion orion 200 Dec  9 22:04 systemd
+srwxrwxr-x 1 orion orion   0 Dec  9 22:03 wayland-0
+-rw-rw---- 1 orion orion   0 Dec  9 22:03 wayland-0.lock
+-- sockets candidatos --
+SOCKET=/run/user/1000/orion-shell (orion:orion 775)
+SOCKET_AUSENTE=/tmp/orion-shell
+SOCKET_AUSENTE=/run/orion/shell.sock
+-- logs del shell --
+LOG=/home/orion/.local/state/orion/shell-stderr.log (53885B)
+orion layerv1: anchors=0 size=640x480 resolved=15 exclusive=-1 keyboard=0
+orion-shell: tras cargar QML: 6 ventana(s) de nivel superior
+orion-shell:   win=0x5e1d04c2eb50 tipo=1 visible=0 expuesta=0 geo=640x480+0+0 pantalla=Virtual-1 titulo=ORION Overlay
+orion layerv1: anchors=0 size=640x480 resolved=15 exclusive=-1 keyboard=0
+orion layerv1: anchors=13 size=640x28 resolved=13 exclusive=28 keyboard=0
+orion layerv1: anchors=14 size=640x56 resolved=14 exclusive=56 keyboard=0
+orion layerv1: anchors=0 size=640x480 resolved=15 exclusive=-1 keyboard=1
+orion layerv1: anchors=10 size=270x1 resolved=10 exclusive=0 keyboard=0
+orion layerv1: anchors=0 size=640x480 resolved=15 exclusive=-1 keyboard=1
+qrc:/qt/qml/Orion/Shell/LockScreen.qml:19:5: QML QQuickImage: Cannot open: file:///usr/share/orion/assets/wallpapers/ORION_OS_Wallpaper_Base.svg
+qrc:/qt/qml/Orion/Shell/Main.qml:212:9: QML QQuickImage: Cannot open: file:///usr/share/orion/assets/wallpapers/ORION_OS_Wallpaper_Base.svg
+qrc:/qt/qml/Orion/Shell/OrionIcon.qml:20:5: QML QQuickImage: Cannot open: file:///usr/share/orion/assets/logos/ORION_Simbolo.svg
+qt.qpa.services: Failed to register with host portal QDBusError("org.freedesktop.DBus.Error.ServiceUnknown", "The name org.freedesktop.portal.Desktop was not provided by any .service files")
+qml: orion-shell: syncOverlay wanted=true visible=false settings=true
+orion layerv1: anchors=0 size=640x480 resolved=15 exclusive=-1 keyboard=1
+orion-shell:   win=0x5e1d04c2eb50 tipo=1 visible=1 expuesta=1 geo=640x480+0+0 pantalla=Virtual-1 titulo=ORION Overlay
+orion layerv1: anchors=15 size=640x480 resolved=15 exclusive=-1 keyboard=0
+orion layerv1: anchors=10 size=270x1 resolved=10 exclusive=0 keyboard=0
+orion layerv1: anchors=15 size=640x480 resolved=15 exclusive=-1 keyboard=0
+orion layerv1: anchors=14 size=640x56 resolved=14 exclusive=56 keyboard=0
+orion layerv1: anchors=13 size=640x28 resolved=13 exclusive=28 keyboard=0
+orion layerv1: anchors=0 size=640x480 resolved=15 exclusive=-1 keyboard=0
+orion-shell: tras cargar QML: 6 ventana(s) de nivel superior
+orion-shell:   win=0x5f242713eef0 tipo=1 visible=0 expuesta=0 geo=640x480+0+0 pantalla=Virtual-1 titulo=ORION Overlay
+orion layerv1: anchors=0 size=640x480 resolved=15 exclusive=-1 keyboard=0
+orion layerv1: anchors=13 size=640x28 resolved=13 exclusive=28 keyboard=0
+orion layerv1: anchors=14 size=640x56 resolved=14 exclusive=56 keyboard=0
+orion layerv1: anchors=15 size=640x480 resolved=15 exclusive=-1 keyboard=0
+orion layerv1: anchors=10 size=270x1 resolved=10 exclusive=0 keyboard=0
+orion layerv1: anchors=15 size=640x480 resolved=15 exclusive=-1 keyboard=1
+qrc:/qt/qml/Orion/Shell/LockScreen.qml:19:5: QML QQuickImage: Cannot open: file:///usr/share/orion/assets/wallpapers/ORION_OS_Wallpaper_Base.svg
+qrc:/qt/qml/Orion/Shell/Main.qml:212:9: QML QQuickImage: Cannot open: file:///usr/share/orion/assets/wallpapers/ORION_OS_Wallpaper_Base.svg
+qrc:/qt/qml/Orion/Shell/OrionIcon.qml:20:5: QML QQuickImage: Cannot open: file:///usr/share/orion/assets/logos/ORION_Simbolo.svg
+qt.qpa.services: Failed to register with host portal QDBusError("org.freedesktop.DBus.Error.ServiceUnknown", "The name org.freedesktop.portal.Desktop was not provided by any .service files")
+orion-shell:   win=0x5f242713eef0 tipo=1 visible=0 expuesta=0 geo=640x480+0+0 pantalla=Virtual-1 titulo=ORION Overlay
+qml: orion-shell: syncOverlay wanted=true visible=false settings=true
+orion layerv1: anchors=15 size=640x480 resolved=15 exclusive=-1 keyboard=0
+qml: orion-shell: syncOverlay wanted=false visible=true settings=false
+qml: orion-shell: syncOverlay wanted=true visible=false settings=true
+orion layerv1: anchors=15 size=640x480 resolved=15 exclusive=-1 keyboard=0
+-- journal de la sesion --
+Dec 09 22:03:21 orion systemd[1]: Started orion-session@orion.service - ORION OS graphical session (Wayland + KWin).
+Dec 09 22:03:22 orion (orion-session)[750]: pam_unix(orion-session:session): session opened for user orion(uid=1000) by (uid=0)
+VERDICT=PANEL_ABIERTO

@@ -205,6 +205,38 @@ ln -sfn /usr/lib/systemd/system/orion-session@.service \
     "${ORION_ROOTFS}/etc/systemd/system/multi-user.target.wants/orion-session@orion.service"
 log "unidades de sesion: $(ls -1 "${ORION_ROOTFS}/usr/lib/systemd/system/" | grep -c '^orion-' || true) orion-* + wants de sesion"
 
+# --- lanzadores de sesion ----------------------------------------------------
+# `orion-session@.service` ejecuta /usr/bin/orion-session, que a su vez lanza
+# orion-session-shell y, si todo falla, orion-session-fallback. Los tres viven
+# en desktop/session/ y hasta ahora solo llegaban a la imagen por un stage manual
+# del laboratorio: un build limpio dejaba la unidad sin binario.
+step "lanzadores de sesion"
+for s in orion-session orion-session-shell orion-session-fallback; do
+  if [ -f "${ORION_ROOT_DIR}/desktop/session/$s" ]; then
+    install -m 0755 "${ORION_ROOT_DIR}/desktop/session/$s" "${ORION_ROOTFS}/usr/bin/$s"
+  else
+    log "aviso: falta desktop/session/$s (la sesion no podra arrancar)"
+  fi
+done
+# Regresion T2 (2026-12-09): con `set -u`, leer ORION_PIPEWIRE_PID sin default
+# abortaba la sesion en el mensaje de audio, ANTES de KWin: el guest se quedaba
+# en consola de texto para siempre. El build falla si el patron vuelve.
+if grep -q 'ORION_PIPEWIRE_PID wireplumber' "${ORION_ROOTFS}/usr/bin/orion-session" 2>/dev/null; then
+  log "ERROR: orion-session lee ORION_PIPEWIRE_PID sin default (bug T2)"
+  exit 1
+fi
+log "lanzadores de sesion: $(ls -1 "${ORION_ROOTFS}/usr/bin/" 2>/dev/null | grep -c '^orion-session' || true) instalados"
+# Regresion T2 (2026-12-09): la imagen traia orion-session pero NO el wrapper
+# del shell ni el fallback; la sesion moria con `orion-session-shell: command
+# not found` (127) y el guest quedaba en consola de texto. El build falla si
+# falta cualquiera de los lanzadores que la sesion invoca.
+for _s in orion-session orion-session-shell orion-session-fallback; do
+  if [ ! -x "${ORION_ROOTFS}/usr/bin/${_s}" ]; then
+    log "ERROR: falta /usr/bin/${_s} en la imagen (bug T2: sesion sin shell)"
+    exit 1
+  fi
+done
+
 # --- servicio orion-hardware (T7) -------------------------------------------
 # Unico proceso que lee/escribe bateria, brillo y sensores. El shell deja de
 # tocar sysfs de forma directa: consulta org.orion.Hardware1 en el bus de

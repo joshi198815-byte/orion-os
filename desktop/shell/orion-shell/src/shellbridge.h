@@ -4,7 +4,7 @@
 //   orion-shell --toggle-launcher   -> escribe en $XDG_RUNTIME_DIR/orion-shell.sock
 // El shell escucha ese socket y emite toggleLauncher() hacia QML.
 // No ejecuta comandos: solo acepta las palabras "launcher", "session",
-// "orion" y "desktops".
+// "orion", "desktops" y "settings".
 
 #pragma once
 
@@ -31,11 +31,12 @@ signals:
     void toggleSession();
     void toggleOrion();
     void toggleDesktops();
+    void toggleSettings();
     void sessionStateChanged(const QString &state);
 
 private:
     void handleConnection();
-    void handleWord(const QString &word);
+    bool handleWord(const QString &word);
 
     QLocalServer *m_server = nullptr;
 };
