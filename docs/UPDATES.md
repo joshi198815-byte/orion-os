@@ -253,12 +253,41 @@ E2E `file` del 2026-12-10T18:38 (antes de los fixes 3-5): PASS en instalación, 
 (`PASS=15 FAIL=0`) y segundo arranque hasta `orion login:`; único FAIL, el check de `systemd[1]`, que
 exigía el banner que `quiet` no imprime — corregido y con contrato.
 
-## H3 — Canal de actualizaciones firmado
-Estado: PENDIENTE
-Prueba de cierre: `orion-hello` 1.0 → 1.1 desde repo propio + firma ajena rechazada.
+## H3 — Canal de actualizaciones firmado · CERRADO (2026-12-10)
+Estado: CERRADO
+Implementado en `services/updates/orion_update/` (stdlib puro, sin `pip`):
+- `ed25519.py`: Ed25519 RFC 8032 (firma/verificación) en Python puro. Valida el vector
+  canónico de la RFC 8032 §7.1 (seed `9d61…7f60` → pub `d75a…511a`, firma `e556…100b`).
+- `channel.py`: manifiesto JSON canónico con `sha256`+`size` por paquete, firma Ed25519 y
+  confianza por clave pública. Rechaza `UntrustedSigner`, `BadSignature`, `HashMismatch` y
+  `DowngradeRefused`; escritura atómica (`os.replace`) y estado `state.json`.
+- `__main__.py` (`python -m orion_update`): `keygen | sign | verify | apply | status`.
 
-## H4 — Firma de artefactos
-Estado: PENDIENTE
+Evidencia:
+```
+python -m unittest tests.unit.test_updates_and_signing -v
+  Ran 10 tests ... OK   # incluye orion-hello 1.0 -> 1.1 y firma ajena rechazada
+python -m unittest discover tests
+  Ran 499 tests in 87.3s ... OK (skipped=10)
+```
+
+Prueba de cierre cumplida: `orion-hello` pasa de 1.0 a 1.1 desde un repositorio propio
+(hash verificado, archivo instalado) y un manifiesto firmado por una clave ajena se rechaza
+sin tocar el cliente.
+
+## H4 — Firma de artefactos · CERRADO (2026-12-10)
+Estado: CERRADO
+`tools/release/sign-artifacts.py`: firma/verifica artefactos de release (ISO, imágenes,
+paquetes) con la misma primitiva Ed25519 del canal de updates. Genera `<artefacto>.sig` y
+solo acepta firmas de una clave de confianza; un artefacto alterado o una firma ajena fallan
+con `ArtifactError`.
+
+Evidencia (mismos 10 tests de `test_updates_and_signing.py`, clase `ArtifactSigningTest`):
+```
+test_firma_y_verifica_artefacto      OK
+test_firma_ajena_se_rechaza          OK
+test_artefacto_alterado_se_rechaza   OK
+```
 
 ## H5 — CI que construye y arranca la ISO
 Estado: PENDIENTE

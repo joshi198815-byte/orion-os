@@ -10,17 +10,24 @@ Sistema operativo independiente basado en Linux, con experiencia propia para esc
 
 ## Estado del proyecto
 
-**v0.1 — Desktop funcional en QEMU, lejos todavía de un producto instalable.** Lo que existe y se
-verifica en laboratorio: shell propio (`desktop/shell/orion-shell/`, 24 QML + 29 C++/H) con dock,
-taskbar con ventanas reales, launcher, panel de configuración, notificaciones y sesión; pipeline de
-imagen de disco GPT/UEFI (`tools/build/build-disk-image.sh`) con rootfs Ubuntu real; instalador
-(`installer/orion-install.sh`); servicios de hardware con D-Bus/sysfs reales; evidencia in-guest en
-`docs/evidence/desktop-mvp/`.
+**v0.1 — escritorio propio + ISO *live* arrancable en QEMU; todavía no es un producto instalable
+en hardware real.** Lo que existe y se verifica en laboratorio:
 
-Lo que **no** existe: ORIÓN AI (`ai/`), perfil Server (`server/`), compositor y kernel propios,
-ISO *live* arrancable desde USB, empaquetado DEB/ISO, canal de actualizaciones y repositorio de
+- Shell propio (`desktop/shell/orion-shell/`, 24 QML + 29 C++/H) con dock, taskbar con ventanas
+  reales, launcher, panel de configuración, notificaciones y sesión.
+- ISO *live* (`build/out/orion-os-0.1.0-amd64.iso`) que arranca en **BIOS y UEFI** hasta
+  `orion login:` (hito H1), sobre un pipeline de imagen de disco GPT/UEFI con rootfs Ubuntu real.
+- Instalador (`installer/orion-install.sh`) con guardas de destino y verificación post-instalación
+  más segundo arranque (hito H2).
+- Canal de actualizaciones firmado y firma de artefactos con Ed25519 (hitos H3/H4,
+  `services/updates/` y `tools/release/sign-artifacts.py`), en stdlib puro y con tests.
+- Servicios de hardware con D-Bus/sysfs reales; evidencia in-guest en `docs/evidence/`.
 
-recomendaciones en [la auditoría end-to-end](docs/audit/AUDITORIA-END-TO-END.md).
+Lo que **no** existe todavía: ORIÓN AI (`ai/`), perfil Server (`server/`), compositor y kernel
+propios, empaquetado DEB, instalación validada en hardware físico, repositorio de paquetes con
+descarga por red y el servicio `orion-update` en systemd/D-Bus (la verificación y la aplicación ya
+existen y tienen contrato). Estado medible en `docs/UPDATES.md`; recomendaciones en
+[la auditoría end-to-end](docs/audit/AUDITORIA-END-TO-END.md).
 
 ## Estructura
 
