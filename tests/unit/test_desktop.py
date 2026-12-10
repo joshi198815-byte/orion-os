@@ -218,13 +218,18 @@ class ShellStructureTests(unittest.TestCase):
         self.assertIn("/usr/share/orion/assets", theme)
 
     def test_theme_apunta_a_assets_declarados(self):
+        # Desde P1 las rutas viven en AssetPaths (una sola resolucion probada:
+        # instalado -> repo -> brand kit). Theme.qml no repite rutas literales,
+        # las consume; el literal se valida en src/assetpaths.cpp.
         theme = read(SHELL / "Theme.qml")
-        destinos = {dst for _, dst in parse_asset_map()}
-        for needle in ("/wallpapers/ORION_OS_Wallpaper_Base.svg",
-                       "/logos/ORION_Simbolo.svg",
-                       "/icons/hicolor/64x64/apps/orion.png"):
-            self.assertIn(needle, theme, f"Theme.qml no referencia {needle}")
+        for token in ("AssetPaths.wallpaper", "AssetPaths.symbol", "AssetPaths.appIcon"):
+            self.assertIn(token, theme, f"Theme.qml no consume {token}")
+        paths = read(SHELL / "src" / "assetpaths.cpp")
+        for needle in ("wallpapers/ORION_OS_Wallpaper_Base.svg",
+                       "logos/ORION_Simbolo.svg"):
+            self.assertIn(needle, paths, f"assetpaths.cpp no resuelve {needle}")
         # El simbolo y el fondo deben estar efectivamente en el mapa de assets.
+        destinos = {dst for _, dst in parse_asset_map()}
         self.assertIn("/usr/share/orion/assets/logos/ORION_Simbolo.svg", destinos)
         self.assertIn("/usr/share/orion/assets/wallpapers/ORION_OS_Wallpaper_Base.svg", destinos)
 
