@@ -59,6 +59,14 @@ class TaskbarContract(unittest.TestCase):
         self.assertIn("virtual bool minimize(const QString &id, QString *error);", header)
         self.assertIn("virtual bool close(const QString &id, QString *error);", header)
 
+    def test_failure_text_is_cleared_before_each_action(self) -> None:
+        # Un mensaje de fallo no puede quedar pegado en la barra: cada accion
+        # (exitosa o no) limpia el anterior antes de intentarla.
+        body = TASKBAR.read_text(encoding="utf-8", errors="replace")
+        menu = body[body.index("id: chipMenu"):]
+        clears = menu.count('taskbar.failureText = ""')
+        self.assertEqual(clears, 3, "Activar/Minimizar/Cerrar deben limpiar failureText")
+
     def test_tracker_renders_only_when_tracker_available(self) -> None:
         body = TASKBAR.read_text(encoding="utf-8", errors="replace")
         self.assertIn("WindowTracker.available", body)

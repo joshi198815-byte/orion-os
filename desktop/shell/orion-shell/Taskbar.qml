@@ -107,11 +107,15 @@ Rectangle {
                     property string entryId: ""
                     MenuItem {
                         text: qsTr("Activar")
-                        onTriggered: WindowTracker.activateWindow(chipMenu.entryId)
+                        onTriggered: {
+                            taskbar.failureText = ""
+                            WindowTracker.activateWindow(chipMenu.entryId)
+                        }
                     }
                     MenuItem {
                         text: qsTr("Minimizar")
                         onTriggered: {
+                            taskbar.failureText = ""
                             if (!WindowTracker.minimizeWindow(chipMenu.entryId))
                                 chip.reportFailure(qsTr("No se pudo minimizar"))
                         }
@@ -119,6 +123,7 @@ Rectangle {
                     MenuItem {
                         text: qsTr("Cerrar")
                         onTriggered: {
+                            taskbar.failureText = ""
                             if (!WindowTracker.closeWindow(chipMenu.entryId))
                                 chip.reportFailure(qsTr("No se pudo cerrar"))
                         }
