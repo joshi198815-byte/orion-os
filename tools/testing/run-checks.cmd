@@ -20,9 +20,9 @@ set "RCV=%ERRORLEVEL%"
 
 rem Resumen real de pytest: "32 passed, 9 skipped, ..." o "3 failed, 32 passed, ..."
 set "PYLINE=sin resumen"
-for /f "usebackq delims=" %%L in (`findstr /B /R "[0-9][0-9]* passed" "%LOG%"`) do set "PYLINE=%%L"
+for /f "usebackq delims=" %%L in (`findstr /R /C:"[0-9][0-9]* passed" "%LOG%"`) do set "PYLINE=%%L"
 if not "%PYLINE%"=="sin resumen" goto validline
-for /f "usebackq delims=" %%L in (`findstr /B /R "[0-9][0-9]* failed" "%LOG%"`) do set "PYLINE=%%L"
+for /f "usebackq delims=" %%L in (`findstr /R /C:"[0-9][0-9]* failed" "%LOG%"`) do set "PYLINE=%%L"
 
 :validline
 set "VLINE=sin resumen"
