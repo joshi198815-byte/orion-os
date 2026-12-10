@@ -226,6 +226,27 @@ if grep -q 'ORION_PIPEWIRE_PID wireplumber' "${ORION_ROOTFS}/usr/bin/orion-sessi
   exit 1
 fi
 log "lanzadores de sesion: $(ls -1 "${ORION_ROOTFS}/usr/bin/" 2>/dev/null | grep -c '^orion-session' || true) instalados"
+
+# --- guard de display-manager (ADR-0007) -------------------------------------
+# v0.1 arranca por orion-graphical.target, sin display-manager. Si un cambio de
+# manifiesto mete un DM, la sesion deja de arrancar por la ruta medida en T2 y
+# la verificacion in-guest pasa a medir otra cosa. El symlink es el contrato de
+# systemd: si esta, el build falla. Un binario de DM sin symlink solo avisa.
+step "guard de display-manager (ADR-0007)"
+if [ -e "${ORION_ROOTFS}/etc/systemd/system/display-manager.service" ]; then
+  log "ERROR: display-manager.service presente en el rootfs (ADR-0007 exige arranque por orion-graphical.target)"
+  exit 1
+fi
+DM_BINS=""
+for b in /usr/sbin/sddm /usr/sbin/gdm3 /usr/bin/greetd /usr/sbin/lightdm; do
+  [ -e "${ORION_ROOTFS}${b}" ] && DM_BINS="$DM_BINS $b"
+done
+if [ -n "$DM_BINS" ]; then
+  log "aviso: binarios de display-manager en el rootfs (sin symlink de systemd):$DM_BINS"
+  log "DM_ABSENT=NO"
+else
+  log "DM_ABSENT=SI (sin display-manager ni binarios de DM; arranque por orion-graphical.target)"
+fi
 # Regresion T2 (2026-12-09): la imagen traia orion-session pero NO el wrapper
 # del shell ni el fallback; la sesion moria con `orion-session-shell: command
 # not found` (127) y el guest quedaba en consola de texto. El build falla si

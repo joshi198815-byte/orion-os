@@ -218,4 +218,6 @@ baseline de seguridad in-guest; instalador particionando y hardening
 
 `T2` cerrado con journal y `session=UP` durante toda la ventana · `e2e-install.sh`
 verde sobre la imagen vigente con segundo arranque · ISO que arranca e instala ·
-decisión escrita sobre display-manager · `T12` re-corrido tras cada build.
+decisión escrita sobre display-manager (**hecho: `ADR-0007-display-manager.md`** + guard
+`DM_ABSENT` en `tools/build/build-base-image.sh`) · `T12` re-corrido tras cada build
+(**hecho: `fae0613`**).
