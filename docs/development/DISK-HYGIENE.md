@@ -84,8 +84,10 @@ ilegible imprime `RESULTADO=AVISO` y sale 2.
 esos directorios **ya están en el índice**: el patrón no los saca de git. Por eso
 el script consulta `git ls-files` (`tracked_paths`) y **nunca borra una ruta que
 contenga archivos versionados**; la informa como
-`INFO versionado en git (se conserva): <ruta>`. Sin `git` disponible el conjunto
-de protegidos queda vacío, y ahí el dry-run es la única red.
+`INFO versionado en git (se conserva): <ruta>`. Si git no responde la lista de
+protegidos no es un conjunto vacío, es **desconocida**: `tracked_paths()` devuelve
+`None`, cualquier `--apply` aborta con exit 2 y el dry-run muestra el plan con
+`AVISO` (exit 2) sin borrar nada.
 
 Para que un artefacto deje de ser candidato, hay que sacarlo del índice
 (`git rm --cached`) en un commit explícito, no sólo ignorarlo.

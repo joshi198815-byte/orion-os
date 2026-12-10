@@ -392,6 +392,7 @@ class DiskHygieneDocTest(unittest.TestCase):
             "clean-artifacts.py",
             "--apply",
             "--force-root",
+            "aborta",
             "Presupuesto",
             "1 imagen viva",
             "Prohibido `rm -rf",
