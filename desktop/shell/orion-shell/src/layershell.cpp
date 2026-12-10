@@ -2,11 +2,16 @@
 
 #include <QDebug>
 #include <QGuiApplication>
+#include <QPointer>
 #include <QScreen>
 #include <QSize>
+#include <QTimer>
 #include <QWindow>
 
+#include <cstdio>
+
 #ifdef ORION_HAVE_LAYERSHELLQT
+#include <LayerShellQt/Shell>
 #include <LayerShellQt/Window>
 #endif
 
@@ -64,6 +69,13 @@ void configure(QWindow *window, int anchors, int exclusiveZone, bool keyboardInt
     if (!window)
         return;
 
+    // Sin protocolo de layer-shell no hay compositor que ancle nada: el
+    // anclaje es geometria explicita (WSLg/weston, X11).
+    if (!available()) {
+        applyFallbackGeometry(window, anchors, exclusiveZone);
+        return;
+    }
+
 #ifdef ORION_HAVE_LAYERSHELLQT
     LayerShellQt::Window *layer = LayerShellQt::Window::get(window);
     if (!layer)
@@ -104,6 +116,138 @@ void configure(QWindow *window, int anchors, int exclusiveZone, bool keyboardInt
     (void)anchors;
     (void)exclusiveZone;
     (void)keyboardInteractivity;
+#endif
+}
+
+namespace {
+
+// Posicion de respaldo para compositores sin zwlr_layer_shell_v1 (WSLg/weston,
+// X11). Sin esto la superficie queda donde el compositor la ponga: medido en
+// WSLg con QT_QPA_PLATFORM=xcb, la barra de 1680x96 aparecio en y=241, encima de
+// la ventana de xterm. El sintoma es "el shell flota sobre las apps" (§bug de
+// convivencia con ventanas reales).
+QRect anchoredRect(const QWindow *window, int anchors, int exclusiveZone)
+{
+    const QScreen *screen = (window && window->screen()) ? window->screen()
+                                                        : QGuiApplication::primaryScreen();
+    if (!screen)
+        return {};
+
+    const QRect avail = screen->geometry();
+    QSize size = window->size();
+    if (size.width() <= 0 || size.height() <= 0)
+        size = window->size().isEmpty() ? outputSize(window) : size;
+
+    const bool hasLeft = anchors & AnchorLeft;
+    const bool hasRight = anchors & AnchorRight;
+    const bool hasTop = anchors & AnchorTop;
+    const bool hasBottom = anchors & AnchorBottom;
+    const bool completeX = hasLeft && hasRight;
+    const bool completeY = hasTop && hasBottom;
+
+    // Anchors horizontales incompletos = superficie no estirable en X: el
+    // ancho lo decide el contenido, igual que en layer-shell.
+    int width = completeX ? avail.width() : size.width();
+    int height = completeY ? avail.height() : size.height();
+    if (width <= 0)
+        width = avail.width();
+    if (height <= 0)
+        height = avail.height();
+
+    int x = hasLeft ? avail.left() : (hasRight ? avail.right() - width + 1 : avail.center().x() - width / 2);
+    int y;
+    if (hasTop)
+        y = avail.top();
+    else if (hasBottom)
+        y = avail.bottom() - height + 1;
+    else
+        y = avail.center().y() - height / 2;
+
+    // exclusiveZone > 0 = la superficie reserva su franja: en layer-shell el
+    // compositor encoge el area de las demas; sin protocolo no hay a quien
+    // pedirselo, asi que al menos no se solapa con la pantalla util.
+    const int zone = exclusiveZone > 0 ? exclusiveZone : 0;
+    if (zone > 0 && hasTop && hasBottom)
+        height = qMax(0, height - 2 * zone);
+
+    return QRect(QPoint(x, y), QSize(width, height));
+}
+
+} // namespace
+
+void applyFallbackGeometry(QWindow *window, int anchors, int exclusiveZone)
+{
+    if (!window)
+        return;
+    const QRect target = anchoredRect(window, anchors, exclusiveZone);
+    if (!target.isValid() || target.isEmpty())
+        return;
+
+    // WSLg/xcb: la superficie es un toplevel X11 y el XWM la recoloca (medido
+    // y=241 con la barra de 96 px). Pedirle al WM que no la gestione es lo
+    // unico que hace respetar la geometria: sin WM el cliente manda y el
+    // panel queda pegado al borde en vez de flotando sobre las apps.
+    const bool onXcb = QGuiApplication::platformName().contains(QStringLiteral("xcb"),
+                                                              Qt::CaseInsensitive);
+    if (onXcb && !window->property("orionBypassWm").toBool()) {
+        // El escritorio (exclusiveZone < 0) se deja gestionado: es la ventana
+        // que pinta el fondo bajo las apps ajenas, y con override-redirect el
+        // servidor X deja el root sin contenido (medido: grabWindow(0) devolvio
+        // un PNG negro de 5 KB). Barras y dock si necesitan bypass: sin el, el
+        // WM las recoloca (medido y=241 para una barra de 96 px).
+        const bool isBackground = exclusiveZone < 0;
+        if (!isBackground) {
+            window->setFlag(Qt::X11BypassWindowManagerHint, true);
+            window->setFlag(Qt::WindowStaysOnTopHint, true);
+        }
+        window->setProperty("orionBypassWm", true);
+        std::fprintf(stderr, "orion fallback-geom: bypass WM %s (%s)\n",
+                     isBackground ? "no" : "si",
+                     isBackground ? "fondo, gestionado" : "panel, stays-on-top");
+        std::fflush(stderr);
+    }
+
+    // El setGeometry previo al show se pierde si el WM recoloca: se aplica
+    // ahora y se re-aplica cuando la ventana ya esta expuesta.
+    const bool isBackground = exclusiveZone < 0;
+    auto apply = [isBackground](QPointer<QWindow> guard, QRect rect) {
+        if (!guard)
+            return;
+        if (guard->geometry() != rect)
+            guard->setGeometry(rect);
+        // El escritorio queda debajo de las ventanas ajenas; los paneles,
+        // encima. Sin layer-shell nadie hace ese apilado por nosotros.
+        if (isBackground)
+            guard->lower();
+        else
+            guard->raise();
+        const QRect real = guard->geometry();
+        std::fprintf(stderr, "orion fallback-geom: pide=%dx%d+%d+%d real=%dx%d+%d+%d\n",
+                     rect.width(), rect.height(), rect.x(), rect.y(),
+                     real.width(), real.height(), real.x(), real.y());
+        std::fflush(stderr);
+    };
+
+    apply(window, target);
+    QTimer::singleShot(0, window, [apply, window, target]() { apply(window, target); });
+    QTimer::singleShot(120, window, [apply, window, target]() { apply(window, target); });
+    QTimer::singleShot(800, window, [apply, window, target]() { apply(window, target); });
+}
+
+bool available()
+{
+#ifdef ORION_HAVE_LAYERSHELLQT
+    // Ojo: LayerShellQt no expone una consulta del protocolo; `useLayerShell()`
+    // es un setter (void), no un predicado. Lo unico comprobable desde el
+    // cliente es la plataforma. Por eso queda un override explicito para el
+    // caso conocido de WSLg/weston, que es Wayland sin zwlr_layer_shell_v1.
+    const QByteArray forced = qgetenv("ORION_LAYER_SHELL");
+    if (!forced.isEmpty())
+        return forced != QByteArrayLiteral("0");
+    return QGuiApplication::platformName().contains(QStringLiteral("wayland"),
+                                                   Qt::CaseInsensitive);
+#else
+    return false;
 #endif
 }
 

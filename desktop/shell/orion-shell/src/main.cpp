@@ -21,8 +21,11 @@
 #include <QDir>
 #include <QByteArray>
 #include <QImage>
+#include <QPixmap>
+#include <QProcess>
 #include <QQuickWindow>
 #include <QScreen>
+#include <QStandardPaths>
 #include <QTimer>
 #include <QWindow>
 
@@ -36,6 +39,7 @@
 
 #include "applauncher.h"
 #include "assetpaths.h"
+#include "layershell.h"
 #include "layershell_qml.h"
 #include "lockmanager.h"
 #include "notifications.h"
@@ -155,6 +159,58 @@ void grabSurfaces(const QString &directory, const QString &tag)
         diag("captura %s %dx%d guardada=%d\n", path.toLocal8Bit().constData(),
              frame.width(), frame.height(), frame.save(path) ? 1 : 0);
     }
+}
+
+// Lanza una app REAL del host y devuelve su nombre, o vacio si no hay ninguna.
+// Sin una ventana ajena el Dock solo se prueba a si mismo; con esto la captura
+// de pantalla completa muestra dock + ventana de otra aplicacion en el mismo
+// frame. ORION_PROBE_APP fuerza el binario cuando el host tiene varios.
+QString launchRealApp()
+{
+    const QByteArray forced = qgetenv("ORION_PROBE_APP");
+    QStringList candidates;
+    if (!forced.isEmpty()) {
+        candidates << QString::fromLocal8Bit(forced);
+    } else {
+        candidates << QStringLiteral("xterm") << QStringLiteral("xeyes")
+                   << QStringLiteral("xclock") << QStringLiteral("dolphin")
+                   << QStringLiteral("konsole") << QStringLiteral("kwrite")
+                   << QStringLiteral("gnome-text-editor");
+    }
+    for (const QString &app : candidates) {
+        const QString found = QStandardPaths::findExecutable(app);
+        if (found.isEmpty())
+            continue;
+        if (QProcess::startDetached(found, QStringList()))
+            return app;
+    }
+    return QString();
+}
+
+// Captura el root window: la pantalla ENTERA, incluidas las ventanas de otras
+// aplicaciones. grabSurfaces() solo ve las ventanas de este proceso, asi que no
+// puede probar que el Dock convive con una app real. Bajo X11/XWayland
+// (WSLg) grabWindow(0) toma el root; en Wayland puro devuelve nulo y se anota
+// el motivo en vez de guardar un PNG vacio.
+bool grabScreen(const QString &directory, const QString &tag)
+{
+    QScreen *screen = QGuiApplication::primaryScreen();
+    if (!screen) {
+        diag("captura-pantalla: sin pantalla primaria\n");
+        return false;
+    }
+    const QPixmap shot = screen->grabWindow(0);
+    if (shot.isNull()) {
+        diag("captura-pantalla: grabWindow(0) nulo (plataforma=%s)\n",
+             QGuiApplication::platformName().toLocal8Bit().constData());
+        return false;
+    }
+    const QString path = directory + QLatin1Char('/') + tag
+                         + QStringLiteral("-pantalla.png");
+    const bool saved = shot.save(path);
+    diag("captura-pantalla %s %dx%d guardada=%d\n", path.toLocal8Bit().constData(),
+         shot.width(), shot.height(), saved ? 1 : 0);
+    return saved;
 }
 
 void setRootFlag(QQmlApplicationEngine *engine, const char *name, bool value)
@@ -434,6 +490,38 @@ int main(int argc, char *argv[])
     dumpWindows("tras cargar QML");
     QTimer::singleShot(3000, &app, []() { dumpWindows("a los 3s"); });
 
+    // Degradado sin layer-shell (WSLg/weston, X11, compositores sin
+    // zwlr_layer_shell_v1): las superficies son toplevels comunes y la ventana
+    // del escritorio, al ser de pantalla completa, termina tapando barra y dock
+    // cada vez que toma el foco. En ese entorno re-mapeamos los paneles para
+    // devolverlos al frente; con layer-shell real el compositor manda y el
+    // remapeo es inocuo.
+    auto raisePanels = []() {
+        if (orion::layershell::available())
+            return;
+        const QList<QWindow *> windows = QGuiApplication::topLevelWindows();
+        for (QWindow *window : windows) {
+            const QString title = window->title();
+            const bool isPanel = title.contains(QStringLiteral("Top Bar"))
+                || title.contains(QStringLiteral("Dock"));
+            if (!isPanel || !window->isVisible())
+                continue;
+            window->setVisible(false);
+            window->setVisible(true);
+        }
+    };
+
+    QTimer::singleShot(1200, &app, raisePanels);
+    QTimer *panelGuard = new QTimer(&app);
+    panelGuard->setInterval(800);
+    QObject::connect(panelGuard, &QTimer::timeout, &app, [raisePanels]() {
+        // Solo cuando el escritorio quedo por encima (ventana activa = Desktop).
+        QWindow *active = QGuiApplication::focusWindow();
+        if (active && active->title().contains(QStringLiteral("Desktop")))
+            raisePanels();
+    });
+    panelGuard->start();
+
     // Notificacion real del propio shell: pasa por el mismo camino D-Bus que
     // una externa y deja evidencia en la captura de que el servicio funciona.
     QTimer::singleShot(4000, &notifications, [&notifications, &status, &lockManager]() {
@@ -506,7 +594,18 @@ int main(int argc, char *argv[])
         QTimer::singleShot(7200, &app, [screenshotDir]() {
             grabSurfaces(screenshotDir, QStringLiteral("07-configuracion"));
         });
-        QTimer::singleShot(7800, &app, [screenshotDir]() {
+        // P4: el Dock solo prueba algo si comparte pantalla con una ventana que
+        // no es suya. Se cierra el panel, se abre una app real del host y recien
+        // despues se fotografia el root window completo.
+        QTimer::singleShot(7600, &app, [&engine]() {
+            setRootFlag(&engine, "settingsOpen", false);
+            const QString launched = launchRealApp();
+            diag("captura: app real=%s\n", launched.isEmpty()
+                     ? "NINGUNA" : launched.toLocal8Bit().constData());
+        });
+        QTimer::singleShot(11600, &app, [screenshotDir]() {
+            grabSurfaces(screenshotDir, QStringLiteral("08-dock-ventana-real"));
+            grabScreen(screenshotDir, QStringLiteral("08-dock-ventana-real"));
             grabSurfaces(screenshotDir, QStringLiteral("06-escritorio-siguiente"));
             QCoreApplication::quit();
         });
