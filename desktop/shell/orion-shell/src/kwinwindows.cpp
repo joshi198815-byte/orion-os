@@ -102,6 +102,32 @@ KWinWindowsBackend::~KWinWindowsBackend()
     }
 }
 
+namespace {
+
+// Rutas donde puede vivir el publicador de ventanas, en orden de preferencia.
+// Existe como funcion aparte porque el mensaje de fallo tambien las necesita:
+// cuando el script falta, el serial del guest solo decia "no se encontro el
+// script" sin decir DONDE se busco, y diagnosticarlo costo una corrida de QEMU
+// entera (P7, 2026-12-10: la imagen de runtime no traia ninguna de las seis).
+QStringList scriptCandidates()
+{
+    // Orden: primero el sitio donde KWin busca los scripts de usuario
+    // ($XDG_DATA_DIRS/kwin/scripts/<id> y ~/.local/share/kwin/scripts/<id>),
+    // porque esa ruta ademas se puede habilitar con [Plugins] <id>Enabled=true.
+    // La copia propia en share/orion/kwin queda como respaldo.
+    return {
+        QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)
+            + QStringLiteral("/kwin/scripts/orion-windows"),
+        QStringLiteral("/usr/local/share/kwin/scripts/orion-windows"),
+        QStringLiteral("/usr/share/kwin/scripts/orion-windows"),
+        QCoreApplication::applicationDirPath() + QStringLiteral("/../share/orion/kwin/orion-windows"),
+        QStringLiteral("/usr/local/share/orion/kwin/orion-windows"),
+        QStringLiteral("/usr/share/orion/kwin/orion-windows"),
+    };
+}
+
+} // namespace
+
 QString KWinWindowsBackend::scriptPath() const
 {
     if (!m_scriptPath.isEmpty())
@@ -111,19 +137,7 @@ QString KWinWindowsBackend::scriptPath() const
     if (!override.isEmpty())
         return QString::fromLocal8Bit(override);
 
-    // Orden: primero el sitio donde KWin busca los scripts de usuario
-    // ($XDG_DATA_DIRS/kwin/scripts/<id> y ~/.local/share/kwin/scripts/<id>),
-    // porque esa ruta ademas se puede habilitar con [Plugins] <id>Enabled=true.
-    // La copia propia en share/orion/kwin queda como respaldo.
-    const QStringList candidates = {
-        QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)
-            + QStringLiteral("/kwin/scripts/orion-windows"),
-        QStringLiteral("/usr/local/share/kwin/scripts/orion-windows"),
-        QStringLiteral("/usr/share/kwin/scripts/orion-windows"),
-        QCoreApplication::applicationDirPath() + QStringLiteral("/../share/orion/kwin/orion-windows"),
-        QStringLiteral("/usr/local/share/orion/kwin/orion-windows"),
-        QStringLiteral("/usr/share/orion/kwin/orion-windows"),
-    };
+    const QStringList candidates = scriptCandidates();
     for (const QString &candidate : candidates) {
         const QString clean = QDir::cleanPath(candidate);
         if (QFileInfo::exists(clean + QStringLiteral("/metadata.json")))
@@ -260,8 +274,16 @@ bool KWinWindowsBackend::startPublisher(QString *error)
 {
     const QString path = scriptPath();
     if (path.isEmpty()) {
+        // Se listan las rutas probadas: sin eso, el serial solo dice "no esta"
+        // y hay que adivinar si el build no lo copio o si quedo en otro sitio.
+        QStringList checked;
+        const QStringList candidates = scriptCandidates();
+        for (const QString &candidate : candidates)
+            checked.append(QDir::cleanPath(candidate));
         const QString reason = QStringLiteral(
-            "no se encontro el script de KWin (share/orion/kwin/orion-windows)");
+            "no se encontro el script de KWin (orion-windows); se busco en: %1 "
+            "(definir ORION_KWIN_SCRIPT apuntando a un directorio con metadata.json)")
+            .arg(checked.join(QStringLiteral(", ")));
         if (error)
             *error = reason;
         setLastError(reason);
