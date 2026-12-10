@@ -197,6 +197,19 @@ class TestScriptFallaHonestamente(unittest.TestCase):
         self.assertIn("no pude leer ORION_ROOTFS/ORION_OUT", self.code)
         self.assertIn("no definió ORION_ROOTFS/ORION_OUT", self.code)
 
+    def test_parsea_rutas_por_etiqueta_no_por_linea(self):
+        """Si common.sh emite algo al sourcearse, `sed -n 1p` devuelve basura."""
+        self.assertIn("ROOTFS=%s", self.code)
+        self.assertIn("s/^ROOTFS=//p", self.code)
+        self.assertIn("s/^OUT=//p", self.code)
+        self.assertNotIn("sed -n 1p", self.code)
+        self.assertNotIn("sed -n 2p", self.code)
+
+    def test_help_no_usa_rango_fijo_de_lineas(self):
+        """Un rango fijo se desincroniza en cuanto crece el header."""
+        self.assertNotIn("sed -n '2,25p'", self.code)
+        self.assertIn("/^set -euo pipefail$/p", self.code)
+
     def test_valida_que_el_rootfs_este_completo(self):
         """Un rootfs de un build abortado pasa build-iso.sh (sólo mira apt-get)."""
         self.assertIn("rootfs_ok", self.code)

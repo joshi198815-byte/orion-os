@@ -46,7 +46,7 @@ while [ $# -gt 0 ]; do
     --timeout)     BOOT_TIMEOUT="${2:?}"; shift 2 ;;
     --skip-build)  SKIP_BUILD=1; shift ;;
     --allow-tcg)   REQUIRE_KVM=0; shift ;;
-    -h|--help)     sed -n '2,25p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    -h|--help)     sed -n '2,/^set -euo pipefail$/p' "${BASH_SOURCE[0]}" | sed '$d'; exit 0 ;;
     *)             die "argumento desconocido: $1" ;;
   esac
 done
@@ -117,10 +117,12 @@ if [ -z "$ISO" ]; then
   # para que no divergan si cambia. `sudo` descarta el entorno, así que los
   # override del usuario (ORION_WORK/ORION_OUT) se pasan explícitos: sin eso, un
   # ORION_WORK apuntado a ext4 se ignoraría en silencio.
-  BUILD_VARS=$($SUDO bash -c 'source tools/build/lib/common.sh; printf "%s\n%s\n" "$ORION_ROOTFS" "$ORION_OUT"') \
+  # Se parsea por etiqueta y no por número de línea: si common.sh emite cualquier
+  # cosa al sourcearse, `sed -n 1p` devolvería basura y la ruta quedaría mal.
+  BUILD_VARS=$($SUDO bash -c 'source tools/build/lib/common.sh; printf "ROOTFS=%s\nOUT=%s\n" "$ORION_ROOTFS" "$ORION_OUT"') \
     || die "no pude leer ORION_ROOTFS/ORION_OUT de lib/common.sh"
-  ROOTFS=$(printf '%s\n' "$BUILD_VARS" | sed -n 1p)
-  OUT_DIR=$(printf '%s\n' "$BUILD_VARS" | sed -n 2p)
+  ROOTFS=$(printf '%s\n' "$BUILD_VARS" | sed -n 's/^ROOTFS=//p' | head -n 1)
+  OUT_DIR=$(printf '%s\n' "$BUILD_VARS" | sed -n 's/^OUT=//p' | head -n 1)
   if [ -z "$ROOTFS" ] || [ -z "$OUT_DIR" ]; then
     die "lib/common.sh no definió ORION_ROOTFS/ORION_OUT (¿VERSION ilegible?)"
   fi
