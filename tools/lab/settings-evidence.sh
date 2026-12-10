@@ -183,7 +183,9 @@ boot() {
 
 shoot() {
     say "== 3/3 captura, recoleccion y apagado =="
-    local qmp=$RT/qmp.sock png=$EV/frame-settings.png
+    # El PNG se escribe fuera de $EV: una corrida sin sesion no debe pisar la
+    # evidencia versionada (ver la guarda al final de este bloque).
+    local qmp=$RT/qmp.sock png=$WORK/shots/frame-settings.png
     local waited=0
     while [ "$waited" -lt 220 ]; do
         grep -qa 'SETTINGS_PROBE' "$WORK/serial-c.log" 2>/dev/null && break
@@ -210,7 +212,14 @@ shoot() {
     done
     if [ -n "$best" ]; then
         python3 "$REPO/tools/lab/ppm2png.py" "$best" "$png" 2>&1 | sed 's/^/   /'
-        say "   evidencia visual: $png ($(stat -c%s "$png" 2>/dev/null || echo 0) bytes)"
+        say "   captura de esta corrida: $png ($(stat -c%s "$png" 2>/dev/null || echo 0) bytes)"
+        if grep -qa 'SETTINGS_PROBE' "$WORK/serial-c.log" 2>/dev/null; then
+            mkdir -p "$EV"
+            cp -f "$png" "$EV/frame-settings.png"
+            say "   evidencia visual promovida: $EV/frame-settings.png"
+        else
+            say "   NO se promueve a $EV: el guest no emitio SETTINGS_PROBE"
+        fi
     else
         say "   AVISO: ninguna toma funciono"
     fi

@@ -28,16 +28,33 @@ mount -o loop,offset="$OFFSET",ro "$IMG" "$MNT" 2>/dev/null ||
     die "no se pudo montar $IMG"
 trap 'umount "$MNT" 2>/dev/null' EXIT
 
+# Stage primero, promover despues: la evidencia versionada solo se pisa si la
+# corrida prueba lo que dice probar. Medido 2026-12-10: un arranque sin sesion
+# (VERDICT=NO_SESSION) sobreescribio frame-settings.png y guest-settings.txt
+# validos del 2026-12-09 con una captura 640x480 de 18 KB.
+STAGE=$RT/settings-last-run
+rm -rf "$STAGE"; mkdir -p "$STAGE"
+
 [ -f "$MNT/var/log/orion/settings-probe.txt" ] ||
     die "la sonda no dejo settings-probe.txt (¿corriste settings-evidence.sh?)"
 
-cp "$MNT/var/log/orion/settings-probe.txt" "$EV/guest-settings.txt"
+cp "$MNT/var/log/orion/settings-probe.txt" "$STAGE/guest-settings.txt"
 umount "$MNT" 2>/dev/null
 
-grep -a 'SETTINGS_PROBE' "$SERIAL" 2>/dev/null | tail -1 >"$EV/serial-settings.txt" || true
+grep -a 'SETTINGS_PROBE' "$SERIAL" 2>/dev/null | tail -1 >"$STAGE/serial-settings.txt" || true
 
-verdict=$(grep -m1 '^VERDICT=' "$EV/guest-settings.txt" | cut -d= -f2-)
+verdict=$(grep -m1 '^VERDICT=' "$STAGE/guest-settings.txt" | cut -d= -f2-)
 [ -n "$verdict" ] || verdict=UNKNOWN
+
+say "VERDICT=$verdict"
+if [ "$verdict" != "PANEL_ABIERTO" ]; then
+    say "NO se toca $EV (artefactos de esta corrida en $STAGE)"
+    echo "SETTINGS_COLLECT=FAILED"
+    exit 1
+fi
+
+cp -f "$STAGE/guest-settings.txt" "$EV/guest-settings.txt"
+cp -f "$STAGE/serial-settings.txt" "$EV/serial-settings.txt" 2>/dev/null || true
 
 {
     printf 'source=%s\n' "$(basename "$IMG")"
@@ -47,10 +64,5 @@ verdict=$(grep -m1 '^VERDICT=' "$EV/guest-settings.txt" | cut -d= -f2-)
     printf 'guest_log=%s/guest-settings.txt\n' "$EV"
 } >"$EV/verdict.txt"
 
-say "VERDICT=$verdict"
-if [ "$verdict" = "PANEL_ABIERTO" ]; then
-    echo "SETTINGS_COLLECT=OK"
-else
-    echo "SETTINGS_COLLECT=FAILED"
-    exit 1
-fi
+say "PROMOVIDO a $EV"
+echo "SETTINGS_COLLECT=OK"
