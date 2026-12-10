@@ -1,6 +1,14 @@
 # Herramientas del agente (no parte del producto)
 .jarvis/
 
+# Basura de herramienta (ver docs/development/DISK-HYGIENE.md): archivos
+# creados por error al invocar comandos con variables vacias, caches de test.
+$M
+$LOG
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
 # Builds y artefactos (anclado a la raíz: tools/build/ es código del producto)
 /build/
 *.log

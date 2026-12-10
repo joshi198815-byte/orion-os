@@ -7,6 +7,9 @@ ORION OS se construye como un sistema operativo completo. Toda contribución deb
 - No se acepta código ficticio ni placeholders que aparenten funcionalidad.
 - No se introducen dependencias sin justificación.
 - No se reemplazan decisiones arquitectónicas sin documentar el motivo (ver `docs/decisions/`).
+- No se acumulan artefactos regenerables: cada hito se cierra con
+  `python tools/development/clean-artifacts.py` (dry-run) y, si libera más de 1 GB,
+  con `--apply`. Regla completa en `docs/development/DISK-HYGIENE.md`.
 
 ## Flujo de contribución
 
