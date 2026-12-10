@@ -75,6 +75,15 @@ require_cmd parted sgdisk losetup mkfs.vfat mkfs.ext4 rsync chroot grub-mkstanda
 # el cwd puede quedar inválido en medio de la instalación (`getcwd() failed`),
 # y entonces una ruta relativa deja de existir para parted/losetup/rsync
 # (síntoma: `losetup: ...: failed to set up loop device: No such file or directory`).
+# Guardas de forma ANTES de resolver la ruta: `realpath -e` falla con un mensaje
+# genérico ("no pude resolver --disk") tanto para un comodín como para un destino
+# inexistente, y así la guarda de comodines quedaba inalcanzable (medido con
+# tools/build/e2e-install-guards.sh). El rechazo ocurre igual; lo que cambia es
+# que ahora el motivo es el correcto.
+case "$DISK" in
+  *'*'*|*'?'*|*'['*) die "selección ambigua: '${DISK}' contiene comodines" ;;
+esac
+[ -e "$DISK" ] || die "el destino no existe: ${DISK}"
 DISK=$(realpath -e -- "$DISK" 2>/dev/null) || die "no pude resolver --disk a ruta absoluta: $DISK"
 [ -z "$PAYLOAD" ] || PAYLOAD=$(realpath -e -- "$PAYLOAD" 2>/dev/null) || die "no pude resolver --payload a ruta absoluta"
 # WORK_DIR también puede venir relativo por --work-dir: se absolutiza igual.

@@ -161,7 +161,11 @@ mount_dev() {
 mount_target() {
   local target=$1
   step "montando el destino en ${MNT_TARGET}"
-  mkdir -p "$MNT_TARGET"
+  # mkdir sin comprobar el rc produce un error engañoso: si el punto de montaje
+  # no se crea, mount(2) devuelve ENOENT y el mensaje habla de "no pude montar
+  # la raíz" (medido en el E2E: tres intentos fallidos sobre /mnt/orion-install).
+  mkdir -p "$MNT_TARGET" || die "no pude crear el punto de montaje ${MNT_TARGET}"
+  [ -d "$MNT_TARGET" ] || die "${MNT_TARGET} existe pero no es un directorio: no se puede montar ahí"
   force_unmount "$MNT_TARGET"
   mount_dev "$LOOP_ROOT" "$MNT_TARGET" "la raíz"
   install -d "${MNT_TARGET}/boot/efi"

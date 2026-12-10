@@ -98,8 +98,15 @@ guard_target() {
         ;;
     esac
     # Un disco con el sistema en uso nunca es un destino válido.
-    if findmnt -no SOURCE -T "$target" >/dev/null 2>&1; then
-      :
+    # El chequeo anterior era `findmnt ... ; then : ; fi`: no hacía nada, así que
+    # un disco del que cuelga / pasaba la guarda. Ahora se compara el origen real
+    # del rootfs contra el destino y sus particiones.
+    _root_src=$(findmnt -no SOURCE -T / 2>/dev/null || true)
+    if [ -n "$_root_src" ]; then
+      case "$_root_src" in
+        "$target"|"$target"[0-9]*|"$target"p[0-9]*)
+          die "el destino contiene el sistema en uso (${_root_src}): elegí otro disco" ;;
+      esac
     fi
     if lsblk -no MOUNTPOINT "$target" 2>/dev/null | grep -qv '^$'; then
       die "el destino tiene particiones montadas: ${target}"

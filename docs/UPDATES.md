@@ -194,8 +194,45 @@ Scripts de soporte: `.jarvis/scripts/iso-restage.sh` (rearma el stage sin repeti
 `.jarvis/scripts/run-e2e-bios.sh` / `run-e2e-uefi.sh` (corrida con veredicto en log).
 
 ## H2 — Instalador sobre disco real con guardas
-Estado: PENDIENTE
-Prueba de cierre: `e2e-install.sh --disk-kind block` PASS + 2 pruebas negativas de guarda.
+
+Evidencia de guardas: `docs/evidence/phase-h2/H2-guardas.md` (G1..G5 rechazadas de verdad +
+`sha256` del disco de prueba sin cambios).
+
+### E2E por dispositivo de bloque — corrida del 2026-12-10T18:38
+
+Corrido desde espejo ext4 con `.jarvis/scripts/e2e-bg.sh --disk-kind loop`:
+
+```
+PASS payload / PASS preclean / PASS disk_create
+PASS install          instalación completa (kernel=7.0.0-14-generic, perfil=desktop)
+PASS verify_installed PASS=15 FAIL=0 BLOCKED=0 SKIPPED=0
+PASS grub_menu / PASS kernel_boot / PASS login_prompt (orion login:)
+FAIL systemd          systemd no arrancó
+RESUMEN E2E PASS=9 FAIL=1 BLOCKED=0 SKIPPED=3
+E2E_EXIT=1
+```
+
+El único FAIL era **defecto del chequeo, no del sistema**: `clean | grep -qa 'systemd\[1\]'` exige el
+banner de PID1, y con `quiet` en la cmdline ese banner no se imprime en ttyS0 — el sistema había
+llegado a `orion login:` y aun así se reportaba "systemd no arrancó". Corregido en
+`tools/build/e2e-install.sh` (PASS si hay banner **o** unidades **o** prompt de login; el mensaje dice
+cuál se usó) y `systemd_target` deja de quedar SKIPPED cuando hay prompt. El FAIL de último recurso
+ahora exige que no haya ninguna de las tres señales.
+
+Contrato: `tests/unit/test_install_guards_and_disk_kind.py` — 19 tests, `unittest` (el archivo estaba
+en pytest y la suite del repo no lo ejecutaba: `Ran 0 tests`, exit 5; WSL no tiene pytest).
+
+```
+python3 -m unittest tests.unit.test_install_guards_and_disk_kind -v  →  Ran 19 tests ... OK (exit=0)
+```
+
+`.jarvis/scripts/e2e-bg.sh` ahora escribe su log en ext4 (`/var/tmp/orion-e2e-run.log`) y lo copia al
+repo al terminar: en la corrida anterior drvfs se cayó a mitad de camino y la evidencia desapareció.
+
+Estado: EN CURSO (guardas CERRADO; E2E loop verificado en instalación, verificación y arranque)
+Cierre pendiente: repetir `e2e-bg.sh --disk-kind loop` con el chequeo corregido y obtener
+`E2E_RESULT=PASS`. **Bloqueado**: la instancia WSL quedó colgada (`Wsl/Service/WSAETIMEDOUT`) tras la
+corrida, con loops huérfanos; hace falta `wsl --shutdown` para liberarla.
 
 ## H3 — Canal de actualizaciones firmado
 Estado: PENDIENTE

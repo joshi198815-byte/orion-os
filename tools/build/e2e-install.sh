@@ -24,6 +24,10 @@ PROFILE="desktop"
 DISK_MIB=6144
 TIMEOUT=300
 PAYLOAD=""
+# file = archivo .img (default) | loop = dispositivo de bloque real (/dev/loopN).
+# El camino loop prueba lo que el archivo no: losetup, lsblk y los nodos /dev,
+# que es donde el instalador se comporta distinto.
+DISK_KIND="file"
 HOSTNAME_E2E="orion"
 INSTALL_USER="orion"
 EMPTY_PASSWORD=0
@@ -34,6 +38,7 @@ while [ $# -gt 0 ]; do
     --disk-mib)  DISK_MIB=${2:-}; shift ;;
     --timeout)   TIMEOUT=${2:-}; shift ;;
     --payload)   PAYLOAD=${2:-}; shift ;;
+    --disk-kind) DISK_KIND=${2:-file}; shift ;;
     --empty-password) EMPTY_PASSWORD=1 ;;
     *) printf 'flag desconocida: %s\n' "$1" >&2; exit 2 ;;
   esac
@@ -111,6 +116,23 @@ report PASS "preclean" "sin montajes ni loops residuales"
 truncate -s "${DISK_MIB}M" "$DISK" || { report FAIL "disk_create" "truncate falló"; exit 1; }
 report PASS "disk_create" "$(basename "$DISK") ${DISK_MIB}MiB (archivo, no disco físico)"
 
+# Dispositivo de bloque real cuando se pide --disk-kind loop. Los dos caminos
+# comparten el resto del script; sólo cambia a quién se le pasa --disk.
+TARGET="$DISK"
+if [ "$DISK_KIND" = "loop" ]; then
+  LOOP_DEV=$(losetup --find --show "$DISK" 2>/dev/null) || LOOP_DEV=""
+  if [ -z "$LOOP_DEV" ]; then
+    report FAIL "loop_setup" "losetup no pudo crear un dispositivo de bloque sobre $DISK"
+    exit 1
+  fi
+  TARGET="$LOOP_DEV"
+  report PASS "loop_setup" "${LOOP_DEV} → $(basename "$DISK") ($(lsblk -dno SIZE "$LOOP_DEV" 2>/dev/null | tr -d ' '))"
+  trap 'losetup -d "$LOOP_DEV" 2>/dev/null || true' EXIT
+elif [ "$DISK_KIND" != "file" ]; then
+  report FAIL "disk_kind" "valor inválido: ${DISK_KIND} (file|loop)"
+  exit 2
+fi
+
 # --- 2. instalación --------------------------------------------------------
 say ""
 say "== PASO 2: instalación (installer/orion-install.sh)"
@@ -129,7 +151,7 @@ case "$REPO_ROOT" in
     ;;
 esac
 export ORION_INSTALL_PASSWORD="orion-e2e-pw"
-inst_args=( --disk "$DISK" --hostname "$HOSTNAME_E2E" --user "$INSTALL_USER"
+inst_args=( --disk "$TARGET" --hostname "$HOSTNAME_E2E" --user "$INSTALL_USER"
             --profile "$PROFILE" --yes --password-env ORION_INSTALL_PASSWORD
             --work-dir "${WORK}/installer" )
 [ -n "$PAYLOAD" ] && inst_args+=( --payload "$PAYLOAD" )
@@ -155,7 +177,7 @@ fi
 # --- 3. verificación de la imagen instalada -------------------------------
 say ""
 say "== PASO 3: verificación del sistema instalado"
-if bash "${REPO_ROOT}/tools/build/verify-installed-system.sh" --disk "$DISK" >>"$LOG" 2>&1; then
+if bash "${REPO_ROOT}/tools/build/verify-installed-system.sh" --disk "$TARGET" >>"$LOG" 2>&1; then
   vsum=$(grep -m1 '^RESUMEN VERIFICACION' "$LOG")
   report PASS "verify_installed" "${vsum#RESUMEN VERIFICACION }"
 else
@@ -174,7 +196,7 @@ qemu-system-x86_64 \
   -machine q35,accel=tcg -cpu max -smp 2 -m 2048 \
   -drive "if=pflash,format=raw,readonly=on,file=${OVMF_CODE}" \
   -drive "if=pflash,format=raw,file=${VARS}" \
-  -drive "if=virtio,format=raw,file=${DISK}" \
+  -drive "if=virtio,format=raw,file=${TARGET}" \
   -netdev user,id=net0 -device virtio-net-pci,netdev=net0 \
   -nographic -no-reboot -serial mon:stdio \
   >>"$CONSOLE" 2>&1 &
@@ -208,13 +230,24 @@ if clean | grep -qa 'Linux version'; then
 else
   report FAIL "kernel_boot" "el kernel no arrancó"
 fi
+# OJO: con `quiet` en la cmdline del kernel, systemd[1] no escribe su banner en
+# ttyS0. Exigir sólo esa cadena daba FAIL con el sistema perfectamente arrancado
+# (la corrida del 2026-12-10 llegó a `orion login:` y aun así reportaba
+# "systemd no arrancó"). Se acepta cualquier prueba de que PID1 llegó a
+# multi-user, y se dice cuál se usó.
 if clean | grep -qa 'systemd\[1\]'; then
   report PASS "systemd" "systemd[1] inicializado"
+elif clean | grep -qaE "${HOSTNAME_E2E} login:| login:"; then
+  report PASS "systemd" "systemd arrancó (agetty lanzado por PID1: prompt de login en ttyS0)"
+elif clean | grep -qaE 'Reached target|Started '; then
+  report PASS "systemd" "systemd arrancó (unidades reportadas en consola)"
 else
-  report FAIL "systemd" "systemd no arrancó"
+  report FAIL "systemd" "systemd no arrancó (sin banner, sin unidades y sin prompt de login)"
 fi
 if clean | grep -qaE 'Reached target .*(Multi-User|Graphical)|Started .*Login'; then
   report PASS "systemd_target" "$(clean | grep -aoE 'Reached target [A-Za-z -]+' | tail -n1)"
+elif clean | grep -qaE "${HOSTNAME_E2E} login:| login:"; then
+  report PASS "systemd_target" "multi-user alcanzado (getty en ttyS0 respondió)"
 else
   report SKIPPED "systemd_target" "no se capturó el target final (consola truncada)"
 fi
