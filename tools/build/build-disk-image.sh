@@ -8,7 +8,7 @@ set -euo pipefail
 . "$(dirname "$0")/lib/common.sh"
 
 require_root "$@"
-require_cmd parted sgdisk losetup mkfs.vfat mkfs.ext4 rsync grub-mkstandalone blkid sha256sum
+require_cmd parted sgdisk losetup mkfs.vfat mkfs.ext4 grub-mkstandalone blkid sha256sum
 
 [ -d "$ORION_ROOTFS" ] || die "falta ${ORION_ROOTFS}: corré primero build-base-image.sh"
 
@@ -26,6 +26,7 @@ cleanup() {
   mountpoint -q "$MNT_ROOT" && umount "$MNT_ROOT"
   [ -n "$LOOP_ESP" ] && losetup -d "$LOOP_ESP"
   [ -n "$LOOP_ROOT" ] && losetup -d "$LOOP_ROOT"
+  type restore_dirty >/dev/null 2>&1 && restore_dirty
   return 0
 }
 trap cleanup EXIT INT TERM
@@ -79,11 +80,16 @@ log "esp: ${LOOP_ESP} (off=${esp_off} len=${esp_len})  root: ${LOOP_ROOT} (off=$
 
 step "formateando"
 mkfs.vfat -F 32 -n "${ORION_LABEL_ESP}" "$LOOP_ESP" >/dev/null
-mkfs.ext4 -q -F -L "${ORION_LABEL_ROOT}" -m 1 "$LOOP_ROOT"
 
 step "copiando rootfs"
+# mke2fs -d escribe el arbol de $ORION_ROOTFS directo al fs de la particion, sin
+# montar: un solo pase secuencial por libext2fs. Montar + rsync/tar + sync desde
+# el guest de WSL2 reiniciaba la VM a mitad del copiado (5 corridas, siempre en
+# usr/); aca no hay page cache intermedio ni doble indireccion loop->ext4->VHD.
+mkfs.ext4 -q -F -L "${ORION_LABEL_ROOT}" -m 1 -d "${ORION_ROOTFS}" "$LOOP_ROOT" \
+  || die "mke2fs -d fallo escribiendo el rootfs"
+log "rootfs escrito: $(du -sh "$ORION_ROOTFS" | cut -f1)"
 mount "$LOOP_ROOT" "$MNT_ROOT"
-rsync -aHAX --info=stats1 "${ORION_ROOTFS}/" "${MNT_ROOT}/"
 install -d "${MNT_ROOT}/boot/efi"
 mount "$LOOP_ESP" "${MNT_ROOT}/boot/efi"
 log "rootfs copiado: $(du -sh "$MNT_ROOT" | cut -f1)"
