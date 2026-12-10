@@ -19,6 +19,9 @@ MNT_ROOT="${ORION_WORK}/mnt-root"
 MNT_ESP="${ORION_WORK}/mnt-esp"
 
 cleanup() {
+  # El status de salida del script se captura en la PRIMERA linea del trap: sin
+  # esto el `return 0` final lo pisaba y un fallo salia con rc=0 (falso verde).
+  rc=$?
   set +e
   mountpoint -q "${MNT_ROOT}/boot/efi" && umount "${MNT_ROOT}/boot/efi"
   mountpoint -q "$MNT_ESP" && umount "$MNT_ESP"
@@ -27,7 +30,7 @@ cleanup() {
   [ -n "$LOOP_ESP" ] && losetup -d "$LOOP_ESP"
   [ -n "$LOOP_ROOT" ] && losetup -d "$LOOP_ROOT"
   type restore_dirty >/dev/null 2>&1 && restore_dirty
-  return 0
+  exit "$rc"
 }
 trap cleanup EXIT INT TERM
 
@@ -99,8 +102,11 @@ step "config de GRUB (determinística, sin depender de grub-probe)"
 # la ESP sin /grub/*.mod ni config → GRUB caía en rescue "no such device". Acá la
 # config se escribe a mano (root por LABEL, que es lo que usa /etc/fstab) y se
 # embebe en un standalone, así el arranque no depende de módulos externos.
-kver=$(ls "$ORION_ROOTFS/lib/modules" 2>/dev/null | sort -V | tail -n1)
-[ -n "$kver" ] || die "no hay kernel instalado en el rootfs (/lib/modules vacío)"
+# `|| kver=` es obligatorio: bajo set -e + pipefail el `ls` de un directorio
+# inexistente abortaba la asignacion y el script moria ANTES del die de abajo,
+# asi que el operador nunca veia el motivo real del fallo.
+kver=$(ls "$ORION_ROOTFS/lib/modules" 2>/dev/null | sort -V | tail -n1) || kver=
+[ -n "$kver" ] || die "no hay kernel instalado en ${ORION_ROOTFS}/lib/modules (rootfs incompleto: corre build-base-image.sh)"
 [ -f "${MNT_ROOT}/boot/vmlinuz-${kver}" ] || die "falta /boot/vmlinuz-${kver} en la imagen"
 [ -f "${MNT_ROOT}/boot/initrd.img-${kver}" ] || die "falta /boot/initrd.img-${kver} en la imagen"
 KCMDLINE="${ORION_KERNEL_CMDLINE:-ro quiet console=tty0 console=ttyS0,115200n8 loglevel=6}"
