@@ -200,6 +200,17 @@ mksquashfs "$LIVE_ROOT" "${ISO_STAGE}/live/filesystem.squashfs" \
 cp -a "${LIVE_ROOT}/boot/vmlinuz-${kver}" "${ISO_STAGE}/live/vmlinuz"
 cp -a "${LIVE_ROOT}/boot/initrd.img-${kver}" "${ISO_STAGE}/live/initrd.img"
 
+# casper identifica un "live medium" por /.disk/info en la raíz del medio.
+# Sin este fichero el kernel arranca, llega a casper y aborta con
+# "Unable to find a medium containing a live file system" (medido en H1).
+mkdir -p "${ISO_STAGE}/.disk"
+printf 'ORION OS %s %s - Release %s (%s)\n' \
+  "$ORION_VERSION" "$ORION_ARCH" "$ORION_ARCH" "$(date -u +%Y%m%d)" \
+  > "${ISO_STAGE}/.disk/info"
+printf '%s\n' "orion-live-${ORION_VERSION}-${ORION_ARCH}-$(date -u +%Y%m%d%H%M)" \
+  > "${ISO_STAGE}/.disk/casper-uuid-generic"
+log "marcador live: $(cat "${ISO_STAGE}/.disk/info")"
+
 # --- 4. GRUB + armado de la ISO --------------------------------------------
 step "armando la ISO (grub-mkrescue: BIOS + UEFI)"
 cat > "${ISO_STAGE}/boot/grub/grub.cfg" <<'EOF'
@@ -212,11 +223,11 @@ terminal_output console serial
 set default=0
 set timeout=5
 menuentry "ORION OS (live)" {
-    linux /live/vmlinuz boot=casper live-media-path=/live toram console=ttyS0,115200 ---
+    linux /live/vmlinuz boot=casper live-media-path=/live console=ttyS0,115200 ---
     initrd /live/initrd.img
 }
 menuentry "ORION OS (live, sin gráficos)" {
-    linux /live/vmlinuz boot=casper live-media-path=/live toram nomodeset console=ttyS0,115200 ---
+    linux /live/vmlinuz boot=casper live-media-path=/live nomodeset console=ttyS0,115200 ---
     initrd /live/initrd.img
 }
 EOF
@@ -240,6 +251,11 @@ if command -v xorriso >/dev/null 2>&1; then
   case "$listing" in
     *filesystem.squashfs*) log "contenido: live/filesystem.squashfs presente" ;;
     *) die "la ISO no contiene live/filesystem.squashfs" ;;
+  esac
+  disk_info=$(xorriso -indev "$ISO_PATH" -find / -name 'info' -path '/.disk/*' 2>/dev/null || true)
+  case "$disk_info" in
+    *disk/info*) log "contenido: .disk/info presente (casper reconoce el medio)" ;;
+    *) die "la ISO no contiene .disk/info: casper no hallará el live medium" ;;
   esac
   efi=$(xorriso -indev "$ISO_PATH" -find / -name 'bootx64.efi' 2>/dev/null || true)
   case "$efi" in
