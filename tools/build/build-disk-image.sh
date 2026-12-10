@@ -19,8 +19,10 @@ MNT_ROOT="${ORION_WORK}/mnt-root"
 MNT_ESP="${ORION_WORK}/mnt-esp"
 
 cleanup() {
-  # El status de salida del script se captura en la PRIMERA linea del trap: sin
-  # esto el `return 0` final lo pisaba y un fallo salia con rc=0 (falso verde).
+  # Propagacion explicita del status: bash ya conserva el status previo a traves
+  # de un trap EXIT (un `return 0` NO lo pisa), pero el trap corre comandos
+  # (umount/losetup/restore_dirty) y capturar $? en la PRIMERA linea + `exit "$rc"`
+  # deja la intencion a la vista y no depende de esa sutileza.
   rc=$?
   set +e
   mountpoint -q "${MNT_ROOT}/boot/efi" && umount "${MNT_ROOT}/boot/efi"

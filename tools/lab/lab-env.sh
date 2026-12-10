@@ -119,7 +119,7 @@ done
 [ -n "$VARS" ] || info "OVMF_VARS no encontrado (se puede arrancar sin NVRAM persistente)"
 
 sec "toolchain de construccion"
-for t in mmdebstrap debootstrap sgdisk mkfs.vfat mkfs.ext4 grub-mkstandalone parted losetup rsync; do
+for t in mmdebstrap debootstrap sgdisk mkfs.vfat mkfs.ext4 grub-mkstandalone parted losetup; do
     if command -v "$t" >/dev/null 2>&1; then ok "$t"; else miss "$t"; fi
 done
 

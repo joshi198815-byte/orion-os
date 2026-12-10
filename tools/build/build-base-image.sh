@@ -9,7 +9,7 @@ set -euo pipefail
 . "$(dirname "$0")/lib/common.sh"
 
 require_root "$@"
-require_cmd mmdebstrap dpkg-divert sed rsync
+require_cmd mmdebstrap dpkg-divert sed
 
 CONFIG_DIR="${ORION_ROOT_DIR}/platform/system-base/config"
 
