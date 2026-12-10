@@ -305,16 +305,37 @@ con regla udev (`/dev/kvm` a 0666) y el script **verifica que QEMU pueda usarlo*
 construir nada, para no gastar 30 minutos en emulación pura y reportar el fallo como si fuera
 del sistema. En este host no hay KVM funcional y WSL2 se cae bajo QEMU/loop (ver H2).
 
-Guardas contra el falso verde, con contrato en `tests/unit/test_ci_iso_workflow.py` (25 tests):
-- El runner llega sin `build/` (gitignored): se construye `build-base-image.sh` → `.img` → `build-iso.sh`
-  → `.iso`, elevando con `sudo -n` porque `build-iso.sh` llama `require_root`.
+### Defecto propio encontrado y corregido al revisar el job
+
+La primera versión de `iso-boot.sh` asumía que `build-base-image.sh` deja un `.img`. **No lo hace**:
+su salida documentada es `build/work/rootfs` (`build-base-image.sh:4`), y `build-iso.sh` sin
+`--from-rootfs` autodetecta un `.img` que en un checkout limpio no existe
+(`build-iso.sh:74`: `die "no hay .img en build/out*"`). Con esa cadena el job habría muerto siempre con
+"no dejó ningún .img". Cadena correcta:
+
+```
+build-base-image.sh            -> ${ORION_WORK}/rootfs   (rootfs, no imagen)
+build-iso.sh --from-rootfs ... -> ${ORION_OUT}/*.iso
+```
+
+La ruta del rootfs se **pregunta** a `lib/common.sh` en vez de repetir la fórmula, para que no
+divergja si cambia.
+
+Segundo defecto: `e2e-iso.sh:66` degradaba a TCG en silencio cuando KVM no servía. En laboratorio
+tiene sentido; en CI convierte un runner sin virtualización en un timeout de 20 minutos que parece un
+fallo del sistema. Ahora `e2e-iso.sh` respeta `ORION_REQUIRE_KVM=1` y **muere con motivo** en vez de
+degradar, y `iso-boot.sh` lo exporta. La sonda funcional de KVM queda en un solo lugar
+(`kvm_usable()` del E2E, `rc=124` sobre `qemu -accel kvm -S`); `iso-boot.sh` sólo verifica que
+`/dev/kvm` exista y sea legible, que es el error que produce el runner.
+
+Guardas contra el falso verde, con contrato en `tests/unit/test_ci_iso_workflow.py` (30 tests):
+- El runner llega sin `build/` (gitignored): se recorre la cadena rootfs → ISO elevando con `sudo -n`,
+  porque `build-base-image.sh` y `build-iso.sh` llaman `require_root`.
 - Rechaza la ISO si pesa < 10 MiB (un `xorriso` que muere deja un `.iso` de pocos KB).
 - Exige el veredicto del E2E (`RESULTADO: PASS`), no sólo su `rc=0`.
 - Prohíbe `|| true` / `continue-on-error` en el paso de arranque.
-- Falla con mensaje explícito si no hay KVM o si QEMU no puede inicializarlo, y valida
-  *antes* que existan `qemu-system-x86_64`, `xorriso` y `stat` (sin qemu la sonda de KVM
-  "pasaría" con un `No such file or directory` que ningún patrón matchea).
-- Orden barato→caro: argumentos incoherentes y `--iso` inexistente fallan sin gastar sonda ni build.
+- Falla con mensaje explícito si no hay `/dev/kvm` legible, y en modo estricto si KVM no acelera.
+- Orden barato→caro: argumentos incoherentes y `--iso` inexistente fallan sin gastar build.
 - `set -euo pipefail` de punta a punta (el preflight no puede tragarse fallos).
 - Sube `build/ci-evidence/` (build + boot por firmware + summary) con `if: always()`.
 

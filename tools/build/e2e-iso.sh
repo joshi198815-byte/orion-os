@@ -62,6 +62,12 @@ kvm_usable() {
 if [ "$ACCEL" = "kvm" ]; then
   if kvm_usable; then
     log "aceleración: KVM funcional"
+  elif [ "${ORION_REQUIRE_KVM:-0}" = "1" ]; then
+    # Modo estricto para CI. En un host de laboratorio tiene sentido caer a TCG
+    # (arranca igual, tarda más), pero en CI eso convierte un runner sin virt en
+    # un timeout de 20 minutos que parece un fallo del sistema. Si se exige KVM,
+    # se falla acá y se dice por qué.
+    die "ORION_REQUIRE_KVM=1 y KVM no es usable (nested virt off): se niega a arrancar en TCG"
   else
     log "AVISO: KVM no usable en este host (nested virt off); se usa TCG (más lento)"
     ACCEL="tcg"

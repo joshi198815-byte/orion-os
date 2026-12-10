@@ -115,15 +115,18 @@ class TestScriptFallaHonestamente(unittest.TestCase):
 
     def test_exige_kvm_antes_de_construir(self):
         pos_kvm = self.code.find("/dev/kvm")
-        pos_build = self.code.find("build-iso.sh >")
+        pos_build = self.code.find("build-iso.sh --from-rootfs")
         self.assertNotEqual(pos_kvm, -1, "no verifica /dev/kvm")
         self.assertNotEqual(pos_build, -1, "no construye la ISO")
         self.assertLess(pos_kvm, pos_build,
                         "construye primero y descubre la falta de KVM después")
 
-    def test_falla_si_kvm_no_acelera(self):
-        self.assertIn("failed to initialize KVM", self.code)
-        self.assertIn("-accel kvm", self.code)
+    def test_el_modo_estricto_vive_en_el_e2e(self):
+        """La sonda funcional de KVM está en e2e-iso.sh, no duplicada acá."""
+        e2e = code_only(read(E2E))
+        self.assertIn("kvm_usable", e2e)
+        self.assertIn("ORION_REQUIRE_KVM", e2e)
+        self.assertIn("se niega a arrancar en TCG", e2e)
 
     def test_rechaza_iso_diminuta(self):
         # Un xorriso que muere a mitad deja un .iso de pocos KB: arrancarlo y
@@ -151,28 +154,51 @@ class TestScriptFallaHonestamente(unittest.TestCase):
         self.assertIn("set -euo pipefail", self.code)
         self.assertNotIn("set +e", self.code, "no puede apagar errexit a mitad del script")
 
-    def test_construye_imagen_antes_de_la_iso(self):
-        """Un checkout limpio no tiene .img (build/ está gitignored)."""
+    def test_construye_desde_rootfs_no_desde_img(self):
+        """`build-base-image.sh` deja un rootfs, NO un `.img`.
+
+        La primera versión de este script asumía que dejaba un `.img` y después
+        exigía uno: el job habría muerto siempre con "no dejó ningún .img".
+        La cadena real es rootfs → `build-iso.sh --from-rootfs`.
+        """
         self.assertIn("build-base-image.sh", self.code)
-        self.assertIn("*.img", self.code)
+        self.assertIn("--from-rootfs", self.code)
         self.assertLess(
             self.code.find("build-base-image.sh"),
-            self.code.find("build-iso.sh >"),
-            "llama build-iso.sh sin haber generado el .img",
+            self.code.find("build-iso.sh --from-rootfs"),
+            "llama build-iso.sh sin haber generado el rootfs",
         )
+        # Sin --from-rootfs, build-iso.sh autodetecta un .img que no existe.
+        self.assertIn('build-iso.sh --from-rootfs "$ROOTFS"', self.code)
+
+    def test_rootfs_se_pregunta_a_common_sh(self):
+        """La ruta del rootfs la define lib/common.sh: no se repite la fórmula."""
+        self.assertIn("source tools/build/lib/common.sh", self.code)
+        self.assertIn('"$ORION_ROOTFS"', self.code)
+        self.assertNotIn("build/work/rootfs", self.code,
+                         "ruta de rootfs hardcodeada: puede divergir de common.sh")
 
     def test_eleva_privilegios_para_el_build(self):
         # build-iso.sh llama require_root y muere sin root.
         self.assertIn("sudo -n", self.code)
-        self.assertIn('$SUDO bash tools/build/build-iso.sh', self.code)
+        self.assertIn("$SUDO bash tools/build/build-iso.sh", self.code)
 
-    def test_herramientas_antes_de_la_sonda_de_kvm(self):
-        # Sin qemu, el probe devuelve "No such file" y no matchea ningún patrón:
-        # loguearía "KVM OK" sin haber probado nada.
+    def test_exige_kvm_en_modo_estricto(self):
+        """El E2E cae a TCG en silencio; en CI eso es un timeout, no un PASS."""
+        self.assertIn("export ORION_REQUIRE_KVM=1", self.code)
+        # La sonda funcional vive en e2e-iso.sh: acá no se duplica.
+        self.assertNotIn("KVM_CHECK=", self.code,
+                         "sonda de KVM duplicada: puede divergir de kvm_usable()")
+
+    def test_verifica_que_existe_kvm_legible(self):
+        self.assertIn("[ -e /dev/kvm ]", self.code)
+        self.assertIn("[ -r /dev/kvm ]", self.code)
+
+    def test_herramientas_antes_de_construir(self):
         self.assertLess(
             self.code.find("for cmd in qemu-system-x86_64"),
-            self.code.find("KVM_CHECK="),
-            "sonda KVM antes de verificar que qemu existe",
+            self.code.find("build-iso.sh"),
+            "usa qemu/xorriso antes de verificar que existen",
         )
 
     def test_no_hay_and_and_que_aborte_con_errexit(self):
@@ -188,6 +214,23 @@ class TestE2EISOSigueExigiendoLogin(unittest.TestCase):
 
     def test_falla_con_exit_1(self):
         self.assertIn("exit 1", code_only(read(E2E)))
+
+    def test_sondea_kvm_de_verdad_y_no_solo_el_nodo(self):
+        # /dev/kvm puede existir y no funcionar (WSL2 sin nested virt).
+        code = code_only(read(E2E))
+        self.assertIn("kvm_usable()", code)
+        self.assertIn("-accel kvm", code)
+
+    def test_modo_estricto_no_cae_a_tcg(self):
+        """Con ORION_REQUIRE_KVM=1 debe morir, no degradar a TCG."""
+        code = code_only(read(E2E))
+        pos = code.find('ORION_REQUIRE_KVM:-0')
+        self.assertNotEqual(pos, -1, "el E2E no conoce el modo estricto del CI")
+        bloque = code[pos:pos + 700]
+        self.assertIn("die", bloque, "en modo estricto no falla: cae a TCG")
+        # El fallback a TCG queda en la rama else, después del die estricto.
+        self.assertIn('ACCEL="tcg"', bloque,
+                      "se perdió el fallback a TCG para hosts de laboratorio")
 
 
 if __name__ == "__main__":

@@ -6,10 +6,12 @@
 # que es el mismo E2E que se corre a mano: si el de CI y el local divergen, el de
 # CI no prueba nada.
 #
-# Un runner de GitHub llega vacío: `build/` está en .gitignore, así que NO hay
-# `.img` previo y `build-iso.sh` no tiene de qué sacar el rootfs. El orden real es
-# `build-base-image.sh` (genera el .img) → `build-iso.sh` (genera la .iso). Los dos
-# exigen root, de ahí la elevación explícita.
+# Cadena de construcción (importa: la primera versión de este script asumía que
+# `build-base-image.sh` dejaba un `.img`, y no lo hace):
+#   build-base-image.sh  -> rootfs completo (${ORION_WORK}/rootfs), NO un .img
+#   build-iso.sh --from-rootfs <ese rootfs> -> .iso en ${ORION_OUT}
+# Los dos exigen root. `build/` está en .gitignore, así que en un runner limpio no
+# hay nada preconstruido: hay que recorrer la cadena entera.
 #
 # Uso:
 #   tools/ci/iso-boot.sh                      # construye y arranca bios+uefi
@@ -26,6 +28,11 @@ ONLY=""
 SKIP_BUILD=0
 BOOT_TIMEOUT="${ORION_CI_BOOT_TIMEOUT:-300}"
 EVIDENCE_DIR="${ORION_CI_EVIDENCE:-build/ci-evidence}"
+MIN_ISO_BYTES=10485760  # 10 MiB
+
+# El E2E cae a TCG si KVM no sirve; en CI eso es un timeout disfrazado de fallo
+# del sistema. Modo estricto: `e2e-iso.sh` falla con motivo si no hay KVM real.
+export ORION_REQUIRE_KVM=1
 
 log()  { printf '[iso-boot] %s\n' "$*"; }
 die()  { printf '[iso-boot] ERROR: %s\n' "$*" >&2; exit 1; }
@@ -37,7 +44,7 @@ while [ $# -gt 0 ]; do
     --only)        ONLY="${2:?}"; shift 2 ;;
     --timeout)     BOOT_TIMEOUT="${2:?}"; shift 2 ;;
     --skip-build)  SKIP_BUILD=1; shift ;;
-    -h|--help)     sed -n '2,25p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    -h|--help)     sed -n '2,24p' "${BASH_SOURCE[0]}"; exit 0 ;;
     *)             die "argumento desconocido: $1" ;;
   esac
 done
@@ -49,51 +56,47 @@ esac
 
 mkdir -p "$EVIDENCE_DIR"
 
-# ------------------------------------------- 0. validaciones baratas primero
-# Un argumento incoherente tiene que fallar sin gastar una sonda de QEMU ni una
-# construcción de 20 minutos.
+# ------------------------------------------- 1. validaciones baratas primero
+# Un argumento incoherente o una ISO que no existe tienen que fallar sin gastar
+# una construcción de 20 minutos.
 if [ "$SKIP_BUILD" -eq 1 ] && [ -z "$ISO" ]; then
   die "--skip-build requiere --iso"
 fi
-if [ -n "$ISO" ]; then
-  [ -f "$ISO" ] || die "la ISO indicada no existe: $ISO"
-  ISO_BYTES=$(stat -c %s "$ISO")
+check_iso() {
+  local path=$1
+  [ -f "$path" ] || die "la ISO indicada no existe: $path"
+  local bytes
+  bytes=$(stat -c %s "$path")
   # Un xorriso que muere a mitad deja un .iso de pocos KB: arrancarlo y reportar
   # PASS sería un falso verde.
-  [ "$ISO_BYTES" -gt 10485760 ] \
-    || die "la ISO pesa ${ISO_BYTES} bytes: demasiado poco para ser un live real"
-  log "ISO: $ISO ($((ISO_BYTES / 1048576)) MiB)"
+  [ "$bytes" -gt "$MIN_ISO_BYTES" ] \
+    || die "la ISO pesa ${bytes} bytes: demasiado poco para ser un live real"
+  printf '%s' "$bytes"
+}
+ISO_BYTES=""
+if [ -n "$ISO" ]; then
+  ISO_BYTES=$(check_iso "$ISO")
+  log "ISO dada: $ISO ($((ISO_BYTES / 1048576)) MiB)"
 fi
 
-# ------------------------------------------------------- 1. herramientas
-# Antes de cualquier sonda: si falta qemu, el probe de KVM "pasaría" con un
-# "No such file or directory" que ningún patrón matchea y cantaría KVM OK.
+# ------------------------------------------------------- 2. herramientas
+# Antes de nada: sin qemu no hay arranque y sin xorriso no hay ISO.
 for cmd in qemu-system-x86_64 xorriso stat; do
   command -v "$cmd" >/dev/null 2>&1 || die "falta $cmd en el runner"
 done
 
-# ---------------------------------------------------------------- 1. KVM real
-# No se simula: si no hay aceleración, el arranque a emulación pura no llega a
-# init dentro del timeout y el job quedaría en rojo por el entorno, no por el
-# sistema. Falla acá, con el motivo.
+# El chequeo funcional de KVM lo hace `e2e-iso.sh` con su propia `kvm_usable()`
+# (rc=124 sobre `qemu -accel kvm -S`), en modo estricto. Duplicar la sonda acá
+# sólo crearía dos criterios que pueden divergir; lo que sí se verifica es que el
+# nodo exista y sea legible, porque ese es el error que produce el runner.
 [ -e /dev/kvm ] || die "no existe /dev/kvm: el runner no tiene virtualización anidada habilitada"
 [ -r /dev/kvm ] || die "/dev/kvm existe pero no es legible: falta el paso de permisos del workflow"
-KVM_CHECK=$(timeout 10 qemu-system-x86_64 -accel kvm -display none -nodefaults \
-  -no-user-config -machine q35 -cpu host -m 128 -S -qmp stdio \
-  <<< '{"execute":"qmp_capabilities"}' 2>&1 || true)
-if grep -qE 'Could not access KVM kernel module|KVM not supported|failed to initialize KVM' \
-   <<<"$KVM_CHECK"; then
-  die "QEMU no puede usar KVM aunque /dev/kvm existe: $(head -n1 <<<"$KVM_CHECK")"
-fi
-log "KVM OK"
+log "/dev/kvm presente y legible"
 
-# ------------------------------------------------------------ 3. ISO a construir
+# ------------------------------------------------------------ 3. construir
 if [ -z "$ISO" ]; then
   [ -f tools/build/build-iso.sh ] || die "no existe tools/build/build-iso.sh"
 
-  # `build-iso.sh` exige root y un rootfs de origen. En un checkout limpio no hay
-  # ni imagen ni rootfs (build/ está gitignored), así que se construye primero el
-  # .img con build-base-image.sh y después la ISO a partir de él.
   SUDO=""
   if [ "$(id -u)" -ne 0 ]; then
     command -v sudo >/dev/null 2>&1 || die "hace falta root o sudo para construir la ISO"
@@ -101,22 +104,28 @@ if [ -z "$ISO" ]; then
     SUDO="sudo -n"
   fi
 
-  if ! compgen -G 'build/out*/*.img' >/dev/null 2>&1; then
-    [ -f tools/build/build-base-image.sh ] || die "no hay .img y falta tools/build/build-base-image.sh"
-    log "no hay .img en build/out*: construyendo la imagen base (log: ${EVIDENCE_DIR}/build-base.log)"
+  # build-iso.sh sin `--from-rootfs` autodetecta un `.img`; en un checkout limpio
+  # no hay ninguno y muere ("no hay .img en build/out*"). El rootfs lo produce
+  # build-base-image.sh, y su ruta la define lib/common.sh: se pregunta en vez de
+  # repetir la fórmula acá, para no divergir si cambia.
+  ROOTFS=$($SUDO bash -c 'source tools/build/lib/common.sh; printf "%s" "$ORION_ROOTFS"')
+  if [ -d "$ROOTFS" ]; then
+    log "reusando rootfs existente: $ROOTFS"
+  else
+    [ -f tools/build/build-base-image.sh ] || die "no existe tools/build/build-base-image.sh"
+    log "construyendo el rootfs base (log: ${EVIDENCE_DIR}/build-base.log)"
     if ! $SUDO bash tools/build/build-base-image.sh >"${EVIDENCE_DIR}/build-base.log" 2>&1; then
       tail -n 40 "${EVIDENCE_DIR}/build-base.log" >&2 || true
       die "build-base-image.sh falló; log en ${EVIDENCE_DIR}/build-base.log"
     fi
-    compgen -G 'build/out*/*.img' >/dev/null 2>&1 \
-      || die "build-base-image.sh terminó rc=0 pero no dejó ningún .img en build/out*"
-    log "imagen base construida: $(compgen -G 'build/out*/*.img' | head -n1)"
-  else
-    log "reusando imagen existente: $(compgen -G 'build/out*/*.img' | head -n1)"
+    [ -d "$ROOTFS" ] \
+      || die "build-base-image.sh terminó rc=0 pero no dejó el rootfs en $ROOTFS"
+    log "rootfs base listo: $ROOTFS"
   fi
 
-  log "construyendo la ISO (log: ${EVIDENCE_DIR}/build-iso.log)"
-  if ! $SUDO bash tools/build/build-iso.sh >"${EVIDENCE_DIR}/build-iso.log" 2>&1; then
+  log "construyendo la ISO desde el rootfs (log: ${EVIDENCE_DIR}/build-iso.log)"
+  if ! $SUDO bash tools/build/build-iso.sh --from-rootfs "$ROOTFS" \
+       >"${EVIDENCE_DIR}/build-iso.log" 2>&1; then
     tail -n 40 "${EVIDENCE_DIR}/build-iso.log" >&2 || true
     die "la construcción de la ISO falló (rc!=0); log en ${EVIDENCE_DIR}/build-iso.log"
   fi
@@ -128,16 +137,12 @@ if [ -z "$ISO" ]; then
   fi
 
   ISO=$(compgen -G 'build/out*/*.iso' | sort | tail -n1 || true)
+  [ -n "$ISO" ] || die "no encontré ninguna ISO en build/out* tras construirla"
+  ISO_BYTES=$(check_iso "$ISO")
+  log "ISO: $ISO ($((ISO_BYTES / 1048576)) MiB)"
 fi
 
-[ -n "$ISO" ] || die "no encontré ninguna ISO en build/out*"
-# La ISO recién construida se revalida acá: el bloque barato sólo cubre --iso.
-[ -f "$ISO" ] || die "la ISO indicada no existe: $ISO"
-ISO_BYTES=$(stat -c %s "$ISO")
-[ "$ISO_BYTES" -gt 10485760 ] \
-  || die "la ISO pesa ${ISO_BYTES} bytes: demasiado poco para ser un live real"
-
-# --------------------------------------------------------- 4. Arranque real
+# --------------------------------------------------------- 4. arranque real
 FW_LIST="bios uefi"
 if [ -n "$ONLY" ]; then
   FW_LIST="$ONLY"
@@ -163,11 +168,12 @@ for fw in $FW_LIST; do
   fi
 done
 
-# ------------------------------------------------------------- 5. Veredicto
+# ------------------------------------------------------------- 5. veredicto
 {
   echo "ISO=${ISO}"
   echo "ISO_BYTES=${ISO_BYTES}"
   echo "TIMEOUT_S=${BOOT_TIMEOUT}"
+  echo "KVM=strict"
   for line in "${RESULTS[@]}"; do echo "RESULTADO ${line}"; done
   if [ "$rc_total" -eq 0 ]; then echo "ISO_BOOT=PASS"; else echo "ISO_BOOT=FAIL"; fi
 } | tee "${EVIDENCE_DIR}/summary.txt"
