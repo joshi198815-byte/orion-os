@@ -61,6 +61,13 @@ check "fondo 1920x1080 instalado"     exists  "$R/usr/share/orion/assets/wallpap
 check "conteo de assets registrado"   conf_has "$R/etc/orion/graphical-install.conf" ORION_GRAPHICAL_ASSETS
 check "publicador de ventanas del Dock" exists "$R/usr/share/orion/kwin/orion-windows/contents/code/main.js"
 check "metadata del publicador"        exists "$R/usr/share/orion/kwin/orion-windows/metadata.json"
+# La ruta que KWin REALMENTE escanea ($XDG_DATA_DIRS/kwin/scripts) no es la
+# misma que la copia propia de arriba: sin esta el shell puede cargar el
+# publicador, pero KWin nunca lo ejecuta por [Plugins]. Se verifican las dos
+# porque la imagen de runtime del lab se construyo sin ellas y el tracker
+# quedo vacio (P7, 2026-12-10: chips pintados, 0 eventos opened).
+check "publicador en ruta de KWin"     exists "$R/usr/share/kwin/scripts/orion-windows/contents/code/main.js"
+check "metadata en ruta de KWin"       exists "$R/usr/share/kwin/scripts/orion-windows/metadata.json"
 
 # Todo asset declarado en el mapa debe existir en el rootfs (sin excepciones).
 if [ -f "$ASSET_MAP" ]; then
