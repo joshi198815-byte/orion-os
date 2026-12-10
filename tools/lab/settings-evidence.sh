@@ -213,12 +213,17 @@ shoot() {
     if [ -n "$best" ]; then
         python3 "$REPO/tools/lab/ppm2png.py" "$best" "$png" 2>&1 | sed 's/^/   /'
         say "   captura de esta corrida: $png ($(stat -c%s "$png" 2>/dev/null || echo 0) bytes)"
-        if grep -qa 'SETTINGS_PROBE' "$WORK/serial-c.log" 2>/dev/null; then
+        # La marca NO_SESSION tambien contiene la cadena SETTINGS_PROBE (linea 59
+        # de este script), asi que `grep SETTINGS_PROBE` promovia la captura de
+        # consola 640x480 sobre la evidencia valida. Medido: corrida del
+        # 2026-12-10T23:29Z dejo `M docs/evidence/.../frame-settings.png`.
+        # Solo se promueve con el veredicto que prueba que el panel se abrio.
+        if grep -qa 'SETTINGS_PROBE VERDICT=PANEL_ABIERTO' "$WORK/serial-c.log" 2>/dev/null; then
             mkdir -p "$EV"
             cp -f "$png" "$EV/frame-settings.png"
             say "   evidencia visual promovida: $EV/frame-settings.png"
         else
-            say "   NO se promueve a $EV: el guest no emitio SETTINGS_PROBE"
+            say "   NO se promueve a $EV: el guest no emitio SETTINGS_PROBE VERDICT=PANEL_ABIERTO"
         fi
     else
         say "   AVISO: ninguna toma funciono"

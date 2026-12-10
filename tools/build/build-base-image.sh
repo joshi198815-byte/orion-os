@@ -361,6 +361,20 @@ else
   log "aviso: polkit ausente en el rootfs; sin regla de timedated/hostnamed (Settings usara la politica de serie)"
 fi
 
+# --- PAM de la sesion grafica (P7) -------------------------------------------
+# `orion-session@.service` usa `PAMName=orion-session`; si el archivo no existe
+# en el rootfs, systemd no abre la sesion PAM y la unidad falla antes del exec
+# (el guest queda en `orion login:` y toda evidencia in-guest da NO_SESSION).
+# El build no lo genera: se declara en el repo y se instala aca.
+step "pam (sesion grafica orion-session)"
+if [ -d "${ORION_ROOTFS}/etc/pam.d" ]; then
+  install -m 0644 "${ORION_ROOT_DIR}/platform/system-base/config/pam.d/orion-session" \
+      "${ORION_ROOTFS}/etc/pam.d/orion-session"
+  log "pam: /etc/pam.d/orion-session instalado ($(wc -l < "${ORION_ROOTFS}/etc/pam.d/orion-session") lineas)"
+else
+  log "aviso: sin /etc/pam.d en el rootfs; orion-session@ no podra abrir sesion PAM"
+fi
+
 # --- seguridad: firewall, sysctl, sshd (T12) ---------------------------------
 # T12 audita el guest con `tools/lab/guest-t12-security-baseline.sh`. Para que la
 # auditoria tenga algo que verificar, la configuracion DECLARADA del repo

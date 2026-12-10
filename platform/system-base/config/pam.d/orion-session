@@ -1,0 +1,22 @@
+# ORION OS - PAM de la sesion grafica propia.
+#
+# `orion-session@.service` declara `PAMName=orion-session`. Sin este archivo
+# systemd no puede abrir la sesion PAM y la unidad muere antes de exec:
+# pam_start devuelve PAM_SYSTEM_ERR ("cannot open pam config"). Medido en la
+# imagen `build/out/*.img`: el guest nunca llega a sesion grafica y el serial
+# termina en `orion login:` (ver docs/roadmap/SETTINGS-EVIDENCE-2026-12-10.md).
+#
+# La sesion no se autentica por contrasena: la lanza systemd como unidad de
+# sistema con `User=%i`, ya autenticado por el arranque. Por eso `auth` es
+# pam_permit y no pam_unix: pedir credenciales aca deja la unidad colgada.
+#
+# `session optional pam_systemd.so` es obligatorio: registra la sesion en el
+# asiento (seat0) y aplica el BPF de dispositivos de logind. Sin el, kwin
+# recibe EPERM al abrir /dev/dri/card0 aunque el nodo sea crw-rw---- root:video
+# (mismo sintoma documentado en orion-session@.service).
+auth       required   pam_permit.so
+account    required   pam_permit.so
+password   required   pam_deny.so
+session    required   pam_limits.so
+session    optional   pam_systemd.so
+session    required   pam_env.so
