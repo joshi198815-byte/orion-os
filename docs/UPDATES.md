@@ -130,6 +130,23 @@ RC_UEFI=0
 **H1: CERRADO** — misma ISO arranca en BIOS legacy y en UEFI, con evidencia en
 `build/out/*.iso.boot-{bios,uefi}.log` y el resumen en `.jarvis/logs/iso-e2e.log`.
 
+### Cierre sobre la ISO del build (2026-12-10 12:14–12:17)
+`.jarvis/scripts/h1-cierre.sh` (build → `sha256sum -c` → e2e bios → e2e uefi; salida completa en
+`docs/evidence/phase-h1/H1-cierre.txt`):
+```
+orion-os-0.1.0-amd64.iso: OK            # sha256sum -c
+[12:14:14] contenido: .disk/info presente (casper reconoce el medio)
+[12:14:18] sha256: cea039be390086e617ebdc529811af3688ef1362eaae6515f2cb0605aa03c45c
+[12:16:10] RESULTADO: PASS firmware=bios iso=orion-os-0.1.0-amd64.iso  EXIT_bios=0
+[12:17:37] RESULTADO: PASS firmware=uefi iso=orion-os-0.1.0-amd64.iso  EXIT_uefi=0
+RESULTADO GLOBAL: PASS
+```
+Consolas in-guest: `docs/evidence/phase-h1/H1-boot-{bios,uefi}.console` (ambas con
+`Ubuntu 26.04 LTS orion ttyS0` + `orion login:`).
+Defecto del validador del propio build, corregido: `xorriso -find / -name info -path '/.disk/*'`
+devuelve vacío aunque el archivo exista → el build se auto-rechazaba una ISO correcta. Ahora busca
+por nombre y filtra el prefijo en la salida, y además reporta `.disk/casper-uuid-generic`.
+
 ### Repro sin rebuild (20 s)
 `.jarvis/scripts/iso-repack.sh` re-empaqueta la ISO desde `/var/tmp/orion-live/iso-stage` y extrae el
 `grub.cfg` del heredoc de `build-iso.sh` con `sed` — una sola fuente de verdad para la cmdline.

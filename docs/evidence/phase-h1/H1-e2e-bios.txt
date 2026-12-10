@@ -1,0 +1,12 @@
+=== e2e bios 2026-12-10T11:56:44-06:00 iso=/var/tmp/orion-out/orion-os-fix.iso timeout=200
+[11:56:44] AVISO: KVM no usable en este host (nested virt off); se usa TCG (más lento)
+[11:56:44] firmware: BIOS legacy (SeaBIOS por defecto)
+[11:56:44] arrancando (accel=tcg, timeout=200s) → /var/tmp/orion-out/orion-os-fix.iso.boot-bios.log
+[12:00:04] qemu terminó con rc=124 (esperado 124)
+[12:00:04] PASS kernel_arrancó
+[12:00:04] PASS initramfs_ok
+[12:00:04] PASS init_llegó
+[12:00:04] PASS boot_errors (sin panic ni fallo de montaje de raíz)
+
+RESULTADO: PASS firmware=bios iso=orion-os-fix.iso log=/var/tmp/orion-out/orion-os-fix.iso.boot-bios.log
+EXIT=0

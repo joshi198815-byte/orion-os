@@ -252,10 +252,18 @@ if command -v xorriso >/dev/null 2>&1; then
     *filesystem.squashfs*) log "contenido: live/filesystem.squashfs presente" ;;
     *) die "la ISO no contiene live/filesystem.squashfs" ;;
   esac
-  disk_info=$(xorriso -indev "$ISO_PATH" -find / -name 'info' -path '/.disk/*' 2>/dev/null || true)
+  # xorriso -find no combina -name con -path (probado: devuelve vacío aunque el
+  # archivo exista, y así el build se auto-rechazaba). Se busca por nombre y se
+  # filtra el prefijo /.disk/ en la salida.
+  disk_info=$(xorriso -indev "$ISO_PATH" -find / -name 'info' 2>/dev/null | grep -F "'/.disk/info'" || true)
   case "$disk_info" in
     *disk/info*) log "contenido: .disk/info presente (casper reconoce el medio)" ;;
     *) die "la ISO no contiene .disk/info: casper no hallará el live medium" ;;
+  esac
+  disk_uuid=$(xorriso -indev "$ISO_PATH" -find / -name 'casper-uuid-generic' 2>/dev/null || true)
+  case "$disk_uuid" in
+    *casper-uuid-generic*) log "contenido: .disk/casper-uuid-generic presente" ;;
+    *) log "AVISO: sin .disk/casper-uuid-generic; casper lo genera igual" ;;
   esac
   efi=$(xorriso -indev "$ISO_PATH" -find / -name 'bootx64.efi' 2>/dev/null || true)
   case "$efi" in
