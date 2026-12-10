@@ -1,5 +1,7 @@
 #include "windowtracker.h"
 
+#include <QDebug>
+
 #include <QJsonValue>
 
 namespace {
@@ -236,6 +238,13 @@ void WindowTracker::handleOpened(const WindowInfo &info)
 {
     ++m_events;
     applyWindow(info);
+    // Diagnostico in-guest: el serial es la unica salida del guest en el lab, asi
+    // que cada evento se anuncia ahi. Es por eventos (no sondeo) y lo consume
+    // tools/lab/p7-taskbar-prove.sh para probar que la taskbar pinta ventanas
+    // reales y no pixeles accidentales.
+    qInfo().noquote() << "ORION_TRACKER event=opened id=" + info.id
+                             + " appId=" + info.appId + " title=" + info.title
+                             + " count=" + QString::number(int(m_windows.size()));
 }
 
 void WindowTracker::handleChanged(const WindowInfo &info)
@@ -256,6 +265,8 @@ void WindowTracker::handleClosed(const QString &id)
     beginRemoveRows(QModelIndex(), row, row);
     m_windows.removeAt(row);
     endRemoveRows();
+    qInfo().noquote() << "ORION_TRACKER event=closed id=" + id
+                             + " count=" + QString::number(int(m_windows.size()));
     if (wasActive)
         emit activeChanged();
     emit changed();
@@ -292,9 +303,11 @@ void WindowTracker::handleAvailability(bool available, const QString &reason)
             m_lastError.clear();
             emit lastErrorChanged();
         }
+        qInfo().noquote() << "ORION_TRACKER event=available backend=" + backendName();
         emit changed();
         return;
     }
+    qInfo().noquote() << "ORION_TRACKER event=unavailable reason=" + reason;
     markUnavailable(reason);
 }
 

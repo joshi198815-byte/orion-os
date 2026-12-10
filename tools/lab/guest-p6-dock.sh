@@ -114,6 +114,28 @@ echo "-- GetAll tras abrir ventanas (intento $i) --"
 printf '%s\n' "${STATE:-<vacio>}" | sed 's/^/  /' | head -60
 echo "tracker_count=${COUNT:-<vacio>}"
 mark windows_tracked
+# El shell anuncia cada evento del tracker con qInfo (`ORION_TRACKER ...`) y eso
+# cae en el journal de la sesion; el serial es la unica salida que ve el host,
+# asi que se copia ahi con prefijo P7TRACK. Sin esto la evidencia pixel no se
+# puede cruzar con el modelo real.
+echo "-- rastro del tracker (log del shell) --"
+# El orion-shell corre en la sesion del usuario y su stdout va a
+# $XDG_STATE_HOME/orion/*.log (desktop/session/orion-session:17-18), no al
+# journal del sistema: journalctl como root no lo ve. Se busca el archivo real.
+TRACE=""
+for f in /home/*/.local/state/orion/*.log /root/.local/state/orion/*.log; do
+    [ -f "$f" ] || continue
+    HIT=$(grep -a 'ORION_TRACKER' "$f" 2>/dev/null | tail -12)
+    [ -n "$HIT" ] && TRACE="$HIT"
+done
+[ -z "$TRACE" ] && TRACE=$(journalctl -b --no-pager -o cat 2>/dev/null | grep -a 'ORION_TRACKER' | tail -12)
+if [ -n "$TRACE" ]; then
+    printf '%s\n' "$TRACE" | while IFS= read -r line; do
+        printf 'P7TRACK %s\n' "$line" >/dev/ttyS0 2>/dev/null || true
+    done
+else
+    printf 'P7TRACK none\n' >/dev/ttyS0 2>/dev/null || true
+fi
 
 # --- 4. ciclo de activacion entre las dos ventanas -----------------------
 # API publica de scripting de KWin 6 (loadScript + start), la que documenta

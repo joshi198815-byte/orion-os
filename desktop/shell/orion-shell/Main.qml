@@ -541,7 +541,9 @@ Item {
         }
 
         Component.onCompleted: {
-            LayerShell.configure(lockWindow, OrionLayerShell.Overlay);
+            // OverlayKeyboard, no Overlay: la pantalla de bloqueo necesita el
+            // teclado reclamado o la contrasena no se puede escribir.
+            LayerShell.configure(lockWindow, OrionLayerShell.OverlayKeyboard);
             lockWindow.show();
             lockWindow.hide();
         }

@@ -136,12 +136,16 @@ class OutputResizeGeometryTest(unittest.TestCase):
     def test_reconfigura_las_cinco_superficies_al_cambiar_el_output(self):
         self.assertIn("function reconfigureSurfaces()", self.main)
         body = self.main.split("function reconfigureSurfaces()", 1)[1].split("\n    }", 1)[0]
+        # Seis superficies: la del toast se sumo despues del primer fix de
+        # geometria, y el lock usa `OverlayKeyboard` (no `Overlay`) porque la
+        # pantalla de bloqueo necesita el teclado para la contrasena.
         for role, window in (
             ("Background", "desktopWindow"),
             ("TopPanel", "topBarWindow"),
             ("DockPanel", "dockWindow"),
             ("Overlay", "overlayWindow"),
-            ("Overlay", "lockWindow"),
+            ("ToastPanel", "toastWindow"),
+            ("OverlayKeyboard", "lockWindow"),
         ):
             self.assertIn(f"LayerShell.configure({window}, OrionLayerShell.{role})", body)
 
@@ -150,6 +154,16 @@ class OutputResizeGeometryTest(unittest.TestCase):
             block = self.main.split(handler + ": {", 1)[1].split("}", 1)[0]
             self.assertIn("Theme.applyOutput", block)
             self.assertIn("reconfigureSurfaces", block)
+
+    def test_lock_reclama_el_teclado_al_mostrarse(self):
+        # Regresion: el lock reaparecia configurado como `Overlay` (sin teclado)
+        # al completarse su componente, aunque el arranque usaba OverlayKeyboard.
+        # Sin el teclado reclamado la contrasena no se puede escribir.
+        block = self.main.split("id: lockWindow", 1)[1].split("Connections", 1)[0]
+        self.assertIn("OrionLayerShell.OverlayKeyboard", block)
+        self.assertNotIn("OrionLayerShell.Overlay)", block)
+        cpp = self.qml_cfg.split("case OverlayKeyboard:", 1)[1].split("case TopPanel:", 1)[0]
+        self.assertIn("kAnchorsFull, -1, true", cpp)
 
     def test_cpp_iguala_el_ancho_al_output_siempre(self):
         # No alcanza con `<= 0`: el ancho debe seguir al output en cada configure,

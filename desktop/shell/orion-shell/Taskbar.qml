@@ -25,6 +25,10 @@ Rectangle {
     readonly property int hiddenCount: Math.max(0, total - visibleCount)
 
     visible: total > 0 && WindowTracker.available
+    // Sin temporizadores ni sondeo: el diagnostico in-guest (el serial es la
+    // unica salida del guest) lo emite el backend C++ en cada cambio de estado
+    // (`ORION_TRACKER` en windowtracker.cpp). Un latido periodico aca
+    // reintroduciria el sondeo que el diseno prohibe.
     implicitHeight: Theme.fontSizeS + Theme.spacingS
     implicitWidth: row.implicitWidth + overflow.implicitWidth
                    + (overflow.visible ? Theme.spacingXs : 0)

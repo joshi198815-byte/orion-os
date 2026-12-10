@@ -1,0 +1,7 @@
+IMG=/var/tmp/orion-lab/runtime/orion-os-test.img
+ROOT_OFFSET=537919488
+ORION_SHELL_SHA_BEFORE=f9dd78e9abdf3aab
+ORION_SHELL_SHA_AFTER=f9dd78e9abdf3aab
+PROBE=si
+UNIT=si
+STAMP=2026-12-10T03:26:08Z

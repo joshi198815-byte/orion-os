@@ -294,11 +294,51 @@ konsole abiertas el Dock muestra dos tiles con punto de actividad
 archivos de marcas se copiaban cortados; la corrección del pipeline (esperar y
 congelar la marca) y la salida literal están en el README de la evidencia.
 
-**Qué falta.** La **taskbar/lista completa de ventanas** (todas las ventanas, no
-solo las apps fijadas) y las acciones asociadas (activar/minimizar/cerrar desde
-el shell). Con el tracker ya operativo eso es trabajo de shell, no un bloqueo de
-protocolo. Si el bus de sesión o el script no cargan, el tracker queda
-`available=false` y el Dock no inventa estado.
+**Qué falta.** Las acciones asociadas (minimizar/cerrar desde el shell); activar
+ya está. `WindowTracker::activateWindow(id)` es lo que usa cada chip.
+
+**Taskbar (entrega 2026-12-09).** La lista completa ya existe:
+`WindowTracker.windows()` (`src/windowtracker.{h,cpp}`) publica una entrada por
+ventana (id, appId, title, active, minimized, desktopId, desktopName) sin agrupar
+ni filtrar fijadas; `Taskbar.qml` la consume en el centro de la Top Bar
+(`centerCluster` junto al indicador de escritorios), con clic →
+`activateWindow(id)`, chip en acento para la ventana activa, tooltips y recorte a
+3 chips (`+N`) en salidas de menos de 900 px. Sin Timer: la fuente sigue siendo
+por eventos del script de KWin. Evidencia automatizada:
+`tests/cpp/test_windowtracker.cpp` (+3 checks de `windows()` →
+`RESULTADO: OK (0 fallo(s))` en `tools/testing/orion-desktop-cpp-tests.sh`),
+`tests/unit/test_taskbar.py` (5 tests) y el smoke QML del build
+(`BUILD_EXIT=0`, `SMOKE=PASS (vivo y con superficies)`).
+
+**Prueba determinista de los chips (2026-12-10).** La corrida QEMU real
+(`tools/lab/p7-taskbar-prove.sh`, imagen `runtime/orion-os-test.img`,
+`virtio-vga 1280x800`) abre kate + konsole por la sonda y graba un frame real:
+el **Dock pinta las 2 ventanas** (`docs/evidence/desktop-mvp/p7-taskbar/frame-taskbar.png`),
+lo que prueba de punta a punta el camino KWin → D-Bus → `WindowTracker` → QML.
+La Top Bar, en cambio, salió `chips=0` en esa corrida
+(`TASKBAR_CERTEZA=PARCIAL` en `veredicto.txt`): el frame se toma antes de que la
+barra repinte, así que **la evidencia visual de los chips no se sostiene con un
+único frame del guest**.
+
+Por eso la prueba de los chips quedó como pipeline propio, determinista y
+repetible sin compositor: `orion-shell --simulate-windows N`
+(`src/main.cpp`) instala un `WindowBackend` que emite **los mismos eventos** que
+el backend de D-Bus (`availabilityChanged` + `windowOpened` por ventana), y
+`tools/testing/t7-taskbar-sim.sh` lo corre bajo `xvfb-run`, graba la Top Bar con
+`grabWindow()` y mide chips con `tools/lab/taskbar-activity.py`.
+Resultado real: **`T7_TASKBAR_SIM=PASS chips=5 ventanas=4`** con los 4 títulos
+visibles y el activo en acento (`docs/evidence/desktop-mvp/p7-taskbar/sim-top-bar.png`).
+Contrato cubierto por `tests/unit/test_taskbar_sim.py` (10 tests).
+
+**Corregido de paso (regresiones reales que la suite destapó):**
+`Main.qml` reconfiguraba la pantalla de bloqueo como `Overlay` al completarse,
+pero el arranque la registra como `OverlayKeyboard` (rol que reclama el teclado):
+sin teclado no se puede escribir la contraseña. Queda fijado en
+`tests/unit/test_layer_surface.py` (`test_lock_reclama_el_teclado_al_mostrarse`)
+y `tests/unit/test_desktop_mvp.py`, que además ahora exige las **6** superficies
+layer-shell reales (faltaba el toast). El diagnóstico in-guest del tracker se
+muda de un `Timer` en QML —que violaba el contrato de no-sondeo— al backend:
+`qInfo ORION_TRACKER event=opened|closed|available|unavailable`.
 
 ## 7. Escritorios virtuales — IMPLEMENTADO (entrega 2026-12-02, P5)
 
@@ -663,12 +703,14 @@ que el aspecto dependa de si el host trae `plasma-integration`. Evidencia:
 
 ## Bloqueos declarados (con causa)
 
-1. **Taskbar / lista completa de ventanas** — el shell ya tiene fuente de datos
-   real (§6: script de KWin por D-Bus, medido in-guest), pero enumerar *todas*
-   las ventanas (no sólo las apps fijadas) y operarlas desde el shell sigue
-   pendiente: es trabajo de shell sobre `WindowTracker`, no un bloqueo de
-   protocolo. El bloqueo anterior («scripting de KWin no implementada») quedó
-   refutado por el commit `5ca9b44` y por la captura de T1.
+1. **Taskbar / lista completa de ventanas** — **resuelto en código el 2026-12-09**:
+   `WindowTracker.windows()` expone una entrada por ventana y `Taskbar.qml` la
+   pinta en el centro de la Top Bar, con activación por id
+   (`activateWindow`), chip en acento para la ventana activa y recorte `+N` en
+   salidas angostas. Verificado con `test_windowtracker.cpp` (3 checks nuevos),
+   `test_taskbar.py` (5 tests) y el smoke QML del build. Queda como deuda menor:
+   minimizar/cerrar desde el chip y la captura in-guest de los chips con
+   ventanas reales (el Dock ya tiene la suya de T1).
 2. **Brillo real en el laboratorio** — el control y los binarios están
    (`brightnessctl` + regla udev `90-orion-backlight.rules`, que pasa el nodo al
    grupo `video`), pero QEMU no expone `/sys/class/backlight/*`: no hay nodo que

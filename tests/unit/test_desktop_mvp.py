@@ -73,7 +73,11 @@ class ShellSurfacesTest(unittest.TestCase):
 
     def test_lock_surface_is_layer_shell_overlay(self):
         self.assertIn("ORION Lock Screen", self.main)
-        self.assertIn("LayerShell.configure(lockWindow, OrionLayerShell.Overlay)", self.main)
+        # `OverlayKeyboard` (rol 5) = overlay a pantalla completa con el teclado
+        # reclamado; `Overlay` pelado deja la contrasena sin poder escribirse.
+        self.assertIn("LayerShell.configure(lockWindow, OrionLayerShell.OverlayKeyboard)",
+                      self.main)
+        self.assertNotIn("LayerShell.configure(lockWindow, OrionLayerShell.Overlay)", self.main)
 
     def test_quick_settings_and_notifications_wired_to_topbar(self):
         self.assertIn("onQuickSettingsRequested", self.main)

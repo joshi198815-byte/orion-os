@@ -192,6 +192,64 @@ int runControlCommand(int argc, char *argv[])
 
 } // namespace
 
+namespace {
+
+// Backend de diagnostico: reproduce los eventos del compositor sin KWin.
+// Solo se instala con `--simulate-windows N` (pensado para --screenshot).
+// La firma es la misma interfaz que usa el backend real de D-Bus, asi que lo
+// que se prueba aca es el camino de datos real del modelo, no un atajo.
+class SimulatedBackend : public WindowBackend
+{
+public:
+    explicit SimulatedBackend(int count) : m_count(count) {}
+
+    QString name() const override { return QStringLiteral("simulado"); }
+
+    bool subscribe(const Sink &sink) override
+    {
+        m_sink = sink;
+        return true;
+    }
+
+    bool activate(const QString &id, QString *error) override
+    {
+        Q_UNUSED(id)
+        if (error)
+            *error = QStringLiteral("backend simulado: sin compositor");
+        return false;
+    }
+
+    void emitWindows()
+    {
+        if (!m_sink.availabilityChanged || !m_sink.windowOpened)
+            return;
+        m_sink.availabilityChanged(true, QString());
+        static const char *const kApps[3][2] = {
+            {"org.kde.kate", "kate"},
+            {"org.kde.konsole", "konsole"},
+            {"org.kde.dolphin", "dolphin"},
+        };
+        for (int i = 0; i < m_count; ++i) {
+            WindowInfo info;
+            info.id = QStringLiteral("sim-%1").arg(i + 1);
+            const int slot = i % 3;
+            info.appId = QString::fromLatin1(kApps[slot][0]);
+            info.title = QStringLiteral("%1 — ventana %2")
+                             .arg(QString::fromLatin1(kApps[slot][1]))
+                             .arg(i + 1);
+            info.active = (i == m_count - 1);
+            info.pid = 4000 + i;
+            m_sink.windowOpened(info);
+        }
+    }
+
+private:
+    int m_count = 0;
+    Sink m_sink;
+};
+
+} // namespace
+
 int main(int argc, char *argv[])
 {
     if (const int controlExit = runControlCommand(argc, argv); controlExit >= 0)
@@ -217,6 +275,19 @@ int main(int argc, char *argv[])
     for (int i = 1; i + 1 < argc; ++i) {
         if (std::strcmp(argv[i], "--screenshot") == 0) {
             screenshotDir = QString::fromLocal8Bit(argv[i + 1]);
+            break;
+        }
+    }
+
+    // `--simulate-windows N`: alimenta el tracker con N ventanas sinteticas.
+    // Existe para poder probar la taskbar en un host sin compositor (modo
+    // --screenshot + xvfb-run). No es un sondeo: el backend simulado emite
+    // exactamente los mismos eventos que el de D-Bus en el guest
+    // (availabilityChanged + windowOpened).
+    int simulatedWindows = 0;
+    for (int i = 1; i + 1 < argc; ++i) {
+        if (std::strcmp(argv[i], "--simulate-windows") == 0) {
+            simulatedWindows = QByteArray(argv[i + 1]).toInt();
             break;
         }
     }
@@ -266,8 +337,19 @@ int main(int argc, char *argv[])
     // partir de ahi todo llega por eventos del compositor, sin sondeo.
     KWinWindowsBackend windowBackend;
     WindowTracker windows;
-    windows.setBackend(&windowBackend);
-    {
+    // Un solo dueño del tracker: con `--simulate-windows` el backend simulado
+    // sustituye al de D-Bus en vez de reemplazarlo despues. Llamar setBackend()
+    // dos veces con un backend en el stack haria que el tracker libere memoria
+    // que no le pertenece.
+    SimulatedBackend *simulatedBackend = nullptr;
+    if (simulatedWindows > 0) {
+        simulatedBackend = new SimulatedBackend(simulatedWindows);
+        windows.setBackend(simulatedBackend);
+        diag("ventanas: backend simulado (%d ventanas)\n", simulatedWindows);
+    } else {
+        windows.setBackend(&windowBackend);
+    }
+    if (!simulatedBackend) {
         QString windowError;
         if (!windowBackend.startPublisher(&windowError)) {
             diag("ventanas: %s\n", windowError.toUtf8().constData());
@@ -353,6 +435,12 @@ int main(int argc, char *argv[])
                                                             : QStringLiteral("sin helper PAM")),
                            1, 15000);
     });
+
+    if (simulatedBackend) {
+        // 1.2 s: el QML ya esta cargado (la primera captura del modo
+        // --screenshot se toma a los 1.5 s) y aun no se disparo.
+        QTimer::singleShot(1200, &app, [simulatedBackend]() { simulatedBackend->emitWindows(); });
+    }
 
     if (!screenshotDir.isEmpty()) {
         QDir().mkpath(screenshotDir);
