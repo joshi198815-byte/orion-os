@@ -1,0 +1,162 @@
+# ORION OS — Registro de actualizaciones
+
+Documento único de estado. **Regla:** una entrada solo se escribe cuando el hito tiene una prueba
+ejecutada en esta máquina, con el comando y su salida al lado. Lo que no se midió no entra.
+
+Formato: `## <HITO> — <título>` · `Estado: CERRADO | EN CURSO | BLOQUEADO` · `Evidencia` · `Cambios`.
+
+---
+
+## Sondeo de entorno — CERRADO (2026-12-10)
+- `.jarvis/scripts/probe-env.cmd` → WSL2 Ubuntu-26.04, kernel 6.18.58.1, 8 cores, 11 GB RAM,
+  954 GB libres en `/`.
+- Toolchain: `qemu-system-x86_64`, `mmdebstrap`, `debootstrap`, `parted`, `sgdisk`, `mkfs.vfat`,
+  `mkfs.ext4`, `rsync`, `xorriso`, `grub-mkstandalone`, `python3` → 11/11 FOUND.
+- Añadidos en esta sesión (necesarios para ISO): `grub-pc-bin`, `grub-efi-amd64-bin`, `mtools`,
+  `xorriso`, `squashfs-tools` → `dpkg-query` = `install ok installed` para los cinco.
+- **KVM NO es funcional** en este host aunque `/dev/kvm` exista: `qemu -accel kvm` responde
+  `Could not access KVM kernel module: No such device` (virtualización anidada apagada).
+  Todo e2e corre en **TCG**. `e2e-iso.sh` ahora lo detecta probando QEMU de verdad, no por permisos.
+
+## Correcciones a auditorías previas (medidas hoy)
+- `tools/build/e2e-install.sh` **ya** hace verificación post-instalación y segundo arranque
+  (`:158` verify-installed-system; `:177-240` boot QEMU con kernel/firewall/AppArmor/panic).
+  La auditoría 2026-12-09 lo daba por incompleto: **faltaba la corrida con evidencia, no el script**.
+- `build/out*` contenía solo `.img`: **no existía ninguna `.iso`** (confirmado con `dir /b`).
+  Desde hoy existe (H1).
+
+---
+
+## H0.1 — Suite unitaria · CERRADO
+Estado: CERRADO
+Evidencia: `wsl bash -lc "cd '/mnt/c/ORION OS' && python3 -m unittest discover tests"`
+→ `Ran 472 tests in 136.518s` · `OK (skipped=6)` · exit 0.
+Nota: la auditoría de 2026-12-10 registraba `410 tests (skipped=10)`. Hoy son **472/6**: hay 62 tests
+más y 4 skips menos. Baseline actualizado.
+
+## H0.2 — `validate_repo.py` · PENDIENTE
+## H0.3 — `tools/ci/build-shell.sh` (Qt6 + tests/cpp) · PENDIENTE
+## H0.4 — `tools/build/e2e-install.sh` · PENDIENTE
+
+---
+
+## H1 — ISO live híbrida · CERRADO
+Estado: CERRADO (arranque verificado en BIOS legacy y UEFI con `--stop-on-init`)
+
+### Construcción — PASS
+Evidencia (`/tmp/iso-build.log`):
+```
+[10:42:15] file: ISO 9660 CD-ROM filesystem data (DOS/MBR boot sector) 'ORIONOS' (bootable)
+[10:42:15] contenido: live/filesystem.squashfs presente
+[10:42:15] contenido: EFI/boot/bootx64.efi presente
+[10:42:17] ISO: /var/tmp/orion-out/orion-os-0.1.0-amd64.iso (387 MiB)
+RESULTADO: PASS iso=orion-os-0.1.0-amd64.iso bytes=405116928 kernel=7.0.0-14-generic
+```
+Cambios: `tools/build/build-iso.sh` (nuevo). Extrae la partición ORIONROOT del `.img` con
+`losetup --offset` (offset leído de `.layout.txt`), instala `casper` en chroot, regenera el
+initramfs, comprime a squashfs xz y arma la ISO con `grub-mkrescue` (BIOS + UEFI).
+Defectos propios encontrados y corregidos durante el hito:
+1. `for x in $(ls ...)` rompía la ruta por el espacio de `ORION OS` → reemplazado por `while read`.
+2. `losetup` sobre drvfs (`/mnt/c`) → ahora copia a ext4 y verifica tamaño de la copia.
+3. Autodetección pisaba `out-graphical` con `out` → ahora ordena por mtime (`ls -1t`).
+4. `grub.cfg` sin `console=ttyS0`: la consola serie quedaba vacía y ningún e2e podía leer el arranque
+   → añadido `serial --unit=0` + `console=ttyS0,115200`.
+
+### Arranque real (e2e-iso) — EN CURSO / BLOQUEADO PARCIAL
+`tools/build/e2e-iso.sh` (nuevo) arranca la ISO en QEMU con firmware BIOS o UEFI(OVMF), captura la
+consola serie y exige `Linux version`, evidencia de initramfs/casper, init alcanzado y ausencia de
+panic. Falla si no imprime `RESULTADO: PASS`.
+Corregido antes de usarlo: el chequeo `sin_panic '^$'` habría dado **falso verde** (matchea líneas
+vacías) → eliminado y reemplazado por un grep negativo explícito.
+
+**Primer arranque medido (ISO de 10:42, sin `console=ttyS0`) → FAIL legítimo:**
+```
+[10:48:21] qemu terminó con rc=124 (esperado 124)
+[10:48:21] ERROR: la consola serial quedó vacía: la ISO no arrancó
+```
+Causa: el `grub.cfg` generado no incluía `console=ttyS0`, así que ni GRUB ni el kernel escribían a la
+serie y el e2e no tenía nada que leer. **Falso verde evitado**: el script falló en vez de asumir OK.
+Corregido en `build-iso.sh`: `serial --unit=0 --speed=115200` +
+`terminal_output console serial` + `console=ttyS0,115200` en la cmdline.
+
+**Rebuild con la consola serie — EN CURSO al cerrar el turno.** Bloqueantes encontrados y corregidos
+en el camino (cada uno medido):
+1. `losetup` sobre drvfs → copia a ext4 con verificación de tamaño de la copia.
+2. `for x in $(ls …)` rompía la ruta por el espacio de `ORION OS` → `while read`.
+3. Autodetección elegía `build/out` en vez de `out-graphical` → ahora `ls -1t` (más reciente primero).
+4. `apt-get install casper` dentro del chroot se colgaba en un `postinst` que llama a systemd
+   → añadidos `policy-rc.d` (`exit 101`) y `mount --bind /run`; verificado: casper se instaló y su
+   hook `/usr/share/initramfs-tools/scripts/casper` (35207 B) está presente en el rootfs live.
+5. **La VM WSL2 suspende el reloj cuando no hay sesión `wsl.exe` activa** (medido: 45 s de tiempo de
+   VM por cada ~8 min reales). El build avanza a cuentagotas entre comandos. Mitigación aplicada:
+   sesión `wsl sleep 3600` en background durante el build.
+
+**Causa raíz del arranque fallido (medida, no supuesta):** `boot=casper` busca el squashfs en
+`casper/filesystem.squashfs`, pero `build-iso.sh` lo deja en `/live/filesystem.squashfs`. Sin
+`live-media-path=/live` casper responde `Unable to find a medium containing a live file system`
+(GRUB y kernel arrancaban bien: el fallo era del mount del live). Corregido en la cmdline.
+
+Dos defectos más del propio validador, encontrados al verlo pasar:
+- `quiet splash` en la cmdline ocultaba `Linux version …`, así que el check `kernel_arrancó` fallaba
+  con un arranque sano. Quitado: en un live de consola la traza del kernel es justamente la evidencia.
+- El check `init_llegó` no contemplaba el prompt `ubuntu login:` del live de consola. Patrón ampliado.
+
+Nuevo `--stop-on-init` en `e2e-iso.sh`: corta qemu al detectar init/login en la consola en vez de
+esperar el timeout completo (en TCG sobre WSL un boot son ~75 s de reloj de VM y mucho más reales).
+
+**Evidencia BIOS:**
+```
+[11:24:30] arrancando (accel=tcg, timeout=240s) → build/out/orion-os-0.1.0-amd64.iso.boot-bios.log
+[11:25:45] init detectado en la consola: cortando qemu
+[11:25:57] qemu terminó con rc=0 (esperado 124)
+[11:25:57] PASS kernel_arrancó
+[11:25:57] PASS initramfs_ok
+[11:25:57] PASS init_llegó
+[11:25:57] PASS boot_errors (sin panic ni fallo de montaje de raíz)
+RESULTADO: PASS firmware=bios iso=orion-os-0.1.0-amd64.iso
+```
+En consola: `casper` monta el squashfs y la sesión llega a `Ubuntu 26.04 LTS ubuntu ttyS0` +
+`ubuntu login:` (con `casper-md5check` y `user@1000` FAILED, que son ruido normal en un live sin
+`md5sum.txt` ni usuario live real).
+
+**Evidencia UEFI:**
+```
+[11:25:57] firmware: UEFI (/usr/share/ovmf/OVMF.fd)
+[11:27:19] init detectado en la consola: cortando qemu
+[11:27:31] PASS kernel_arrancó / initramfs_ok / init_llegó / boot_errors
+RESULTADO: PASS firmware=uefi iso=orion-os-0.1.0-amd64.iso
+RC_UEFI=0
+```
+**H1: CERRADO** — misma ISO arranca en BIOS legacy y en UEFI, con evidencia en
+`build/out/*.iso.boot-{bios,uefi}.log` y el resumen en `.jarvis/logs/iso-e2e.log`.
+
+### Repro sin rebuild (20 s)
+`.jarvis/scripts/iso-repack.sh` re-empaqueta la ISO desde `/var/tmp/orion-live/iso-stage` y extrae el
+`grub.cfg` del heredoc de `build-iso.sh` con `sed` — una sola fuente de verdad para la cmdline.
+
+### Pendiente de H1 que no se tocó
+- La ISO usa `build/out/*.img` (consola, sin Qt/KWin). La imagen con escritorio
+  (`build/out-graphical`, de noviembre) no se usó todavía: H1b = ISO con shell gráfico + e2e de sesión.
+
+## H2 — Instalador sobre disco real con guardas
+Estado: PENDIENTE
+Prueba de cierre: `e2e-install.sh --disk-kind block` PASS + 2 pruebas negativas de guarda.
+
+## H3 — Canal de actualizaciones firmado
+Estado: PENDIENTE
+Prueba de cierre: `orion-hello` 1.0 → 1.1 desde repo propio + firma ajena rechazada.
+
+## H4 — Firma de artefactos
+Estado: PENDIENTE
+
+## H5 — CI que construye y arranca la ISO
+Estado: PENDIENTE
+
+## H6 — Honestidad del pitch (README/ARQUITECTURA)
+Estado: PENDIENTE
+
+## H7 — Servicios de uso diario (red, energía, panel)
+Estado: PENDIENTE
+
+## H8 — Perfiles AI y Server
+Estado: PENDIENTE
