@@ -77,7 +77,7 @@ Leyenda: **[REAL]** implementado y con lógica real · **[ESQUELETO]** existe y 
 `.github/workflows/ci.yml` (42 L) corre **sólo** `validate_repo.py` + `unittest discover tests`
 + chequeo de artefactos. **No compila** el shell C++, **no ejecuta** `tests/cpp/`, **no construye**
 la imagen, **no corre** QEMU. Los 53 archivos del shell y 60 scripts de build podrían estar rotos
-y el CI seguiría verde. → El "verde" de esta sesión no dice nada del shell.
+
 
 ### S1 — Los 410 tests Python son de contrato, no de comportamiento
 Verifican que un `.qml`/script **contiene** un texto/regex (p. ej. `test_taskbar.py` exige
@@ -164,7 +164,7 @@ funciona— sin resolver ninguno de los huecos reales (que son de alcance, no de
 **Reordenar hacia un "Desktop beta instalable", en este orden:**
 
 1. **CI honesto**: job Linux que compile `orion-shell` (qmake/cmake + Qt6/KWin dev), corra
-   `tests/cpp/` y `build-base-image.sh` en contenedor; veredicto en cada PR. *(cierra S1)*
+
 2. **ISO live** con Calamares o instalador propio, arrancable desde USB, instalable a disco real. *(cierra bloqueador #1)*
 3. **Pilar de actualizaciones + repo de paquetes** (apt propio o repo firmado + `orion-update`). *(cierra #9/#10)*
 4. **Endurecer la sesión**: eliminar el fallback a fbcon a 1 min; DM minimal o autologin robusto. *(cierra S3)*
@@ -187,7 +187,7 @@ en un equipo y se actualiza" — que es la primera definición defendible de "pr
 - Bug: `src/sessionmanager.cpp:29` (EUID/UID por env).
 - Build: `tools/build/{build,build-base-image,build-disk-image,e2e-install}.sh`.
 - Instalador: `installer/orion-install.sh` (157 L).
-- CI: `.github/workflows/ci.yml` (42 L).
+
 - Vacíos: `ai/*`, `server/`, `packaging/`, `desktop/{compositor,themes,applications}/`,
   `services/{networking,power,updates}/`, `tests/{integration,system}/`, `platform/{kernel,boot}/`.
 - Artefactos basura: `$M`, `$LOG`, `.tmp_log.txt`, `.tmp_test.txt`, `.tmp_v.txt`.

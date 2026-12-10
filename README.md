@@ -19,7 +19,7 @@ imagen de disco GPT/UEFI (`tools/build/build-disk-image.sh`) con rootfs Ubuntu r
 
 Lo que **no** existe: ORIÓN AI (`ai/`), perfil Server (`server/`), compositor y kernel propios,
 ISO *live* arrancable desde USB, empaquetado DEB/ISO, canal de actualizaciones y repositorio de
-paquetes. El CI valida estructura y tests Python, **no compila el shell**. Diagnóstico completo y
+
 recomendaciones en [la auditoría end-to-end](docs/audit/AUDITORIA-END-TO-END.md).
 
 ## Estructura
