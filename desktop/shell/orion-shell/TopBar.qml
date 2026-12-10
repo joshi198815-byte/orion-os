@@ -61,9 +61,20 @@ Rectangle {
         }
     }
 
-    WorkspaceIndicator {
-        id: workspaces
+    Row {
+        id: centerCluster
         anchors.centerIn: parent
+        spacing: Theme.spacingS
+
+        WorkspaceIndicator {
+            id: workspaces
+            anchors.verticalCenter: parent.verticalCenter
+        }
+
+        Taskbar {
+            id: taskbar
+            anchors.verticalCenter: parent.verticalCenter
+        }
     }
 
     Row {

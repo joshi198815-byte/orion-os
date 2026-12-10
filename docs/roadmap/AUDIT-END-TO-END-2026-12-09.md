@@ -125,11 +125,19 @@ Dos defectos reales, medidos:
    Regresiones cubiertas: `tests/unit/test_overlay_surface.py` (6 tests, sin
    QEMU) → `Ran 6 tests`, `OK`.
 
-Lo que **sí** queda probado con esto: el backend de Configuración lee las
-fuentes reales del guest (arriba), el shell vive, el dock y la barra componen, y
-la sonda/colector dejan la evidencia en el repo
-(`SETTINGS_COLLECT=OK`). Lo que **no** queda probado es el panel en pantalla:
-eso es bug abierto, no evidencia que falte.
+Lo que queda probado con esto: el backend de Configuración lee las fuentes
+reales del guest (arriba), el shell vive, el dock y la barra componen, y la
+sonda/colector dejan la evidencia en el repo (`SETTINGS_COLLECT=OK`).
+
+**El panel en pantalla también quedó probado** (corrida in-guest
+`2026-12-09T22:04:39Z`, `docs/evidence/desktop-mvp/settings/in-guest/`):
+`SETTINGS_VERDICT=PANEL_ABIERTO` con `frame-settings.png` (29.905 B) mostrando
+«Configuración», «orion · linux 7.0.0-14-generic · NTP activo», «Nombre del
+equipo: orion», «Hora y zona horaria: Etc/UTC», «418 zonas en el catálogo»,
+«Sincronizar hora por NTP: activo en timedatectl» y «Reloj en formato 24 h:
+18:45». El defecto 2 (overlay layer-shell con anclajes `0` y `keyboard=1` que
+KWin no componía) quedó cerrado por `fix(shell): panel de Configuración visible
+en overlay layer-shell`, no por la sonda.
 
 ### Estado del canal de control (corregido en esta pasada)
 
@@ -145,8 +153,9 @@ eso es bug abierto, no evidencia que falte.
 - Verificado: `cmake --build` → `[100%] Built target orion-shell` (exit 0) y
   `python -m unittest tests.unit.test_t2_session_wiring` → `Ran 13 tests`, `OK`.
 
-Queda abierto el defecto 2 (el `SettingsPanel` no se pinta con el comando ya
-entregado): ver `docs/evidence/desktop-mvp/settings/in-guest/`.
+El defecto 2 (`SettingsPanel` sin pintar) quedó **cerrado y medido** en la misma
+corrida: `SETTINGS_VERDICT=PANEL_ABIERTO` con el panel dibujado sobre la barra y
+el dock reales (`docs/evidence/desktop-mvp/settings/in-guest/verdict.txt`).
 
 ## 2. Lo que YA es real (camino hasta el sistema + evidencia)
 

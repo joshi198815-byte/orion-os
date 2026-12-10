@@ -74,6 +74,7 @@ qt_add_qml_module(orion-shell
         Theme.qml
         TopBar.qml
         Dock.qml
+    Taskbar.qml
         Launcher.qml
         OrionPanel.qml
         SessionMenu.qml

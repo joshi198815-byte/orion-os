@@ -172,6 +172,23 @@ int main(int argc, char *argv[])
     check(tracker.activeAppId() == QLatin1String("org.kde.dolphin"),
           "activeAppId sigue a la ventana activa");
 
+    // Taskbar: lista PLANA, una entrada por ventana (no agrupada por app).
+    const QVariantList flat = tracker.windows();
+    check(flat.size() == 3, "windows(): una entrada por ventana, sin agrupar");
+    bool sawActiveTitle = false;
+    bool sawFirstId = false;
+    for (const QVariant &entry : flat) {
+        const QVariantMap map = entry.toMap();
+        if (map.value(QStringLiteral("id")).toString() == QLatin1String("w1")) {
+            sawFirstId = true;
+            sawActiveTitle = map.value(QStringLiteral("title")).toString()
+                                 == QLatin1String("Inicio")
+                             && map.value(QStringLiteral("active")).toBool();
+        }
+    }
+    check(sawFirstId, "windows(): cada entrada lleva su id de ventana");
+    check(sawActiveTitle, "windows(): expone titulo y estado activo por ventana");
+
     // Duplicado: mismo id no crea fila nueva y actualiza el titulo.
     backend.open(makeWindow(QStringLiteral("w2"), QStringLiteral("org.kde.dolphin"),
                             QStringLiteral("Descargas (2)")));

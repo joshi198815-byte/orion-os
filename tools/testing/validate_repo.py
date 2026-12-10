@@ -295,6 +295,33 @@ def check_tests(root: Path) -> Check:
     return check
 
 
+def check_adr_guard(root: Path) -> Check:
+    """ADR-0007 y su guard de display-manager (sin bash, sin QEMU)."""
+    check = Check("ADR/guard display-manager")
+    adr = root / "docs/decisions/ADR-0007-display-manager.md"
+    build = root / "tools/build/build-base-image.sh"
+    probe = root / "tools/testing/check-dm-guard.sh"
+    if not adr.is_file():
+        check.fail("falta docs/decisions/ADR-0007-display-manager.md")
+    elif "orion-graphical.target" not in adr.read_text(encoding="utf-8", errors="replace"):
+        check.fail("ADR-0007 no documenta el modelo orion-graphical.target")
+    else:
+        check.ok("ADR-0007 presente y con el modelo de arranque declarado")
+    if not build.is_file():
+        check.fail("falta tools/build/build-base-image.sh")
+    else:
+        text = build.read_text(encoding="utf-8", errors="replace")
+        if "DM_ABSENT=SI" not in text or "/etc/systemd/system/display-manager.service" not in text:
+            check.fail("build-base-image.sh perdió el guard DM_ABSENT (ADR-0007)")
+        else:
+            check.ok("guard DM_ABSENT en el build")
+    if not probe.is_file():
+        check.fail("falta tools/testing/check-dm-guard.sh")
+    else:
+        check.ok("prueba del guard versionada")
+    return check
+
+
 def run_unittest(root: Path) -> Check:
     check = Check("unittest")
     import subprocess
@@ -342,6 +369,7 @@ def main(argv: list[str] | None = None) -> int:
         check_secrets(root, Path(__file__).resolve()),
         check_version(root),
         check_tests(root),
+        check_adr_guard(root),
     ]
     if not args.no_tests:
         checks.append(run_unittest(root))

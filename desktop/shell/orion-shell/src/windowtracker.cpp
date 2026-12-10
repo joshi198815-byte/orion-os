@@ -443,6 +443,24 @@ bool WindowTracker::activateApp(const QStringList &appIds)
     return activateWindow(m_windows.at(targetRow).id);
 }
 
+QVariantList WindowTracker::windows() const
+{
+    QVariantList list;
+    list.reserve(m_windows.size());
+    for (const WindowInfo &info : m_windows) {
+        QVariantMap entry;
+        entry.insert(QStringLiteral("id"), info.id);
+        entry.insert(QStringLiteral("appId"), info.appId);
+        entry.insert(QStringLiteral("title"), info.title);
+        entry.insert(QStringLiteral("active"), info.active);
+        entry.insert(QStringLiteral("minimized"), info.minimized);
+        entry.insert(QStringLiteral("desktopId"), info.desktopId);
+        entry.insert(QStringLiteral("desktopName"), info.desktopName);
+        list.append(entry);
+    }
+    return list;
+}
+
 QVariantList WindowTracker::groupedApps(bool onlyUnpinned) const
 {
     QVariantList list;

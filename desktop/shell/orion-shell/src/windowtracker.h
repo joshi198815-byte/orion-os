@@ -89,6 +89,9 @@ class WindowTracker : public QAbstractListModel
     // app_id de la ventana activa; vacio si no hay ninguna.
     Q_PROPERTY(QString activeAppId READ activeAppId NOTIFY activeChanged)
     Q_PROPERTY(QString activeTitle READ activeTitle NOTIFY activeChanged)
+    // Todas las ventanas del compositor, una entrada por ventana. Es la fuente
+    // de la taskbar: el Dock agrupa por app, esto no.
+    Q_PROPERTY(QVariantList windows READ windows NOTIFY changed)
     // Avisos recibidos del compositor. Sirve para auditar que no se sondea.
     Q_PROPERTY(int events READ events NOTIFY changed)
     // Apps en ejecucion que NO estan fijadas al dock: {appId, title, count,
@@ -130,6 +133,9 @@ public:
     QString activeTitle() const;
     int events() const { return m_events; }
     QVariantList unpinnedApps() const;
+    // Lista plana de ventanas (id, appId, title, active, minimized, desktop).
+    // A diferencia de unpinnedApps, no agrupa por app ni filtra las fijadas.
+    QVariantList windows() const;
     QStringList excludedApps() const { return m_excluded; }
     void setExcludedApps(const QStringList &appIds);
 
