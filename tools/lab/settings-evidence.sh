@@ -67,6 +67,22 @@ emit "NTP=$(timedatectl show -p NTP --value 2>&1)"
 emit "LOCALTIME=$(readlink -f /etc/localtime 2>&1)"
 emit "ZONETAB=$(grep -vc '^#' /usr/share/zoneinfo/zone.tab 2>/dev/null || echo 0)"
 emit "BACKLIGHT=$(ls /sys/class/backlight 2>/dev/null | tr '\n' ' ')"
+# Servicios del sistema (PARTE 2): el panel pinta lo que publica SystemServices.
+# Se registra la MISMA fuente que lee el backend (nmcli / wpctl / sysfs) para
+# poder contrastar la captura contra el host, no contra lo que el QML supone.
+emit "NET_TOOL=$(command -v nmcli 2>/dev/null || echo ausente)"
+emit "NET_STATE=$(LC_ALL=C nmcli -t -f STATE general 2>&1 | head -1)"
+emit "NET_DEV=$(LC_ALL=C nmcli -t -f DEVICE,STATE,CONNECTION device status 2>&1 \
+    | awk -F: '$2==\"connected\"{print $1\"/\"$3; exit}')"
+emit "NET_IPV4=$(LC_ALL=C nmcli -t -f IP4.ADDRESS device show 2>&1 \
+    | awk -F: 'NF>1{print $2; exit}')"
+emit "NET_CONNECTIVITY=$(LC_ALL=C nmcli networking connectivity check 2>&1 | head -1)"
+emit "AUDIO_TOOL=$(command -v wpctl 2>/dev/null || command -v pactl 2>/dev/null || echo ausente)"
+emit "AUDIO_VOL=$(runuser -u orion -- env XDG_RUNTIME_DIR=/run/user/1000 \
+    wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>&1 | head -1)"
+emit "POWER_SUPPLY=$(ls /sys/class/power_supply 2>/dev/null | tr '\n' ' ')"
+emit "DEFAULT_SINK=$(runuser -u orion -- env XDG_RUNTIME_DIR=/run/user/1000 \
+    wpctl inspect @DEFAULT_AUDIO_SINK@ 2>&1 | grep -m1 node.description | cut -d'\"' -f2)"
 # Apertura por el canal de control real del shell (socket en XDG_RUNTIME_DIR).
 # Apertura por el canal de control real del shell. El socket lo publica el
 # shell al arrancar: si la sonda lo intenta antes, `sendCommand` falla con

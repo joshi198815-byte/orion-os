@@ -317,9 +317,9 @@ OrionSurface {
             }
             OrionMenuRow {
                 width: parent.width
-                label: qsTr("Desactivar la red (nmcli networking off)")
+                label: qsTr("Desactivar la red")
                 detail: SystemServices.networkState.tool
-                enabled: SystemServices.networkState.tool === "nmcli"
+                enabled: SystemServices.networkState.tool !== ""
                 onActivated: SystemServices.setNetworkEnabled(false)
             }
 
