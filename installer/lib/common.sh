@@ -157,7 +157,13 @@ attach_part() {
   # la instalación. Resolvemos a absoluta acá y fallamos con un mensaje útil.
   img=$(realpath -e -- "$img" 2>/dev/null) || img=
   [ -n "$img" ] || die "no pude resolver la imagen de disco (ruta relativa con cwd inválido): $1"
-  [ -f "$img" ] || die "la imagen de disco desapareció antes del losetup: $img"
+  # El destino puede ser un archivo de imagen (--disk foo.img) o un dispositivo
+  # de bloque ya asociado (E2E con --disk-kind loop → /dev/loopN). Con `[ -f ]`
+  # el caso bloque moría con "la imagen de disco desapareció antes del losetup",
+  # que era falso: el loop existía y `[ -f ]` da NO sobre un nodo de bloque.
+  # Medido en la corrida E2E del 2026-12-10 (losetup 1/3, 2/3 y 3/3 fallidos).
+  [ -f "$img" ] || [ -b "$img" ] \
+    || die "el destino no es ni una imagen de disco ni un dispositivo de bloque: ${img}"
   first=$(part_start "$idx" "$img"); last=$(part_last "$idx" "$img")
   [ -n "$first" ] && [ -n "$last" ] || die "no pude leer la geometría de la partición ${idx} en ${img}"
   off=$(( first * 512 )); len=$(( (last - first + 1) * 512 ))

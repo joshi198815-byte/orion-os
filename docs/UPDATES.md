@@ -229,10 +229,29 @@ python3 -m unittest tests.unit.test_install_guards_and_disk_kind -v  →  Ran 19
 `.jarvis/scripts/e2e-bg.sh` ahora escribe su log en ext4 (`/var/tmp/orion-e2e-run.log`) y lo copia al
 repo al terminar: en la corrida anterior drvfs se cayó a mitad de camino y la evidencia desapareció.
 
-Estado: EN CURSO (guardas CERRADO; E2E loop verificado en instalación, verificación y arranque)
-Cierre pendiente: repetir `e2e-bg.sh --disk-kind loop` con el chequeo corregido y obtener
-`E2E_RESULT=PASS`. **Bloqueado**: la instancia WSL quedó colgada (`Wsl/Service/WSAETIMEDOUT`) tras la
-corrida, con loops huérfanos; hace falta `wsl --shutdown` para liberarla.
+Estado: BLOQUEADO (guardas CERRADO; 3 defectos del instalador corregidos y con contrato)
+Cierre pendiente: `mount(2)` devuelve ENOENT dentro del E2E aunque el device y el punto de montaje
+existen (`diag: target=[drwxr-xr-x] dev=[brw-r--r-- 7,1] block=si`). El mismo orden (disco 6 GiB →
+GPT → loops con offset → `mkfs.vfat` ESP → `mkfs.ext4` raíz → `mount`) monta sin error fuera del E2E
+(`.jarvis/scripts/h2-order-exp.sh`: `MOUNT_ROOT_OK` / `MOUNT_ESP_OK`), así que no es el instalador ni
+el tamaño. Sólo se reproduce bajo el E2E, y cada corrida deja el servicio WSL en
+`Wsl/Service/E_UNEXPECTED`. Próximo paso: correr el E2E en un host con KVM (o sin la capa WSL) antes
+de seguir tocando código a ciegas.
+
+Defectos corregidos en este hito (cada uno con test en
+`tests/unit/test_install_guards_and_disk_kind.py`, 25 tests, `Ran 25 tests ... OK`):
+1. `guard_target`: el chequeo del "sistema en uso" era código muerto (`then :`).
+2. `orion-install.sh`: la guarda de comodines quedaba después de `realpath` (inalcanzable).
+3. `attach_part`: exigía archivo regular y rechazaba `/dev/loopN` con un mensaje falso
+   ("la imagen de disco desapareció"), medido con `-f=NO -e=SI -b=SI`.
+4. `mount_dev`: recrea el punto de montaje si desapareció, y `mount_target` registra el diagnóstico
+   device/target para que un ENOENT no quede sin distinguir.
+5. El E2E ya no hereda un cwd sobre drvfs (`cd /`), causa de los `getcwd: cannot access parent
+   directories` que acompañaban al rc=127 histórico.
+
+E2E `file` del 2026-12-10T18:38 (antes de los fixes 3-5): PASS en instalación, verificación
+(`PASS=15 FAIL=0`) y segundo arranque hasta `orion login:`; único FAIL, el check de `systemd[1]`, que
+exigía el banner que `quiet` no imprime — corregido y con contrato.
 
 ## H3 — Canal de actualizaciones firmado
 Estado: PENDIENTE

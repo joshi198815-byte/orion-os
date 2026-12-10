@@ -66,10 +66,45 @@ esac
 y el loop se libera en el trap. `.jarvis/scripts/e2e-bg.sh` acepta `--payload` y `--disk-kind` y corre
 desde un espejo en ext4, porque sobre drvfs el instalador se cae con rc=127.
 
-Contrato estático: `tests/unit/test_install_guards_and_disk_kind.py` (19 tests, `unittest`). Falla si el
+Contrato estático: `tests/unit/test_install_guards_and_disk_kind.py` (21 tests, `unittest`). Falla si el
 comodín vuelve a quedar después de `realpath`, si reaparece el bloque muerto, si se deja de usar
-`TARGET`, si el E2E de sesión deja de exigir framebuffer o si el chequeo de systemd vuelve a exigir
-solo su banner en ttyS0.
+`TARGET`, si el E2E de sesión deja de exigir framebuffer, si el chequeo de systemd vuelve a exigir
+solo su banner en ttyS0 o si `attach_part` vuelve a rechazar un dispositivo de bloque.
+
+## Defecto 3 — `attach_part` rechazaba `/dev/loopN` como si fuera un archivo perdido
+
+Con `--disk-kind loop` el destino es un dispositivo de bloque, y `attach_part()` comprobaba:
+
+```sh
+[ -f "$img" ] || die "la imagen de disco desapareció antes del losetup: $img"
+```
+
+`[ -f ]` da **NO** sobre un nodo de bloque, así que el instalador abortaba con un mensaje falso
+("la imagen de disco desapareció") cuando el loop existía. Medido con `h2-loop-exp.sh`:
+
+```
+-f=NO (esto es lo que rompía attach_part)   -e=SI   -b=SI
+losetup --find --show --offset 1048576 --sizelimit 33553920 /dev/loop0 → /dev/loop1   (anidado OK)
+mkfs.vfat -F 32 /dev/loop1 → OK
+```
+
+Efecto en el E2E: `ERROR: losetup falló en la ESP` tras tres reintentos, los tres con el mensaje de
+"imagen desaparecida" sobre `/dev/loop0`.
+
+Fix: `[ -f "$img" ] || [ -b "$img" ] || die "el destino no es ni una imagen de disco ni un
+dispositivo de bloque: ${img}"`. Contrato: `TestAttachPartAceptaBloque` (2 tests).
+
+## Límite del entorno: `--disk-kind loop` colapsa WSL2
+
+Aun con el fix, el camino loop no se puede cerrar en este host. El anidamiento loop-sobre-loop
+funciona a nivel kernel, pero al encadenar `parted` + dos `losetup --offset` + `mkfs` + `mount` bajo
+carga, el servicio WSL muere con `Wsl/Service/E_UNEXPECTED`: **3 corridas de 3**, siempre en el mismo
+punto. En la última, `losetup` ya no falla (`/dev/loop2` para la raíz creado) y el que falla es
+`mount()` con `No such file or directory` porque el nodo desapareció junto con el servicio.
+
+Por eso el cierre de H2 se hace por el camino `file`, el que completa las tres fases (instalación,
+verificación post-instalación y segundo arranque). El camino loop queda implementado y probado
+estáticamente, documentado como **no ejecutable en WSL2** hasta correr sobre un host con KVM.
 
 ## E2E `--disk-kind loop`: instalación y verificación PASS, un FAIL que era del chequeo
 

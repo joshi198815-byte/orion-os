@@ -149,6 +149,11 @@ mount_dev() {
   local dev=$1 dir=$2 what=$3 out attempt
   for attempt in 1 2 3; do
     ensure_blkdev "$dev" || die "el nodo ${dev} no existe (${what})"
+    # El ENOENT de mount(2) también aparece cuando el PUNTO DE MONTAJE
+    # desapareció: en WSL2 `/mnt` es donde se cuelgan las unidades de Windows y
+    # se desmonta bajo carga, llevándose el directorio. Recrearlo cuesta nada y
+    # evita abortar por un árbol que se movió debajo.
+    [ -d "$dir" ] || mkdir -p "$dir" 2>/dev/null || true
     if out=$(mount "$dev" "$dir" 2>&1); then
       return 0
     fi
@@ -167,6 +172,10 @@ mount_target() {
   mkdir -p "$MNT_TARGET" || die "no pude crear el punto de montaje ${MNT_TARGET}"
   [ -d "$MNT_TARGET" ] || die "${MNT_TARGET} existe pero no es un directorio: no se puede montar ahí"
   force_unmount "$MNT_TARGET"
+  # Diagnóstico permanente: si mount(2) devuelve ENOENT hay que saber si el que
+  # falta es el punto de montaje o el device. Sin esto el mensaje de util-linux
+  # ("No such file or directory") no distingue entre los dos.
+  log "diag: target=[$(ls -ld "$MNT_TARGET" 2>&1)] dev=[$(ls -l "$LOOP_ROOT" 2>&1)] block=$([ -b "$LOOP_ROOT" ] && echo si || echo no)"
   mount_dev "$LOOP_ROOT" "$MNT_TARGET" "la raíz"
   install -d "${MNT_TARGET}/boot/efi"
   mount_dev "$LOOP_ESP" "${MNT_TARGET}/boot/efi" "la ESP"

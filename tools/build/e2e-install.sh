@@ -151,6 +151,17 @@ case "$REPO_ROOT" in
     ;;
 esac
 export ORION_INSTALL_PASSWORD="orion-e2e-pw"
+# El punto de montaje NO va bajo /mnt: en WSL2 /mnt es donde se cuelgan las
+# unidades de Windows y se desmonta bajo carga, y mount(2) entonces devuelve
+# ENOENT sobre un directorio que existía. En ext4 el árbol no se mueve.
+export MNT_TARGET="${WORK}/mnt-destino"
+mkdir -p "$MNT_TARGET" || report FAIL "mnt_target" "no se pudo crear ${MNT_TARGET}"
+report PASS "mnt_target" "${MNT_TARGET} (ext4, fuera de /mnt)"
+# Ningún hijo debe heredar un cwd sobre drvfs: cuando /mnt/c se desmonta bajo
+# carga, getcwd() falla, los helpers de mount no pueden canonicalizar rutas y el
+# instalador muere con un ENOENT que parece del dispositivo. Medido en la corrida
+# del 2026-12-10T21:03 (`getcwd: cannot access parent directories` ×4).
+cd / || cd /
 inst_args=( --disk "$TARGET" --hostname "$HOSTNAME_E2E" --user "$INSTALL_USER"
             --profile "$PROFILE" --yes --password-env ORION_INSTALL_PASSWORD
             --work-dir "${WORK}/installer" )

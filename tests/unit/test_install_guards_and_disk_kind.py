@@ -96,6 +96,50 @@ class TestBootChecks(unittest.TestCase):
         self.assertIn("login:", code[inicio:fin], "multi-user se omite aunque haya prompt")
 
 
+class TestAttachPartAceptaBloque(unittest.TestCase):
+    """attach_part no puede rechazar un /dev/loopN como si fuera un archivo perdido.
+
+    Con `--disk-kind loop` el destino es un dispositivo de bloque; `[ -f ]` da NO
+    sobre él, y la corrida del 2026-12-10 moría con "la imagen de disco
+    desapareció antes del losetup" aunque el loop existía.
+    """
+
+    def test_acepta_archivo_o_bloque(self):
+        code = code_only(read("installer/lib/common.sh"))
+        self.assertIn('[ -f "$img" ] || [ -b "$img" ]', code,
+                      "attach_part volvió a exigir archivo regular")
+        self.assertNotIn('[ -f "$img" ] || die "la imagen de disco desapareció', code)
+
+    def test_realpath_sigue_comprobado(self):
+        code = code_only(read("installer/lib/common.sh"))
+        self.assertIn("no pude resolver la imagen de disco", code)
+
+
+class TestPuntoDeMontajeFueraDeMnt(unittest.TestCase):
+    """`/mnt` en WSL2 se desmonta bajo carga: mount(2) devuelve ENOENT sobre un
+    directorio que existía (medido en la corrida del 2026-12-10, tres intentos)."""
+
+    def test_e2e_usa_ext4(self):
+        code = code_only(read("tools/build/e2e-install.sh"))
+        self.assertIn('export MNT_TARGET="${WORK}/mnt-destino"', code)
+
+    def test_no_queda_el_default_bajo_mnt(self):
+        code = code_only(read("tools/build/e2e-install.sh"))
+        self.assertIn("report PASS \"mnt_target\"", code)
+
+    def test_mount_dev_recrea_el_dir(self):
+        code = code_only(read("installer/lib/partition.sh"))
+        self.assertIn('[ -d "$dir" ] || mkdir -p "$dir"', code,
+                      "mount_dev volvió a abortar si el punto de montaje desaparece")
+
+    def test_no_hay_cwd_sobre_drvfs(self):
+        """getcwd() falla cuando /mnt/c se desmonta: los hijos no deben heredarlo."""
+        e2e = code_only(read("tools/build/e2e-install.sh"))
+        self.assertIn("cd / || cd /", e2e, "el instalador puede heredar un cwd sobre drvfs")
+        bg = code_only(read(".jarvis/scripts/e2e-bg.sh"))
+        self.assertIn("cd /var/tmp || cd /", bg, "el runner del E2E quedó con cwd en drvfs")
+
+
 class TestGuardTarget(unittest.TestCase):
     """guard_target no puede volver a tener el chequeo que no hacía nada."""
 
