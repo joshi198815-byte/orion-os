@@ -17,6 +17,16 @@ import Orion.Shell
 Button {
     id: control
 
+    // El shell conecta acciones con `onActivated` en todo el arbol QML (paneles,
+    // menus, dock). `Button` de Controls solo expone `clicked`, asi que sin esta
+    // señal SettingsPanel.qml fallaba al cargar con
+    //   Cannot assign to non-existent property "onActivated"
+    // y el panel de ajustes quedaba sin tipo asignable (Main.qml:415). Se declara
+    // aca, en el componente base, para no repetir la traduccion en cada uso.
+    signal activated()
+
+    onClicked: control.activated()
+
     property bool emphasized: false
 
     font.family: Theme.fontFamily

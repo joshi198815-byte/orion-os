@@ -35,6 +35,7 @@
 #endif
 
 #include "applauncher.h"
+#include "assetpaths.h"
 #include "layershell_qml.h"
 #include "lockmanager.h"
 #include "notifications.h"
@@ -391,6 +392,12 @@ int main(int argc, char *argv[])
     qmlRegisterUncreatableType<OrionLayerShell>(
         kShellUri, 1, 0, "OrionLayerShell",
         QStringLiteral("OrionLayerShell se inyecta como `LayerShell`; no se instancia en QML"));
+
+    // Raiz de assets resuelta (env / imagen / monorepo). Se registra como
+    // singleton C++ y NO como context property: Theme.qml es `pragma Singleton`
+    // y los singletons QML no ven el contexto raiz de forma confiable.
+    AssetPaths assets;
+    qmlRegisterSingletonInstance("Orion.Assets", 1, 0, "AssetPaths", &assets);
 
     QQmlApplicationEngine engine;
     QQmlContext *context = engine.rootContext();

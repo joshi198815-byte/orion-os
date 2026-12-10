@@ -1,5 +1,6 @@
 pragma Singleton
 import QtQuick
+import Orion.Assets
 
 // ORION OS — tokens visuales oficiales.
 // Fuente: ORION_OS_Brand_Kit/04_Guia/GUIA_IDENTIDAD_ORION_OS.md y
@@ -123,10 +124,13 @@ QtObject {
         readonly property string workspace: "\u25A3"
     }
 
-    // Recursos de marca instalados por tools/graphical/install-graphical.sh
-    readonly property string assetRoot: "file:///usr/share/orion/assets"
-    readonly property string wallpaper: assetRoot + "/wallpapers/ORION_OS_Wallpaper_Base.svg"
-    readonly property string wallpaperFallback: assetRoot + "/wallpapers/ORION_OS_Wallpaper_Base.svg"
-    readonly property string symbol: assetRoot + "/logos/ORION_Simbolo.svg"
-    readonly property string appIcon: "file:///usr/share/icons/hicolor/64x64/apps/orion.png"
+    // Recursos de marca: la raiz la resuelve AssetPaths (src/assetpaths.cpp)
+    // por orden ORION_ASSET_ROOT -> /usr/share/orion/assets -> monorepo. Antes
+    // estaba fija en /usr/share/orion/assets y fuera de la imagen el shell
+    // mostraba el escritorio sin fondo ni logo.
+    readonly property string assetRoot: AssetPaths.root.toString()
+    readonly property string wallpaper: AssetPaths.wallpaper.toString()
+    readonly property string wallpaperFallback: AssetPaths.wallpaper.toString()
+    readonly property string symbol: AssetPaths.symbol.toString()
+    readonly property string appIcon: AssetPaths.appIcon.toString()
 }

@@ -30,6 +30,8 @@ qt_add_executable(orion-shell
     src/main.cpp
     src/applauncher.h
     src/applauncher.cpp
+    src/assetpaths.h
+    src/assetpaths.cpp
     src/sessionmanager.h
     src/sessionmanager.cpp
     src/settingsservice.h
@@ -57,6 +59,12 @@ qt_add_executable(orion-shell
     src/layershell_qml.h
     src/layershell_qml.cpp
 )
+
+# Raiz del monorepo en el binario: AssetPaths la usa para encontrar el brand kit
+# cuando el shell corre desde un build local (sin /usr/share/orion/assets).
+# El fuente vive en desktop/shell/orion-shell, asi que la raiz son tres niveles.
+get_filename_component(ORION_REPO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../.." ABSOLUTE)
+target_compile_definitions(orion-shell PRIVATE ORION_REPO_ROOT="${ORION_REPO_ROOT}")
 
 qt_add_qml_module(orion-shell
     URI Orion.Shell
