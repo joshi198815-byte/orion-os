@@ -38,10 +38,15 @@ class TaskbarContract(unittest.TestCase):
 
     def test_chip_menu_offers_window_actions(self) -> None:
         body = TASKBAR.read_text(encoding="utf-8", errors="replace")
-        for needle in ("Menu {", "Minimizar", "Cerrar", "Activar"):
+        # El menu del chip NO es `Menu` de QtQuick.Controls: se pinta con
+        # `Popup` + `OrionMenuRow` para no meter un control de Controls sin
+        # tokens (Taskbar.qml, comentario junto a `id: chipMenu`). El contrato
+        # que importa son las tres acciones y que se abran por clic derecho.
+        for needle in ("Popup {", "OrionMenuRow", "Minimizar", "Cerrar", "Activar"):
             self.assertIn(needle, body, f"el menu del chip no ofrece {needle}")
         # Clic derecho abre el menu; izquierdo activa (comportamiento previo).
         self.assertIn("Qt.RightButton", body)
+        self.assertIn("chipMenu.popup()", body)
         self.assertIn("activateWindow(chip.entry.id)", body)
 
     def test_actions_go_through_the_tracker(self) -> None:
