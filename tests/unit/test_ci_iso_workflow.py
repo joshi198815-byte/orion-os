@@ -78,6 +78,18 @@ class TestWorkflowNoEsDecorativo(unittest.TestCase):
     def test_instala_ovmf_para_uefi(self):
         self.assertIn("ovmf", self.code, "sin OVMF no se puede probar UEFI")
 
+    def test_deps_del_build_completas(self):
+        # build-iso.sh require_cmd: mmdebstrap mksquashfs xorriso cpio gzip
+        # grub-mkrescue mtools file. grub-mkrescue viene en grub2-common.
+        for pkg in ("grub2-common", "file", "squashfs-tools", "xorriso"):
+            self.assertIn(pkg, self.code, f"falta el paquete {pkg}")
+
+    def test_pr_filtra_por_paths(self):
+        # Sin filtro, cada PR gasta hasta 60 min de runner con KVM.
+        pr_block = self.code.split("pull_request:", 1)
+        self.assertEqual(len(pr_block), 2, "no hay bloque pull_request")
+        self.assertIn("paths:", pr_block[1].split("workflow_dispatch:", 1)[0])
+
     def test_arranca_la_iso_con_el_script(self):
         self.assertIn("tools/ci/iso-boot.sh", self.code,
                       "el job no invoca el arranque real")
@@ -134,8 +146,37 @@ class TestScriptFallaHonestamente(unittest.TestCase):
         self.assertIn("tools/build/e2e-iso.sh --iso", self.code,
                       "el CI dejó de usar el mismo E2E que se corre a mano")
 
-    def test_set_uo_pipefail(self):
-        self.assertIn("set -uo pipefail", self.code)
+    def test_set_euo_pipefail(self):
+        # sin -e el preflight (KVM, herramientas, ISO) se traga fallos
+        self.assertIn("set -euo pipefail", self.code)
+        self.assertNotIn("set +e", self.code, "no puede apagar errexit a mitad del script")
+
+    def test_construye_imagen_antes_de_la_iso(self):
+        """Un checkout limpio no tiene .img (build/ está gitignored)."""
+        self.assertIn("build-base-image.sh", self.code)
+        self.assertIn("*.img", self.code)
+        self.assertLess(
+            self.code.find("build-base-image.sh"),
+            self.code.find("build-iso.sh >"),
+            "llama build-iso.sh sin haber generado el .img",
+        )
+
+    def test_eleva_privilegios_para_el_build(self):
+        # build-iso.sh llama require_root y muere sin root.
+        self.assertIn("sudo -n", self.code)
+        self.assertIn('$SUDO bash tools/build/build-iso.sh', self.code)
+
+    def test_herramientas_antes_de_la_sonda_de_kvm(self):
+        # Sin qemu, el probe devuelve "No such file" y no matchea ningún patrón:
+        # loguearía "KVM OK" sin haber probado nada.
+        self.assertLess(
+            self.code.find("for cmd in qemu-system-x86_64"),
+            self.code.find("KVM_CHECK="),
+            "sonda KVM antes de verificar que qemu existe",
+        )
+
+    def test_no_hay_and_and_que_aborte_con_errexit(self):
+        self.assertNotIn('[ -n "$ONLY" ] && FW_LIST', self.code)
 
 
 class TestE2EISOSigueExigiendoLogin(unittest.TestCase):

@@ -305,12 +305,21 @@ con regla udev (`/dev/kvm` a 0666) y el script **verifica que QEMU pueda usarlo*
 construir nada, para no gastar 30 minutos en emulación pura y reportar el fallo como si fuera
 del sistema. En este host no hay KVM funcional y WSL2 se cae bajo QEMU/loop (ver H2).
 
-Guardas contra el falso verde, con contrato en `tests/unit/test_ci_iso_workflow.py` (19 tests):
+Guardas contra el falso verde, con contrato en `tests/unit/test_ci_iso_workflow.py` (25 tests):
+- El runner llega sin `build/` (gitignored): se construye `build-base-image.sh` → `.img` → `build-iso.sh`
+  → `.iso`, elevando con `sudo -n` porque `build-iso.sh` llama `require_root`.
 - Rechaza la ISO si pesa < 10 MiB (un `xorriso` que muere deja un `.iso` de pocos KB).
 - Exige el veredicto del E2E (`RESULTADO: PASS`), no sólo su `rc=0`.
 - Prohíbe `|| true` / `continue-on-error` en el paso de arranque.
-- Falla con mensaje explícito si no hay KVM o si QEMU no puede inicializarlo.
+- Falla con mensaje explícito si no hay KVM o si QEMU no puede inicializarlo, y valida
+  *antes* que existan `qemu-system-x86_64`, `xorriso` y `stat` (sin qemu la sonda de KVM
+  "pasaría" con un `No such file or directory` que ningún patrón matchea).
+- Orden barato→caro: argumentos incoherentes y `--iso` inexistente fallan sin gastar sonda ni build.
+- `set -euo pipefail` de punta a punta (el preflight no puede tragarse fallos).
 - Sube `build/ci-evidence/` (build + boot por firmware + summary) con `if: always()`.
+
+Smoke de comportamiento sin KVM (`.jarvis/scripts/h5-smoke.sh`): 6/6 (`SMOKE ok=6 fail=0`) — falta de
+qemu, `--only` inválido, `--skip-build` sin `--iso`, ISO inexistente, ISO < 10 MiB y `--help` con errexit.
 
 ## H6 — Honestidad del pitch (README/ARQUITECTURA)
 Estado: PENDIENTE

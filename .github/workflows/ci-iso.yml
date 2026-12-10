@@ -21,6 +21,15 @@ on:
       - ".github/workflows/ci-iso.yml"
   pull_request:
     branches: [main, develop]
+    # Mismo filtro que en push: este job corre hasta 60 min con KVM y no tiene
+    # sentido gastarlo en un PR que sólo toca docs o el shell.
+    paths:
+      - "tools/build/**"
+      - "tools/ci/**"
+      - "installer/**"
+      - "platform/**"
+      - "packaging/**"
+      - ".github/workflows/ci-iso.yml"
   workflow_dispatch:
 
 permissions:
@@ -49,7 +58,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             qemu-system-x86 ovmf ovmf-ia32 \
             xorriso mtools dosfstools squashfs-tools cpio gzip \
-            grub-pc-bin grub-efi-amd64-bin \
+            grub-pc-bin grub-efi-amd64-bin grub2-common file \
             mmdebstrap debootstrap rsync parted gdisk util-linux \
             python3
 
