@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "name": "orion-server",
+  "version": "0.1.0",
+  "packages": [
+    "openssh-server",
+    "ufw",
+    "unattended-upgrades",
+    "chrony",
+    "fail2ban"
+  ],
+  "services": [
+    "ssh.service",
+    "ufw.service",
+    "fail2ban.service",
+    "chrony.service",
+    "unattended-upgrades.service"
+  ],
+  "firewall": {
+    "default": "deny",
+    "allow": [
+      "22/tcp"
+    ]
+  },
+  "ssh": {
+    "permit_root_login": false,
+    "password_auth": false,
+    "port": 22
+  },
+  "updates": {
+    "security_auto": true
+  }
+}

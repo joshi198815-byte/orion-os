@@ -321,11 +321,67 @@ Guardas contra el falso verde, con contrato en `tests/unit/test_ci_iso_workflow.
 Smoke de comportamiento sin KVM (`.jarvis/scripts/h5-smoke.sh`): 6/6 (`SMOKE ok=6 fail=0`) — falta de
 qemu, `--only` inválido, `--skip-build` sin `--iso`, ISO inexistente, ISO < 10 MiB y `--help` con errexit.
 
-## H6 — Honestidad del pitch (README/ARQUITECTURA)
-Estado: PENDIENTE
+## H6 — Honestidad del pitch (README/ARQUITECTURA) · CERRADO (2026-12-10)
+Estado: CERRADO
+`README.md` declara lo que existe y lo que no: shell propio, ISO *live* BIOS/UEFI (H1), instalador
+con guardas (H2), canal de updates firmado y firma de artefactos (H3/H4), servicios de energía/red
+(H7) y perfiles AI/Server (H8). Se eliminó la frase rota que quedaba a mitad de párrafo.
+Verificado con `python tools/testing/validate_repo.py` (categoría documentación) en su momento.
 
-## H7 — Servicios de uso diario (red, energía, panel)
-Estado: PENDIENTE
+## H7 — Servicios de uso diario (red, energía, panel) · CERRADO (2026-12-10)
+Estado: CERRADO
+Implementado en stdlib puro, consumible por el panel:
 
-## H8 — Perfiles AI y Server
-Estado: PENDIENTE
+- `services/power/orion_power/` — `state.py` lee `/sys/class/power_supply` como lo expone el kernel;
+  `policy.py` decide perfil (`performance|balanced|powersave`) y acción
+  (`none|notify_low|notify_critical|suspend`) con umbrales validados.
+- `services/networking/orion_network/` — validación de perfiles DHCP/estático y render determinista
+  del `.nmconnection` de NetworkManager (`uuid5` del nombre para no duplicar conexiones).
+
+Lo que se midió como riesgo real y quedó cubierto:
+- Batería sin `capacity` → `None`, **no** 0 (un 0 suspendería el equipo por un dato faltante).
+- Escritorio sin batería → `on_ac=True` (ausencia de batería no es batería al 0%).
+- Con cargador conectado no se suspende ni al 2%.
+- `gateway` fuera de la red se **rechaza**: deja la conexión "activa" sin rutas, sin mensaje.
+- `mtu`, prefijo CIDR, DNS y nombre de interfaz validados; IPv6 se rechaza explícitamente (no se ignora).
+
+Evidencia:
+```
+python -m unittest tests.unit.test_power_and_network -v
+  Ran 31 tests ... OK
+```
+
+No existe todavía: `orion-powerd` / `orion-networkd` (aplicación por D-Bus), Wi-Fi/VPN/bonding,
+IPv6, y la integración con el panel QML.
+
+## H8 — Perfiles AI y Server · CERRADO (2026-12-10)
+Estado: CERRADO
+
+- `ai/orion_ai/` — motor de permisos por capacidad. Falla cerrado: `default_effect="allow"` se
+  rechaza al construir el motor, `deny` gana sobre `ask` y sobre `allow` a igual especificidad, y
+  `approved=True` no ablanda un `deny`. Toda evaluación queda auditada en una tupla inmutable,
+  incluidas las denegaciones por defecto.
+- `server/orion_server/` + `manifests/server.json` — manifiesto del perfil y validador con reglas
+  duras: firewall `deny` obligatorio, `ssh` sin root y sin contraseña, updates de seguridad activas,
+  claves desconocidas como error (un typo no puede pasar como "opción ausente") y `plan()`
+  determinista.
+
+Evidencia:
+```
+python -m unittest tests.unit.test_ai_policy_and_server_profile -v
+  Ran 28 tests ... OK
+```
+
+No existe todavía: el runtime del agente (no hay modelo ni tool-calling), persistencia de la
+auditoría en journald, imagen/ISO de servidor y la aplicación real del plan.
+
+## Verificación de este turno
+```
+python .jarvis/scripts/h7h8-check.py
+  estructura: PASS   documentación: PASS
+  tests.unit.test_power_and_network: rc=0 | OK
+  tests.unit.test_ai_policy_and_server_profile: rc=0 | OK
+  H7_H8_CHECK=OK
+```
+No se corrió la suite completa (84 s): el pedido fue acotado. Las categorías baratas del validador
+(estructura y documentación) sí se corrieron, porque los README reemplazados participan de ellas.
