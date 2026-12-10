@@ -75,6 +75,10 @@ JUNK_DIR_GLOBS = (
 # Basura creada por error en la raiz del repo (nombres literales).
 ROOT_JUNK_NAMES = ("$M", "$LOG")
 
+# Basura suelta en la raiz. NO es recursivo: build/logs/ tiene su propio
+# tratamiento y los logs de una corrida viven ahi, no en la raiz.
+ROOT_JUNK_GLOBS = ("*.log",)
+
 # Extensiones que identifican una imagen de disco (el entregable).
 IMAGE_SUFFIXES = (".img", ".qcow2", ".iso")
 
@@ -199,6 +203,12 @@ def candidate_paths(root: Path = REPO_ROOT) -> tuple[list[Path], list[str]]:
         candidate = root / name
         if candidate.exists() or candidate.is_symlink():
             targets.add(candidate)
+
+    for pattern in ROOT_JUNK_GLOBS:
+        # glob sin '**': solo la raiz, nunca recursivo.
+        for match in root.glob(pattern):
+            if match.is_file() or match.is_symlink():
+                targets.add(match)
 
     for rel in JUNK_DIRS:
         directory = root / rel

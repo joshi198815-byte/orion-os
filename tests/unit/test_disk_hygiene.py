@@ -225,6 +225,17 @@ class DiskHygienePlanTest(TmpRepoTest):
         liberado = out.split("liberado=")[1].split(" ")[0]
         self.assertEqual(liberado, "1000.0", "sólo debe contar lo que se borró")
 
+    def test_logs_sueltos_en_la_raiz_se_borran_y_los_de_build_logs_no(self):
+        """El doc promete borrar *.log en la raiz; build/logs/ no se toca."""
+        raiz = self._make("suelto.log", 10)
+        corrida = self._make("build/logs/corrida.log", 10)
+
+        rc, out = self._run("--apply")
+
+        self.assertEqual(rc, 0, out)
+        self.assertFalse(raiz.exists(), "un *.log en la raiz es basura")
+        self.assertTrue(corrida.exists(), "build/logs/ tiene su propio criterio")
+
     def test_symlink_roto_no_rompe_el_conteo(self):
         link = self.root / "build" / "work" / "colgado.pid"
         link.parent.mkdir(parents=True)
@@ -405,6 +416,7 @@ class DiskHygieneDocTest(unittest.TestCase):
         doc = DOC.read_text(encoding="utf-8")
         patrones = list(module.JUNK_FILE_GLOBS) + list(module.JUNK_DIR_GLOBS)
         patrones += list(module.JUNK_DIRS) + list(module.ROOT_JUNK_NAMES)
+        patrones += list(module.ROOT_JUNK_GLOBS)
         faltantes = []
         for patron in patrones:
             base = patron.replace("**/", "").split("/")[-1]
