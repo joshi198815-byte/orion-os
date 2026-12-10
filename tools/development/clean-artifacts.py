@@ -1,20 +1,27 @@
 #!/usr/bin/env python3
-"""Limpieza de artefactos regenerables del árbol de ORION OS.
+"""Limpieza de artefactos regenerables del arbol de ORION OS.
 
 Regla del proyecto (docs/development/DISK-HYGIENE.md): todo lo que genera un
 build, un test o una corrida de laboratorio se puede borrar y regenerar. Lo
-único que se conserva es el entregable vivo (la imagen .img mas reciente de
-cada directorio de salida) y lo que está versionado en git.
+unico que se conserva es el entregable vivo (la imagen .img/.qcow2/.iso mas
+reciente de cada directorio de salida) y lo que esta versionado en git.
 
 Uso:
     python tools/development/clean-artifacts.py            # dry-run, no borra
     python tools/development/clean-artifacts.py --apply    # borra de verdad
 
 Seguridad:
-  * Sólo borra rutas dentro de la raíz del repo y nunca dentro de .git/.
-  * Rutas con '..', symlinks que escapan la raíz o rutas absolutas externas se
-    rechazan y se reportan como SKIP.
+  * La raiz por defecto es la raiz del repo. Cualquier otra raiz exige
+    --force-root explicito: sin ese flag el script aborta sin tocar nada.
+  * Sólo borra rutas dentro de la raiz y nunca dentro de .git/.
+  * Rutas con '..', symlinks que escapan la raiz o rutas absolutas externas se
+    rechazan y se reportan como SKIP (exit=2).
   * Sin --apply no toca el disco: imprime el plan.
+
+Codigos de salida:
+  0 = limpio / limpieza aplicada sin fallos
+  1 = hubo rutas que no se pudieron borrar
+  2 = hubo avisos (rutas rechazadas) o quedan avisos pendientes
 """
 from __future__ import annotations
 
@@ -22,6 +29,8 @@ import argparse
 import fnmatch
 import os
 import shutil
+import stat
+import subprocess
 import sys
 from pathlib import Path
 
@@ -46,7 +55,24 @@ JUNK_DIRS = (
     "out",
 )
 
-# Basura creada por error en la raíz del repo (nombres literales).
+# Directorios regenerables que aparecen repetidos en varios subarboles.
+# Se acota la busqueda a los arboles de codigo para no recorrer build/ (que
+# contiene imagenes de varios GB).
+JUNK_DIR_GLOBS = (
+    "docs/evidence/**/VIRGL-*",
+    "docs/evidence/**/prev-run-*",
+    "tools/**/__pycache__",
+    "tests/**/__pycache__",
+    "server/**/__pycache__",
+    "services/**/__pycache__",
+    "platform/**/__pycache__",
+    "desktop/**/__pycache__",
+    "installer/**/__pycache__",
+    "packaging/**/__pycache__",
+    "ai/**/__pycache__",
+)
+
+# Basura creada por error en la raiz del repo (nombres literales).
 ROOT_JUNK_NAMES = ("$M", "$LOG")
 
 # Extensiones que identifican una imagen de disco (el entregable).
@@ -76,36 +102,94 @@ def _files_under(directory: Path) -> list[Path]:
     return [p for p in directory.rglob("*") if p.is_file()]
 
 
+def sidecar_owner(name: str) -> str | None:
+    """Nombre de la imagen a la que pertenece un sidecar, o None.
+
+    Un sidecar es un archivo cuyo nombre empieza por el nombre de una imagen
+    ('...img.sha256', '...img.layout.txt'). El patron de pristine/truncated se
+    resuelve aparte por JUNK_FILE_GLOBS.
+    """
+    for suffix in IMAGE_SUFFIXES:
+        marker = suffix + "."
+        index = name.find(marker)
+        if index != -1:
+            return name[: index + len(suffix)]
+    return None
+
+
 def plan_output_dir(directory: Path) -> list[Path]:
     """En un directorio de salida conserva la imagen mas reciente y sus
-    sidecars; el resto de imagenes y sus sidecars son basura."""
+    sidecars; borra el resto de imagenes, sus sidecars y los sidecars
+    huerfanos (cuyo .img ya no existe)."""
     files = _files_under(directory)
     junk: set[Path] = {p for p in files if is_junk_name(p.name)}
-    images = [
-        p
-        for p in files
-        if p.suffix in IMAGE_SUFFIXES and p not in junk
-    ]
-    if len(images) > 1:
-        newest = max(images, key=lambda p: p.stat().st_mtime)
+    images = [p for p in files if p.suffix in IMAGE_SUFFIXES and p not in junk]
+
+    keep: Path | None = None
+    if images:
+        keep = max(images, key=lambda p: p.stat().st_mtime)
         for old in images:
-            if old == newest:
+            if old == keep:
                 continue
             junk.add(old)
             for side in files:
                 if side != old and side.name.startswith(old.name):
                     junk.add(side)
+
+    # Sidecars sin imagen viva: su .img base ya no esta en el directorio.
+    existing = {p.name for p in files}
+    for candidate in files:
+        if candidate in junk:
+            continue
+        owner = sidecar_owner(candidate.name)
+        if owner is None or owner == candidate.name:
+            continue
+        if owner not in existing:
+            junk.add(candidate)
+
     return sorted(junk)
 
 
-def build_plan(root: Path = REPO_ROOT) -> tuple[list[Path], list[str]]:
-    """Devuelve (rutas_a_borrar, avisos) sin tocar el disco."""
+def tracked_paths(root: Path) -> set[Path]:
+    """Rutas versionadas en git bajo root (vacio si git no responde).
+
+    La regla conserva lo versionado, y un .gitignore no desindexa: archivos
+    como docs/evidence/**/VIRGL-* pueden seguir en el indice aunque el patron
+    los ignore. Sin git el conjunto queda vacio y el script borra igual, por
+    eso el dry-run es obligatorio.
+    """
+    try:
+        top = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "--show-toplevel"],
+            capture_output=True,
+            check=True,
+        )
+        toplevel = Path(top.stdout.decode("utf-8", "replace").strip()).resolve()
+        listed = subprocess.run(
+            ["git", "-C", str(toplevel), "ls-files", "-z"],
+            capture_output=True,
+            check=True,
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return set()
+    names = listed.stdout.decode("utf-8", "replace").split("\0")
+    return {toplevel / name for name in names if name}
+
+
+def is_tracked(path: Path, tracked: set[Path]) -> bool:
+    if not tracked:
+        return False
+    return any(t == path or path in t.parents for t in tracked)
+
+
+def candidate_paths(root: Path = REPO_ROOT) -> tuple[list[Path], list[str]]:
+    """Candidatos a borrar (sin filtrar por git) y avisos, sin tocar el disco."""
     targets: set[Path] = set()
     warnings: list[str] = []
 
     for name in ROOT_JUNK_NAMES:
         candidate = root / name
-        if candidate.exists():
+        if candidate.exists() or candidate.is_symlink():
             targets.add(candidate)
 
     for rel in JUNK_DIRS:
@@ -113,9 +197,12 @@ def build_plan(root: Path = REPO_ROOT) -> tuple[list[Path], list[str]]:
         if directory.is_dir():
             targets.add(directory)
 
-    out_dirs = sorted(
-        d for d in root.glob("build/out*") if d.is_dir()
-    )
+    for pattern in JUNK_DIR_GLOBS:
+        for match in root.glob(pattern):
+            if match.is_dir() or match.is_symlink():
+                targets.add(match)
+
+    out_dirs = sorted(d for d in root.glob("build/out*") if d.is_dir())
     for directory in out_dirs:
         targets.update(plan_output_dir(directory))
 
@@ -130,7 +217,7 @@ def build_plan(root: Path = REPO_ROOT) -> tuple[list[Path], list[str]]:
         else:
             warnings.append(f"SKIP fuera de la raiz: {path}")
 
-    # Si un ancestro ya está en la lista, el hijo es redundante.
+    # Si un ancestro ya esta en la lista, el hijo es redundante.
     result = [
         p
         for p in safe
@@ -139,9 +226,20 @@ def build_plan(root: Path = REPO_ROOT) -> tuple[list[Path], list[str]]:
     return result, warnings
 
 
+def build_plan(root: Path = REPO_ROOT) -> tuple[list[Path], list[str]]:
+    """Rutas realmente borrables: candidatos que no estan versionados en git."""
+    candidates, warnings = candidate_paths(root)
+    tracked = tracked_paths(root)
+    return [p for p in candidates if not is_tracked(p, tracked)], warnings
+
+
 def path_size(path: Path) -> int:
-    if path.is_symlink() or path.is_file():
-        return path.stat().st_size
+    try:
+        if path.is_symlink() or path.is_file():
+            return path.stat().st_size
+    except OSError:
+        # Symlink colgante o archivo que desaparecio entre el plan y la medicion.
+        return 0
     total = 0
     for current, _dirs, files in os.walk(path):
         for name in files:
@@ -162,11 +260,27 @@ def human(size: int) -> str:
     return f"{value:.1f} GB"
 
 
+def _handle_remove_error(func, path, _exc):
+    """Reintenta tras quitar el bit de solo-lectura (Windows deja .img readonly)."""
+    try:
+        os.chmod(path, stat.S_IWRITE | stat.S_IREAD)
+        func(path)
+    except OSError:
+        pass
+
+
 def remove(path: Path) -> None:
     if path.is_symlink() or path.is_file():
-        path.unlink()
+        try:
+            path.unlink()
+        except PermissionError:
+            os.chmod(path, stat.S_IWRITE | stat.S_IREAD)
+            path.unlink()
+        return
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(path, onexc=_handle_remove_error)
     else:
-        shutil.rmtree(path)
+        shutil.rmtree(path, onerror=_handle_remove_error)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -182,43 +296,76 @@ def main(argv: list[str] | None = None) -> int:
         "--root",
         type=Path,
         default=REPO_ROOT,
-        help="raiz a limpiar (default: raiz del repo)",
+        help="raiz a limpiar (default: raiz del repo; otra raiz exige --force-root)",
+    )
+    parser.add_argument(
+        "--force-root",
+        action="store_true",
+        help="permite limpiar una raiz fuera del repo; sin esto el script aborta",
     )
     args = parser.parse_args(argv)
 
     root = args.root.resolve()
-    targets, warnings = build_plan(root)
+    repo = REPO_ROOT.resolve()
+    if not args.force_root and root != repo and repo not in root.parents:
+        print(f"ERROR: --root fuera del repo: {root}")
+        print("       La garantia de 'solo dentro del repo' se rompe asi.")
+        print("       Si es intencional, repetir con --force-root.")
+        return 2
+
+    candidates, warnings = candidate_paths(root)
+    tracked = tracked_paths(root)
+    protected = [p for p in candidates if is_tracked(p, tracked)]
+    targets = [p for p in candidates if not is_tracked(p, tracked)]
 
     for warning in warnings:
         print(warning)
+    for path in protected:
+        print(f"INFO versionado en git (se conserva): {path.relative_to(root)}")
 
     if not targets:
-        print("LIMPIEZA: nada que borrar.")
-        return 0
+        suffix = " (con avisos)" if warnings else ""
+        print(f"LIMPIEZA: nada que borrar{suffix}.")
+        return 2 if warnings else 0
 
+    sizes: dict[Path, int] = {}
     total = 0
     for path in targets:
         size = path_size(path)
+        sizes[path] = size
         total += size
-        rel = path.relative_to(root)
-        print(f"{human(size):>9}  {rel}")
+        print(f"{human(size):>9}  {path.relative_to(root)}")
 
     mode = "APLICADO" if args.apply else "DRY-RUN"
     print(f"--- {len(targets)} rutas, {human(total)} recuperables ({mode})")
     if not args.apply:
         print("Para borrar: volve a correr con --apply")
-        return 0
+        return 2 if warnings else 0
 
     failed = 0
+    freed = 0
     for path in targets:
         try:
             remove(path)
         except OSError as exc:
             failed += 1
             print(f"ERROR borrando {path}: {exc}")
+        else:
+            freed += sizes[path]
 
-    print(f"RESULTADO={'FALLO' if failed else 'OK'} liberado={human(total)} fallos={failed}")
-    return 1 if failed else 0
+    if failed:
+        status = "FALLO"
+    elif warnings:
+        status = "AVISO"
+    else:
+        status = "OK"
+    print(
+        f"RESULTADO={status} liberado={human(freed)} "
+        f"fallos={failed} rutas={len(targets)}"
+    )
+    if failed:
+        return 1
+    return 2 if warnings else 0
 
 
 if __name__ == "__main__":
