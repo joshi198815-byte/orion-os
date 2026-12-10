@@ -294,8 +294,21 @@ konsole abiertas el Dock muestra dos tiles con punto de actividad
 archivos de marcas se copiaban cortados; la corrección del pipeline (esperar y
 congelar la marca) y la salida literal están en el README de la evidencia.
 
-**Qué falta.** Las acciones asociadas (minimizar/cerrar desde el shell); activar
-ya está. `WindowTracker::activateWindow(id)` es lo que usa cada chip.
+**Acciones sobre la ventana (2026-12-10).** Clic derecho en el chip abre el menú
+de ESA ventana (Activar / Minimizar / Cerrar) — no "la app": con varias ventanas
+del mismo programa cada chip va a la suya. El camino completo es
+`Taskbar.qml` → `WindowTracker::minimizeWindow/closeWindow` (`Q_INVOKABLE`) →
+`WindowBackend::minimize/close` → `KWinWindowsBackend::actionViaScript`
+(escribe `Action` + `ActivateId` en la config del script) → el script de KWin
+(`kwin/orion-windows/contents/code/main.js`) aplica `window.minimized = true` o
+`window.closeWindow()` y responde con la señal `TrackerAction`.
+Un rechazo **no se da por hecho**: `minimize`/`close` no son virtuales puras, el
+backend que no las soporta devuelve error, el tracker lo deja en `lastError` y el
+chip muestra «No se pudo minimizar: <motivo>» en la barra.
+Prueba: `tests/cpp/test_windowtracker.cpp` (7 checks nuevos →
+`RESULTADO: OK (0 fallo(s))`, incluidos id correcto, id vacío rechazado y motivo
+del rechazo en `lastError`), `tests/unit/test_taskbar.py` (8 tests) y la corrida
+determinista `T7_TASKBAR_SIM=PASS chips=5 ventanas=4` con el menú ya dentro.
 
 **Taskbar (entrega 2026-12-09).** La lista completa ya existe:
 `WindowTracker.windows()` (`src/windowtracker.{h,cpp}`) publica una entrada por

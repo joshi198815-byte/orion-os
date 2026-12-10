@@ -2,6 +2,31 @@
 
 #include <QDebug>
 
+namespace {
+// Rechazo explicito para backends sin soporte de acciones: el shell muestra el
+// motivo en vez de dar por hecha una operacion que nadie ejecuto.
+bool unsupportedAction(const QString &action, const QString &id, QString *error)
+{
+    Q_UNUSED(id)
+    if (error)
+        *error = QStringLiteral("el backend no soporta %1").arg(action);
+    return false;
+}
+} // namespace
+
+// Implementaciones por defecto del backend: existen para que un backend que no
+// implementa la accion (el simulado, o uno futuro) falle de forma explicita y
+// el shell muestre el motivo, en vez de devolver exito sin hacer nada.
+bool WindowBackend::minimize(const QString &id, QString *error)
+{
+    return unsupportedAction(QStringLiteral("minimizar"), id, error);
+}
+
+bool WindowBackend::close(const QString &id, QString *error)
+{
+    return unsupportedAction(QStringLiteral("cerrar"), id, error);
+}
+
 #include <QJsonValue>
 
 namespace {
@@ -391,6 +416,36 @@ bool WindowTracker::isAppMinimized(const QStringList &appIds) const
             return false;
     }
     return found;
+}
+
+bool WindowTracker::minimizeWindow(const QString &id)
+{
+    QString error;
+    const bool ok = m_backend && !id.isEmpty() && m_backend->minimize(id, &error);
+    if (ok)
+        return true;
+    m_lastError = id.isEmpty() ? QStringLiteral("id de ventana vacio")
+                               : (error.isEmpty() ? QStringLiteral("no se pudo minimizar")
+                                                  : error);
+    emit lastErrorChanged();
+    qWarning().noquote() << "ORION_TRACKER event=minimize_failed id=" + id
+                                + " error=" + m_lastError;
+    return false;
+}
+
+bool WindowTracker::closeWindow(const QString &id)
+{
+    QString error;
+    const bool ok = m_backend && !id.isEmpty() && m_backend->close(id, &error);
+    if (ok)
+        return true;
+    m_lastError = id.isEmpty() ? QStringLiteral("id de ventana vacio")
+                               : (error.isEmpty() ? QStringLiteral("no se pudo cerrar")
+                                                  : error);
+    emit lastErrorChanged();
+    qWarning().noquote() << "ORION_TRACKER event=close_failed id=" + id
+                                + " error=" + m_lastError;
+    return false;
 }
 
 QStringList WindowTracker::windowsForApp(const QStringList &appIds) const

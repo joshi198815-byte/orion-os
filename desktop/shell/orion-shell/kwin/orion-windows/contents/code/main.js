@@ -260,8 +260,12 @@ function connectWorkspace() {
 // vuelve a ejecutar este archivo; aqui se atiende la peticion y se responde.
 function serveActivationRequest() {
     var requested = "";
+    var action = "activate";
     try {
         requested = String(readConfig("ActivateId", ""));
+        // `Action` es la clave nueva: activate | minimize | close. Sin ella se
+        // asume "activate" para no romper a un shell que solo pedia activar.
+        action = String(readConfig("Action", "activate"));
     } catch (error) {
         notify("TrackerError", "readConfig no disponible: " + error);
         return;
@@ -283,15 +287,25 @@ function serveActivationRequest() {
         }
         var window = list[i];
         try {
-            if (window.minimized) {
-                window.minimized = false;
+            if (action === "minimize") {
+                window.minimized = true;
+                notify("TrackerAction", "minimize|" + requested + "|ok");
+                log("minimizada por peticion: " + requested);
+            } else if (action === "close") {
+                window.closeWindow();
+                notify("TrackerAction", "close|" + requested + "|ok");
+                log("cerrada por peticion: " + requested);
+            } else {
+                if (window.minimized) {
+                    window.minimized = false;
+                }
+                workspace.activeWindow = window;
+                notify("TrackerActivated", requested + "|ok");
+                log("activada por peticion: " + requested);
             }
-            workspace.activeWindow = window;
-            notify("TrackerActivated", requested + "|ok");
-            log("activada por peticion: " + requested);
         } catch (error) {
-            notify("TrackerActivated", requested + "|" + error);
-            log("no se pudo activar " + requested + ": " + error);
+            notify("TrackerAction", action + "|" + requested + "|" + error);
+            log("fallo " + action + " sobre " + requested + ": " + error);
         }
         return;
     }

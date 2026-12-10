@@ -357,7 +357,8 @@ bool KWinWindowsBackend::activateViaProperty(const QString &id, QString *error)
     return false;
 }
 
-bool KWinWindowsBackend::activateViaScript(const QString &id, QString *error)
+bool KWinWindowsBackend::actionViaScript(const QString &action, const QString &id,
+                                         QString *error)
 {
     if (m_scriptId <= 0) {
         if (error)
@@ -369,6 +370,10 @@ bool KWinWindowsBackend::activateViaScript(const QString &id, QString *error)
     const QString path = configFilePath();
     QSettings settings(path, QSettings::IniFormat);
     settings.beginGroup(QStringLiteral("Script-") + m_scriptPlugin);
+    // `Action` dice que hacer con la ventana; `ActivateId` se sigue escribiendo
+    // porque es la clave que ya lee el script publicado y lo que verifica
+    // tests/cpp/test_kwinwindows_dbus.cpp.
+    settings.setValue(QStringLiteral("Action"), action);
     settings.setValue(QStringLiteral("ActivateId"), id);
     settings.endGroup();
     settings.sync();
@@ -390,6 +395,43 @@ bool KWinWindowsBackend::activateViaScript(const QString &id, QString *error)
     }
     if (error)
         *error = failures.join(" | ");
+    return false;
+}
+
+bool KWinWindowsBackend::activateViaScript(const QString &id, QString *error)
+{
+    return actionViaScript(QStringLiteral("activate"), id, error);
+}
+
+bool KWinWindowsBackend::minimize(const QString &id, QString *error)
+{
+    if (id.isEmpty()) {
+        if (error)
+            *error = QStringLiteral("id de ventana vacio");
+        return false;
+    }
+    QString reason;
+    if (actionViaScript(QStringLiteral("minimize"), id, &reason))
+        return true;
+    if (error)
+        *error = reason;
+    setLastError(reason);
+    return false;
+}
+
+bool KWinWindowsBackend::close(const QString &id, QString *error)
+{
+    if (id.isEmpty()) {
+        if (error)
+            *error = QStringLiteral("id de ventana vacio");
+        return false;
+    }
+    QString reason;
+    if (actionViaScript(QStringLiteral("close"), id, &reason))
+        return true;
+    if (error)
+        *error = reason;
+    setLastError(reason);
     return false;
 }
 
@@ -425,7 +467,7 @@ bool KWinWindowsBackend::activate(const QString &id, QString *error)
         failures.append(reason2);
     }
     QString reason3;
-    if (activateViaScript(id, &reason3)) {
+    if (actionViaScript(QStringLiteral("activate"), id, &reason3)) {
         // El resultado definitivo llega por TrackerActivated (el script
         // responde si pudo o no). Aqui solo consta que la peticion salio.
         m_strategy = QStringLiteral("kwin-script");

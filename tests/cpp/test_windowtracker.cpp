@@ -52,6 +52,28 @@ public:
         return true;
     }
 
+    bool minimize(const QString &id, QString *error) override
+    {
+        minimizedRequested.append(id);
+        if (!canActivate) {
+            if (error)
+                *error = failureReason;
+            return false;
+        }
+        return true;
+    }
+
+    bool close(const QString &id, QString *error) override
+    {
+        closedRequested.append(id);
+        if (!canActivate) {
+            if (error)
+                *error = failureReason;
+            return false;
+        }
+        return true;
+    }
+
     // Empuja eventos como lo haria el script de KWin.
     void open(const WindowInfo &info) { m_sink.windowOpened(info); }
     void update(const WindowInfo &info) { m_sink.windowChanged(info); }
@@ -64,6 +86,8 @@ public:
 
     Sink m_sink;
     QStringList requested;
+    QStringList minimizedRequested;
+    QStringList closedRequested;
     bool canSubscribe = true;
     bool canActivate = true;
     QString failureReason = QStringLiteral("el compositor rechazo la activacion");
@@ -188,6 +212,22 @@ int main(int argc, char *argv[])
     }
     check(sawFirstId, "windows(): cada entrada lleva su id de ventana");
     check(sawActiveTitle, "windows(): expone titulo y estado activo por ventana");
+
+    // Acciones de la taskbar: se reenvian al backend con el id de ESA ventana
+    // (no "la app"), y un rechazo del compositor NO se da por hecho.
+    check(tracker.minimizeWindow(QStringLiteral("w2")), "minimizeWindow reenvia al backend");
+    check(backend.minimizedRequested == QStringList{QStringLiteral("w2")},
+          "minimizeWindow usa el id de la ventana pedida");
+    check(tracker.closeWindow(QStringLiteral("w3")), "closeWindow reenvia al backend");
+    check(backend.closedRequested == QStringList{QStringLiteral("w3")},
+          "closeWindow usa el id de la ventana pedida");
+    check(!tracker.minimizeWindow(QString()), "minimizeWindow rechaza un id vacio");
+    backend.canActivate = false;
+    check(!tracker.closeWindow(QStringLiteral("w1")),
+          "closeWindow devuelve false si el compositor rechaza");
+    check(tracker.lastError() == backend.failureReason,
+          "closeWindow deja el motivo del rechazo en lastError");
+    backend.canActivate = true;
 
     // Duplicado: mismo id no crea fila nueva y actualiza el titulo.
     backend.open(makeWindow(QStringLiteral("w2"), QStringLiteral("org.kde.dolphin"),

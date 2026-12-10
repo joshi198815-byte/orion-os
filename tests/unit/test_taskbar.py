@@ -36,7 +36,30 @@ class TaskbarContract(unittest.TestCase):
         # diseño prohíbe (windowtracker.h: "el shell no sondea").
         self.assertNotIn("Timer", body)
 
-    def test_renders_only_when_tracker_available(self) -> None:
+    def test_chip_menu_offers_window_actions(self) -> None:
+        body = TASKBAR.read_text(encoding="utf-8", errors="replace")
+        for needle in ("Menu {", "Minimizar", "Cerrar", "Activar"):
+            self.assertIn(needle, body, f"el menu del chip no ofrece {needle}")
+        # Clic derecho abre el menu; izquierdo activa (comportamiento previo).
+        self.assertIn("Qt.RightButton", body)
+        self.assertIn("activateWindow(chip.entry.id)", body)
+
+    def test_actions_go_through_the_tracker(self) -> None:
+        body = TASKBAR.read_text(encoding="utf-8", errors="replace")
+        self.assertIn("WindowTracker.minimizeWindow", body)
+        self.assertIn("WindowTracker.closeWindow", body)
+        # Un fallo se muestra: no se da por hecha la accion.
+        self.assertIn("reportFailure", body)
+        self.assertIn("failureText", body)
+
+    def test_tracker_exposes_action_invokables(self) -> None:
+        header = TRACKER_H.read_text(encoding="utf-8", errors="replace")
+        self.assertIn("Q_INVOKABLE bool minimizeWindow(const QString &id);", header)
+        self.assertIn("Q_INVOKABLE bool closeWindow(const QString &id);", header)
+        self.assertIn("virtual bool minimize(const QString &id, QString *error);", header)
+        self.assertIn("virtual bool close(const QString &id, QString *error);", header)
+
+    def test_tracker_renders_only_when_tracker_available(self) -> None:
         body = TASKBAR.read_text(encoding="utf-8", errors="replace")
         self.assertIn("WindowTracker.available", body)
         self.assertIn("visible:", body)

@@ -23,6 +23,10 @@ Rectangle {
                                         ? Math.min(total, 3)
                                         : Math.min(total, 8)
     readonly property int hiddenCount: Math.max(0, total - visibleCount)
+    // Ultimo fallo de accion sobre una ventana (texto ya formateado). Se limpia
+    // al iniciar la siguiente accion; sin temporizadores: el estado lo cambia
+    // una accion del usuario, no un reloj.
+    property string failureText: ""
 
     visible: total > 0 && WindowTracker.available
     // Sin temporizadores ni sondeo: el diagnostico in-guest (el serial es la
@@ -58,6 +62,12 @@ Rectangle {
                 width: Math.min(labelText.implicitWidth + Theme.spacingM * 2,
                                 Theme.scale(190))
                 radius: height / 2
+                // Un fallo de accion se dice en la barra, no se traga: el
+                // backend informa por que (lastError) y el chip lo muestra.
+                function reportFailure(text) {
+                    taskbar.failureText = text + ": " + WindowTracker.lastError
+                    console.warn("TASKBAR_STATE " + taskbar.failureText)
+                }
                 color: activeWindow
                        ? Theme.accent
                        : (hover.containsMouse ? Qt.rgba(1, 1, 1, 0.16)
@@ -78,8 +88,41 @@ Rectangle {
                     id: hover
                     anchors.fill: parent
                     hoverEnabled: true
-                    acceptedButtons: Qt.LeftButton
-                    onClicked: WindowTracker.activateWindow(chip.entry.id)
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    onClicked: function (mouse) {
+                        if (mouse.button === Qt.RightButton) {
+                            chipMenu.entryId = chip.entry.id
+                            chipMenu.popup()
+                            return
+                        }
+                        WindowTracker.activateWindow(chip.entry.id)
+                    }
+                }
+
+                // Clic derecho: el menu de la ventana. Solo se ofrecen acciones
+                // sobre ESTA ventana (no "la app"): con varias ventanas del
+                // mismo programa, cada chip va a la suya.
+                Menu {
+                    id: chipMenu
+                    property string entryId: ""
+                    MenuItem {
+                        text: qsTr("Activar")
+                        onTriggered: WindowTracker.activateWindow(chipMenu.entryId)
+                    }
+                    MenuItem {
+                        text: qsTr("Minimizar")
+                        onTriggered: {
+                            if (!WindowTracker.minimizeWindow(chipMenu.entryId))
+                                chip.reportFailure(qsTr("No se pudo minimizar"))
+                        }
+                    }
+                    MenuItem {
+                        text: qsTr("Cerrar")
+                        onTriggered: {
+                            if (!WindowTracker.closeWindow(chipMenu.entryId))
+                                chip.reportFailure(qsTr("No se pudo cerrar"))
+                        }
+                    }
                 }
 
                 ToolTip.visible: hover.containsMouse
@@ -99,6 +142,18 @@ Rectangle {
         visible: taskbar.hiddenCount > 0
         text: "+" + taskbar.hiddenCount
         color: Theme.muted
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.fontSizeXs
+    }
+
+    Text {
+        id: failureLabel
+        anchors.verticalCenter: parent.verticalCenter
+        anchors.left: overflow.visible ? overflow.right : row.right
+        anchors.leftMargin: Theme.spacingXs
+        visible: taskbar.failureText.length > 0
+        text: taskbar.failureText
+        color: Theme.accent
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeXs
     }

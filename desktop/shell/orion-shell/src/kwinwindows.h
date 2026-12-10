@@ -39,6 +39,8 @@ public:
     QString name() const override { return QStringLiteral("kwin-scripting"); }
     bool subscribe(const Sink &sink) override;
     bool activate(const QString &id, QString *error) override;
+    bool minimize(const QString &id, QString *error) override;
+    bool close(const QString &id, QString *error) override;
 
     // Milisegundos maximos por llamada al compositor.
     void setTimeout(int ms) { m_timeout = ms; }
@@ -91,6 +93,9 @@ private:
     bool activateDirect(const QString &id, QString *error);
     bool activateViaProperty(const QString &id, QString *error);
     bool activateViaScript(const QString &id, QString *error);
+    // Canal unico shell -> KWin por configuracion del script. `action` es
+    // "activate", "minimize" o "close"; el script la lee al reejecutarse.
+    bool actionViaScript(const QString &action, const QString &id, QString *error);
     QString configFilePath() const;
 
     QDBusConnection m_bus;

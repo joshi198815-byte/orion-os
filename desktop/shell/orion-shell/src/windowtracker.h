@@ -77,6 +77,11 @@ public:
     // Pide al compositor activar una ventana concreta. Devuelve true solo si el
     // compositor acepto la peticion; `error` lleva el motivo real si no.
     virtual bool activate(const QString &id, QString *error) = 0;
+    // Acciones sobre una ventana concreta. NO son puras a proposito: un backend
+    // que no las soporte las rechaza con error y el shell lo informa, en vez de
+    // fingir que la ventana se minimizo o se cerro.
+    virtual bool minimize(const QString &id, QString *error);
+    virtual bool close(const QString &id, QString *error);
 };
 
 class WindowTracker : public QAbstractListModel
@@ -150,6 +155,10 @@ public:
     Q_INVOKABLE bool activateApp(const QStringList &appIds);
     // Activa una ventana concreta por id.
     Q_INVOKABLE bool activateWindow(const QString &id);
+    // Acciones de la taskbar (clic derecho sobre el chip). Devuelven false y
+    // dejan el motivo en lastError si el backend no las pudo cumplir.
+    Q_INVOKABLE bool minimizeWindow(const QString &id);
+    Q_INVOKABLE bool closeWindow(const QString &id);
     // Ids de las ventanas de una app, en el orden del modelo.
     Q_INVOKABLE QStringList windowsForApp(const QStringList &appIds) const;
     Q_INVOKABLE QString summary() const;
