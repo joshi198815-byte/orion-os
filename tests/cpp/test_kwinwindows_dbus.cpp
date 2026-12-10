@@ -112,6 +112,15 @@ QString makeScriptDir(const QTemporaryDir &dir)
                        "\"X-Plasma-MainScript\":\"code/main.js\"}");
         metadata.close();
     }
+    // El ejecutable tambien tiene que existir: startPublisher() carga el
+    // ARCHIVO, no el directorio (pasar el directorio hace que KWin acepte la
+    // llamada, devuelva un id y no ejecute nada). Sin main.js el backend ni
+    // siquiera intenta cargar y el fixture no representa un paquete real.
+    QFile script(root + QStringLiteral("/contents/code/main.js"));
+    if (script.open(QIODevice::WriteOnly)) {
+        script.write("// fixture: publicador de ventanas de prueba\n");
+        script.close();
+    }
     return root;
 }
 
@@ -181,7 +190,11 @@ int main(int argc, char *argv[])
     check(backend.startPublisher(&error), "KWin acepta el script (loadScript + start)");
     if (!error.isEmpty())
         std::printf("  motivo: %s\n", error.toLocal8Bit().constData());
-    check(scripting.loadedPath == scriptPath, "loadScript recibe el directorio del script");
+    // loadScript recibe el ARCHIVO del paquete, no el directorio: con el
+    // directorio KWin crea el Script, contesta un id y no ejecuta nada.
+    const QString expectedScriptFile = scriptPath + QStringLiteral("/contents/code/main.js");
+    check(scripting.loadedPath == expectedScriptFile,
+          "loadScript recibe contents/code/main.js del paquete");
     check(scripting.loadedPlugin == QLatin1String("orion-windows"),
           "loadScript recibe el nombre de plugin orion-windows");
     check(scripting.started, "start() se llama tras cargar");
