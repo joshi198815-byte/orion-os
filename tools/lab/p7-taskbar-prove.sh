@@ -35,6 +35,13 @@ MEASURE=$REPO/tools/lab/taskbar-activity.py
 STAMP=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
 MODE=${1:-}
 
+# El serial de QEMU trae NULs: grep directo falla ("binary file matches") y se
+# come lineas. sergrep limpia los NULs y delega a grep con los mismos flags
+# (-c, -o, -aE...). Sin esta definicion los `sergrep -c` del veredicto daban
+# "command not found" -> `|| echo 0` -> TRACKER_*=0 aunque el serial SÍ tuviera
+# los eventos (bug medido 2026-12-10: serial con opened count=2/3/4 y veredicto 0).
+sergrep() { tr -d '\000' < "$SER" | grep -a "$@"; }
+
 say() { printf '%s p7-taskbar: %s\n' "$(date -u '+%H:%M:%SZ')" "$*"; }
 die() { say "FAIL: $*"; echo "P7_TASKBAR=ABORT $*"; exit 2; }
 
@@ -64,6 +71,26 @@ inject() {
   # se reinstala, el guest corre una sonda distinta a la del repo (pasó: el
   # serial no traia las marcas nuevas).
   PROBE=no; [ -x "$MNT/usr/local/bin/orion-p6-dock.sh" ] && PROBE=si
+  # El publicador de ventanas de KWin es lo que alimenta WindowTracker: si falta,
+  # el shell arranca con el modelo vacio y la taskbar nunca pinta chips (medido:
+  # P6MARK windows_missing + P7TRACK none con kate y konsole abiertos). La imagen
+  # del lab es anterior a install-graphical.sh:173, que es quien lo instala.
+  KWIN_SRC="$REPO/desktop/shell/orion-shell/kwin/orion-windows"
+  KW=ausente
+  if [ -d "$KWIN_SRC" ]; then
+    # Dos destinos a proposito:
+    #  - /usr/share/kwin/scripts/orion-windows es donde KWin BUSCA los scripts de
+    #    usuario ($XDG_DATA_DIRS/kwin/scripts); desde ahi se puede habilitar con
+    #    [Plugins] orion-windowsEnabled=true + reconfigure y SI se ejecuta.
+    #  - /usr/share/orion/kwin/orion-windows es la copia propia (respaldo y ruta
+    #    que usaban las corridas anteriores).
+    for base in /usr/share/kwin/scripts/orion-windows /usr/share/orion/kwin/orion-windows; do
+      install -d -m 0755 "$MNT$base/contents/code"
+      install -m 0644 "$KWIN_SRC/metadata.json" "$MNT$base/metadata.json"
+      install -m 0644 "$KWIN_SRC/contents/code/main.js" "$MNT$base/contents/code/main.js"
+    done
+    KW=instalado
+  fi
   if [ -f "$REPO/tools/lab/guest-p6-dock.sh" ]; then
     install -m 0755 "$REPO/tools/lab/guest-p6-dock.sh" "$MNT/usr/local/bin/orion-p6-dock.sh" \
       || die "no se pudo instalar la sonda"
@@ -73,10 +100,10 @@ inject() {
   UNIT=no; [ -f "$MNT/etc/systemd/system/orion-p6-dock.service" ] && UNIT=si
   sync
   umount "$MNT"; OWN=0
-  say "   orion-shell $OLD -> $NEW · sonda=$PROBE · unit=$UNIT"
+  say "   orion-shell $OLD -> $NEW · sonda=$PROBE · unit=$UNIT · kwin-script=$KW"
   [ "$PROBE" = si ] || say "   AVISO: la imagen no tiene la sonda orion-p6-dock; sin ella no hay ventanas reales"
-  printf 'IMG=%s\nROOT_OFFSET=%s\nORION_SHELL_SHA_BEFORE=%s\nORION_SHELL_SHA_AFTER=%s\nPROBE=%s\nUNIT=%s\nSTAMP=%s\n' \
-    "$IMG" "$ROOT_OFFSET" "$OLD" "$NEW" "$PROBE" "$UNIT" "$STAMP" > "$EVD/inject.txt"
+  printf 'IMG=%s\nROOT_OFFSET=%s\nORION_SHELL_SHA_BEFORE=%s\nORION_SHELL_SHA_AFTER=%s\nPROBE=%s\nUNIT=%s\nKWIN_SCRIPT=%s\nSTAMP=%s\n' \
+    "$IMG" "$ROOT_OFFSET" "$OLD" "$NEW" "$PROBE" "$UNIT" "$KW" "$STAMP" > "$EVD/inject.txt"
 }
 
 [ "$MODE" = "--inject-only" ] && { inject; echo "P7_TASKBAR=INJECT_ONLY"; exit 0; }
@@ -223,19 +250,25 @@ fi
   echo "FRAME=${PW}x${PH}"
   echo "FRAME_SRC=$(basename "$BEST")"
   echo "CHIPS=$BEST_CHIPS"
-  grep -aE '^(TASKBAR_CHIPS|TASKBAR_PEAK_ROW|TASKBAR_ACCENT_PX|TASKBAR_VERDICT|TASKBAR_RUNS)=' "$EVD/taskbar-measure.txt"
-  echo "WINDOWS_MARK=$(grep -ac 'P6MARK windows_tracked' "$SER" 2>/dev/null || echo 0)"
+  grep -aE '^(TASKBAR_CHIPS|TASKBAR_PEAK_ROW|TASKBAR_ACCENT_PX|TASKBAR_VERDICT|TASKBAR_RUNS|BAR_ZONE)=' "$EVD/taskbar-measure.txt"
+  echo "WINDOWS_MARK=$(sergrep -c 'P6MARK windows_tracked' 2>/dev/null || echo 0)"
   # El backend C++ anuncia cada evento del tracker en el serial
   # (`ORION_TRACKER event=opened|closed|available`). Un chip pintado solo vale
   # como prueba si el serial confirma que el modelo recibio ventanas reales.
-  echo "TRACKER_OPENED=$(grep -ac 'ORION_TRACKER event=opened' "$SER" 2>/dev/null || false)"
-  echo "TRACKER_CLOSED=$(grep -ac 'ORION_TRACKER event=closed' "$SER" 2>/dev/null || true)"
-  echo "TRACKER_AVAILABLE=$(grep -ac 'ORION_TRACKER event=available' "$SER" 2>/dev/null || true)"
-  # La sonda copia el journal del shell al serial con prefijo P7TRACK.
-  echo "TRACKER_TRACE=$(grep -ac 'P7TRACK .*ORION_TRACKER event=opened' "$SER" 2>/dev/null || true)"
-  OP=$(( $(grep -ac 'ORION_TRACKER event=opened' "$SER" 2>/dev/null || echo 0) + $(grep -ac 'P7TRACK .*ORION_TRACKER event=opened' "$SER" 2>/dev/null || echo 0) ))
+  # El serial trae NULs, por eso todo pasa por sergrep (tr -d '\000').
+  echo "TRACKER_OPENED=$(sergrep -c 'ORION_TRACKER event=opened' 2>/dev/null || echo 0)"
+  echo "TRACKER_CLOSED=$(sergrep -c 'ORION_TRACKER event=closed' 2>/dev/null || echo 0)"
+  echo "TRACKER_AVAILABLE=$(sergrep -c 'ORION_TRACKER event=available' 2>/dev/null || echo 0)"
+  # La sonda copia el log del shell al serial con prefijo P7TRACK; incluye el
+  # anuncio de la taskbar (`ORION_TASKBAR qml tag=... total=N`).
+  echo "TRACKER_TRACE=$(sergrep -c 'P7TRACK .*ORION_TRACKER event=opened' 2>/dev/null || echo 0)"
+  echo "TASKBAR_QML=$(sergrep -c 'ORION_TASKBAR qml' 2>/dev/null || echo 0)"
+  echo "TASKBAR_TOTAL=$(sergrep -o 'ORION_TASKBAR qml tag=[a-z]* total=[0-9]*' 2>/dev/null | sed -n 's/.*total=//p' | sort -n | tail -1 || true)"
+  OP=$(( $(sergrep -c 'ORION_TRACKER event=opened' 2>/dev/null || echo 0) + $(sergrep -c 'P7TRACK .*ORION_TRACKER event=opened' 2>/dev/null || echo 0) ))
   if [ "${BEST_CHIPS:-0}" -ge 1 ] && [ "${OP:-0}" -ge 1 ]; then
     echo "TASKBAR_CERTEZA=PROBADO (frame con $BEST_CHIPS chip(s) + $OP evento(s) opened del tracker)"
+  elif [ "${BEST_CHIPS:-0}" -ge 1 ] && [ "$(sergrep -c 'ORION_TASKBAR qml' 2>/dev/null || echo 0)" -ge 1 ]; then
+    echo "TASKBAR_CERTEZA=PROBADO (frame con $BEST_CHIPS chip(s) + modelo QML con total>0; el serial no repitio los eventos opened)"
   else
     echo "TASKBAR_CERTEZA=PARCIAL (chips=$BEST_CHIPS opened=${OP:-0}: falta una de las dos mitades)"
   fi

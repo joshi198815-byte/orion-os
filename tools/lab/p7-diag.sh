@@ -1,18 +1,59 @@
 #!/usr/bin/env bash
-# ORION OS - diagnostico P7: por que la taskbar no muestra chips.
-# Corre DENTRO de WSL como root. Imprime bloques KEY=VAL sin depender de pipes
-# del lado Windows (evita el quoting de cmd.exe).
+# ORION OS - P7: diagnostico rapido del lab (procesos, frames, veredicto).
+# Uso: p7-diag.sh
 set -uo pipefail
-LOG=${1:-/var/tmp/orion-lab/logs/serial-p7.log}
-SER=/var/tmp/orion-lab/logs/serial-p7.log
-echo "ARG=$LOG"
-echo "ARG_SIZE=$(stat -c %s "$LOG" 2>/dev/null || echo ausente)"
-echo "--- tail ARG:"
-tail -25 "$LOG" 2>/dev/null || echo "(vacio)"
-echo "SERIAL=$SER SIZE=$(stat -c %s "$SER" 2>/dev/null || echo ausente)"
-echo "--- marcas P6MARK:"
-grep -a 'P6MARK' "$SER" 2>/dev/null || echo "(ninguna)"
-echo "--- probe (GetAll / tracker_count / lanzando / pids):"
-grep -anE 'GetAll|tracker_count|lanzando|pids:' "$SER" 2>/dev/null | tail -20 || echo "(ninguna)"
-echo "QEMU=$(pgrep -fc 'qemu-system-x86_64' || echo 0)"
-echo "FRAMES=$(ls -1 /var/tmp/orion-lab/shots/p7-*.ppm 2>/dev/null | wc -l)"
+
+LAB=${ORION_LAB:-/var/tmp/orion-lab}
+SER=$LAB/logs/serial-p7.log
+SHOTS=$LAB/shots
+EVD="/mnt/c/ORION OS/docs/evidence/desktop-mvp/p7-taskbar"
+
+echo "== procesos"
+pgrep -af 'qemu-system-x86_64' | head -2 || echo "  qemu: ninguno"
+pgrep -af 'taskbar-pro''ve' | head -2 || echo "  prove: ninguno"
+
+echo "== frames (ultimos 3)"
+ls -t "$SHOTS"/p7-scan-*.ppm 2>/dev/null | head -3 || true
+
+ULT=$(ls -t "$SHOTS"/p7-scan-*.ppm 2>/dev/null | head -1 || true)
+if [ -n "${ULT:-}" ]; then
+    PNG=${ULT%.ppm}.png
+    if [ ! -s "$PNG" ]; then
+        python3 - "$ULT" "$PNG" <<'PY' 2>/dev/null || echo "  (sin conversor ppm->png)"
+import struct, sys, zlib
+src, dst = sys.argv[1], sys.argv[2]
+data = open(src, 'rb').read()
+# P6 cabecera: mnemotecnico, ancho, alto, maxval (con comentarios posibles)
+tok = []
+i = 0
+while len(tok) < 4:
+    while data[i:i+1].isspace(): i += 1
+    if data[i:i+1] == b'#':
+        while data[i:i+1] != b'\n': i += 1
+        continue
+    j = i
+    while not data[j:j+1].isspace(): j += 1
+    tok.append(data[i:j]); i = j
+i += 1
+w, h, mx = int(tok[1]), int(tok[2]), int(tok[3])
+px = data[i:i + w*h*3]
+assert len(px) == w*h*3
+raw = b''.join(b'\x00' + px[y*w*3:(y+1)*w*3] for y in range(h))
+def chunk(t, d):
+    c = struct.pack('>I', len(d)) + t + d
+    return c + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
+png = (b'\x89PNG\r\n\x1a\n'
+       + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0))
+       + chunk(b'IDAT', zlib.compress(raw, 6))
+       + chunk(b'IEND', b''))
+open(dst, 'wb').write(png)
+print("  png=%s (%dx%d)" % (dst, w, h))
+PY
+    fi
+fi
+
+echo "== marcas del serial"
+tr -d '\000' < "$SER" 2>/dev/null | grep -aE 'P6MARK|P7KWIN|P7DBUS|P7STATE|ORION_TASKBAR|P7TRACK' | tail -20 || true
+
+echo "== veredicto en disco"
+cat "$EVD/veredicto.txt" 2>/dev/null || echo "  (sin veredicto)"

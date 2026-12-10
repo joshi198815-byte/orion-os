@@ -13,6 +13,7 @@
 #include <QSettings>
 #include <QStandardPaths>
 #include <QStringList>
+#include <QTimer>
 
 namespace {
 
@@ -59,6 +60,30 @@ QString describeError(const QDBusMessage &reply)
     return QStringLiteral("respuesta inesperada del compositor");
 }
 
+// Habilita un plugin de scripting de KWin en kwinrc ([Plugins] <Id>Enabled=true).
+// Es la unica via que EJECUTA el JS: `loadScript`+`start`/`run` por D-Bus
+// contestan OK y no corren nada (medido in-guest 2026-12-10: script id=1
+// cargado, lastError vacio, total=0 y ni un print del JS).
+bool enableKwinScriptPlugin(const QString &kwinrcPath, const QString &pluginId, QString *error)
+{
+    if (kwinrcPath.isEmpty() || pluginId.isEmpty()) {
+        if (error)
+            *error = QStringLiteral("sin ruta de kwinrc o sin id de plugin");
+        return false;
+    }
+
+    QSettings ini(kwinrcPath, QSettings::IniFormat);
+    ini.setValue(QStringLiteral("Plugins/%1Enabled").arg(pluginId), true);
+    ini.sync();
+    if (ini.status() != QSettings::NoError) {
+        if (error)
+            *error = QStringLiteral("no se pudo escribir %1 ([Plugins] %2Enabled)")
+                         .arg(kwinrcPath, pluginId);
+        return false;
+    }
+    return true;
+}
+
 } // namespace
 
 KWinWindowsBackend::KWinWindowsBackend(const QDBusConnection &connection, QObject *parent)
@@ -86,7 +111,15 @@ QString KWinWindowsBackend::scriptPath() const
     if (!override.isEmpty())
         return QString::fromLocal8Bit(override);
 
+    // Orden: primero el sitio donde KWin busca los scripts de usuario
+    // ($XDG_DATA_DIRS/kwin/scripts/<id> y ~/.local/share/kwin/scripts/<id>),
+    // porque esa ruta ademas se puede habilitar con [Plugins] <id>Enabled=true.
+    // La copia propia en share/orion/kwin queda como respaldo.
     const QStringList candidates = {
+        QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)
+            + QStringLiteral("/kwin/scripts/orion-windows"),
+        QStringLiteral("/usr/local/share/kwin/scripts/orion-windows"),
+        QStringLiteral("/usr/share/kwin/scripts/orion-windows"),
         QCoreApplication::applicationDirPath() + QStringLiteral("/../share/orion/kwin/orion-windows"),
         QStringLiteral("/usr/local/share/orion/kwin/orion-windows"),
         QStringLiteral("/usr/share/orion/kwin/orion-windows"),
@@ -244,20 +277,93 @@ bool KWinWindowsBackend::startPublisher(QString *error)
 
     QStringList failures;
     int id = -1;
-    for (const QString &interface : kScriptingInterfaces) {
-        QDBusMessage reply = call(QStringLiteral("/Scripting"), interface,
-                                  QStringLiteral("loadScript"), {path, m_scriptPlugin});
-        if (reply.type() == QDBusMessage::ErrorMessage) {
-            failures.append(describeError(reply));
-            if (!isUnknown(errorOf(reply)))
+
+    // --- Camino A: script instalado en kwin/scripts y habilitado en kwinrc ----
+    // KWin solo ejecuta los scripts que descubre en $XDG_DATA_DIRS/kwin/scripts
+    // (o ~/.local/share/kwin/scripts) y que estan habilitados en [Plugins]. Si
+    // el script esta ahi, se habilita y se pide `reconfigure`: KWin lo carga sin
+    // reiniciar sesion y llama a TrackerHello. Si no saluda, se informa el fallo
+    // en vez de dejar available=false con lastError vacio.
+    const QString scriptsMarker = QStringLiteral("/kwin/scripts/");
+    const int markerAt = path.indexOf(scriptsMarker);
+    if (markerAt >= 0) {
+        const QString pluginId = path.mid(markerAt + scriptsMarker.length());
+        QString rcError;
+        if (enableKwinScriptPlugin(configFilePath(), pluginId, &rcError)) {
+            m_scriptPlugin = pluginId;
+            QStringList reconfigureFailures;
+            bool reconfigured = false;
+            for (const QString &interface : kKWinInterfaces) {
+                QDBusMessage reply = call(QStringLiteral("/KWin"), interface,
+                                          QStringLiteral("reconfigure"));
+                if (reply.type() == QDBusMessage::ErrorMessage) {
+                    reconfigureFailures.append(describeError(reply));
+                    continue;
+                }
+                QTimer::singleShot(5000, this, [this, pluginId]() {
+                    if (m_ready)
+                        return;
+                    const QString reason = QStringLiteral(
+                        "el script %1 esta habilitado en kwinrc pero no saludo "
+                        "(TrackerHello): KWin no lo ejecuto").arg(pluginId);
+                    setLastError(reason);
+                    publishAvailability(false, reason);
+                });
+                // Sin `return`: el reconfigure deja el plugin habilitado, pero
+                // KWin 6 normalmente ignora los plugins nuevos hasta reiniciar
+                // la sesion. Se sigue con la carga directa (camino B), que es la
+                // que ejecuta el script AHORA.
+                reconfigured = true;
                 break;
-            continue;
+            }
+            if (!reconfigured)
+                failures.append(QStringLiteral("reconfigure: %1")
+                                    .arg(reconfigureFailures.join(QStringLiteral(" | "))));
+        } else {
+            failures.append(rcError);
         }
-        if (!reply.arguments().isEmpty())
-            id = reply.arguments().first().toInt();
+    }
+
+    // --- Camino B: carga por D-Bus (KWin 5 y respaldo) ------------------------
+    // `loadScript(filePath, pluginName)` espera el NOMBRE DEL PLUGIN de
+    // scripting ("javascript"), no el id del script. Pasar el id hacia que KWin
+    // aceptara la llamada y no ejecutara nada: el shell quedaba con
+    // `available=false` y sin un solo error visible. Se prueban las variantes
+    // porque la firma cambio entre KWin 5 y 6.
+    // `loadScript` espera el ARCHIVO del script, no el directorio del paquete.
+    // Pasarle el directorio hace que KWin cree el Script, conteste un id y
+    // ejecute NADA: sintoma exacto medido in-guest (id=1, run() OK, ni un print
+    // del JS, available=false). Si el camino trae un paquete (meta.json +
+    // contents/code/main.js) se carga ese archivo.
+    QString scriptFile = path;
+    if (QFileInfo(path).isDir())
+        scriptFile = QDir(path).filePath(QStringLiteral("contents/code/main.js"));
+    if (!QFileInfo::exists(scriptFile)) {
+        const QString reason = QStringLiteral(
+            "el paquete de KWin no tiene el script ejecutable (%1)").arg(scriptFile);
+        failures.append(reason);
+    }
+
+    const QList<QStringList> argumentVariants = {
+        {scriptFile, m_scriptPlugin},
+        {scriptFile, QStringLiteral("javascript")},
+        {scriptFile},
+    };
+    for (const QString &interface : kScriptingInterfaces) {
+        for (const QStringList &args : argumentVariants) {
+            QDBusMessage reply = call(QStringLiteral("/Scripting"), interface,
+                                      QStringLiteral("loadScript"), QVariantList(args.begin(), args.end()));
+            if (reply.type() == QDBusMessage::ErrorMessage) {
+                failures.append(describeError(reply));
+                continue;
+            }
+            id = reply.arguments().isEmpty() ? -1 : reply.arguments().first().toInt();
+            if (id > 0)
+                break;
+            failures.append(QStringLiteral("loadScript devolvio %1").arg(id));
+        }
         if (id > 0)
             break;
-        failures.append(QStringLiteral("loadScript devolvio %1").arg(id));
     }
 
     if (id <= 0) {
@@ -269,20 +375,41 @@ bool KWinWindowsBackend::startPublisher(QString *error)
     }
     m_scriptId = id;
 
-    // `start()` es lo que ejecuta los scripts cargados por la via D-Bus.
+    // `start()` arranca TODOS los scripts cargados por la via D-Bus y en KWin 6
+    // contesta OK sin ejecutar nada si el script se cargo con loadScript (medido
+    // 2026-12-10: `publicador de KWin cargado (script id=1)`, lastError vacio y
+    // aun asi available=false / total=0 / ni un print del JS). La via correcta
+    // es `org.kde.kwin.Script.run()` sobre /Scripting/Script<id>; `start()` queda
+    // como respaldo para KWin 5.
+    const QStringList runInterfaces = {
+        QStringLiteral("org.kde.kwin.Script"),
+        QStringLiteral("org.kde.KWin.Script"),
+    };
+    const QString scriptObject = QStringLiteral("/Scripting/Script%1").arg(id);
     QStringList startFailures;
     bool started = false;
-    for (const QString &interface : kScriptingInterfaces) {
-        QDBusMessage reply = call(QStringLiteral("/Scripting"), interface,
-                                  QStringLiteral("start"));
+    for (const QString &interface : runInterfaces) {
+        QDBusMessage reply = call(scriptObject, interface, QStringLiteral("run"));
         if (reply.type() == QDBusMessage::ErrorMessage) {
             startFailures.append(describeError(reply));
-            if (!isUnknown(errorOf(reply)))
-                break;
             continue;
         }
         started = true;
         break;
+    }
+    if (!started) {
+        for (const QString &interface : kScriptingInterfaces) {
+            QDBusMessage reply = call(QStringLiteral("/Scripting"), interface,
+                                      QStringLiteral("start"));
+            if (reply.type() == QDBusMessage::ErrorMessage) {
+                startFailures.append(describeError(reply));
+                if (!isUnknown(errorOf(reply)))
+                    break;
+                continue;
+            }
+            started = true;
+            break;
+        }
     }
     if (!started) {
         if (error) {

@@ -29,6 +29,21 @@ Rectangle {
     property string failureText: ""
 
     visible: total > 0 && WindowTracker.available
+    // Diagnostico in-guest de UNA sola vez por cambio de modelo (nada de
+    // temporizadores: el diseno prohibe sondeo). El serial del guest es la unica
+    // salida que ve el host, y sin esto no se distingue "el tracker no tiene
+    // ventanas" de "la barra no las pinta".
+    function announce(tag) {
+        console.log("ORION_TASKBAR qml tag=" + tag + " total=" + taskbar.total
+                    + " available=" + WindowTracker.available
+                    + " backend=" + WindowTracker.backend
+                    + " lastError=" + WindowTracker.lastError)
+    }
+    Component.onCompleted: announce("ready")
+    Connections {
+        target: WindowTracker
+        function onChanged() { taskbar.announce("changed") }
+    }
     // Sin temporizadores ni sondeo: el diagnostico in-guest (el serial es la
     // unica salida del guest) lo emite el backend C++ en cada cambio de estado
     // (`ORION_TRACKER` en windowtracker.cpp). Un latido periodico aca
@@ -102,30 +117,45 @@ Rectangle {
                 // Clic derecho: el menu de la ventana. Solo se ofrecen acciones
                 // sobre ESTA ventana (no "la app"): con varias ventanas del
                 // mismo programa, cada chip va a la suya.
-                Menu {
+                //
+                // Se arma con los componentes del design system (OrionSurface +
+                // OrionMenuRow) y no con `Menu`/`MenuItem` de Controls: el
+                // inventario de tests/unit/test_design_system.py exige que todo
+                // control de Controls este pintado con tokens, y un Menu suelto
+                // cambia de aspecto con el estilo del sistema.
+                Popup {
                     id: chipMenu
                     property string entryId: ""
-                    MenuItem {
-                        text: qsTr("Activar")
-                        onTriggered: {
-                            taskbar.failureText = ""
-                            WindowTracker.activateWindow(chipMenu.entryId)
+                    padding: Theme.spacingS
+                    background: OrionSurface {}
+                    contentItem: Column {
+                        width: Theme.rowHeight * 7
+                        spacing: 0
+                        OrionMenuRow {
+                            width: parent.width
+                            label: qsTr("Activar")
+                            onActivated: {
+                                taskbar.failureText = ""
+                                WindowTracker.activateWindow(chipMenu.entryId)
+                            }
                         }
-                    }
-                    MenuItem {
-                        text: qsTr("Minimizar")
-                        onTriggered: {
-                            taskbar.failureText = ""
-                            if (!WindowTracker.minimizeWindow(chipMenu.entryId))
-                                chip.reportFailure(qsTr("No se pudo minimizar"))
+                        OrionMenuRow {
+                            width: parent.width
+                            label: qsTr("Minimizar")
+                            onActivated: {
+                                taskbar.failureText = ""
+                                if (!WindowTracker.minimizeWindow(chipMenu.entryId))
+                                    chip.reportFailure(qsTr("No se pudo minimizar"))
+                            }
                         }
-                    }
-                    MenuItem {
-                        text: qsTr("Cerrar")
-                        onTriggered: {
-                            taskbar.failureText = ""
-                            if (!WindowTracker.closeWindow(chipMenu.entryId))
-                                chip.reportFailure(qsTr("No se pudo cerrar"))
+                        OrionMenuRow {
+                            width: parent.width
+                            label: qsTr("Cerrar")
+                            onActivated: {
+                                taskbar.failureText = ""
+                                if (!WindowTracker.closeWindow(chipMenu.entryId))
+                                    chip.reportFailure(qsTr("No se pudo cerrar"))
+                            }
                         }
                     }
                 }

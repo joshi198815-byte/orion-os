@@ -32,14 +32,17 @@ DIAG=/home/orion/.local/state/orion/shell-diag.log
 
 asuser()  { runuser -u orion -- env XDG_RUNTIME_DIR=/run/user/1000 \
               WAYLAND_DISPLAY="$WDISP" DISPLAY=:0 "$@" 2>&1; }
-ds()      { runuser -u orion -- dbus-send --session --print-reply "$@" 2>&1; }
+ds()      { timeout 15 runuser -u orion -- dbus-send --session --print-reply "$@" 2>&1 || true; }
 owner()   { ds --dest=org.freedesktop.DBus / org.freedesktop.DBus.NameHasOwner \
               "string:$TRACKER"; }
 state()   { ds --dest="$TRACKER" / "$PROPS".GetAll "string:$IFACE"; }
-# GetAll devuelve variant/array/dict entries; el conteo util es el mayor entero
-# de una linea "uint32 N" (count) o del array de ventanas.
+# Properties.Get puntual de Count: GetAll devuelve el dict entero y en TCG
+# tarda; y el conteo util es el ULTIMO campo de la linea (`variant uint32 2`),
+# no el segundo ("uint32") — ese bug dejaba COUNT vacio y hacia que la sonda
+# marcara windows_missing con dos chips en pantalla (medido 2026-12-10 04:13Z).
 count()   {
-    state | awk '/uint32/ {print $2}' | sort -rn | head -1
+    ds --dest="$TRACKER" / "$PROPS".Get "string:$IFACE" "string:Count" \
+        | awk '/uint32/ {print $NF; exit}'
 }
 
 echo "== P6 DOCK $(date -Is) =="
@@ -104,16 +107,37 @@ echo "pids: kate=$(pgrep -x kate | tr '\n' ' ') konsole=$(pgrep -x konsole | tr 
 mark windows_opened
 
 # --- 3. confirmacion por el bus de sesion --------------------------------
+# Fuente primaria: Properties.Get Count (una sola propiedad, barata en TCG).
+# Respaldo: el propio log del shell (`ORION_TASKBAR ... total=N`), que es el
+# mismo numero que pinta la taskbar — si el bus falla pero el modelo tiene
+# ventanas, la marca debe salir igual.
+COUNT=""
 for i in $(seq 1 20); do
-    STATE=$(state)
-    COUNT=$(printf '%s\n' "$STATE" | awk '/uint32/ {print $2}' | sort -rn | head -1)
+    COUNT=$(count)
     [ -n "${COUNT:-}" ] && [ "${COUNT:-0}" -ge 1 ] && break
     sleep 3
 done
+if [ -z "${COUNT:-}" ] || [ "${COUNT:-0}" -lt 1 ]; then
+    LCOUNT=$(grep -ah -o 'ORION_TASKBAR qml tag=[a-z]* total=[0-9]*' \
+        "$DIAG" /home/*/.local/state/orion/*.log 2>/dev/null | tail -1 \
+        | sed -n 's/.*total=//p')
+    [ -n "${LCOUNT:-}" ] && COUNT=$LCOUNT
+fi
+STATE=$(state)
 echo "-- GetAll tras abrir ventanas (intento $i) --"
 printf '%s\n' "${STATE:-<vacio>}" | sed 's/^/  /' | head -60
 echo "tracker_count=${COUNT:-<vacio>}"
-mark windows_tracked
+# La marca solo se emite si el tracker REALMENTE reporto ventanas. Antes iba
+# incondicional, asi que una corrida sin ventanas dejaba `windows_tracked` en el
+# serial y el host lo leia como exito (falso positivo medido el 2026-12-10).
+if [ -n "${COUNT:-}" ] && [ "${COUNT:-0}" -ge 1 ]; then
+    mark windows_tracked
+else
+    mark windows_missing
+fi
+
+# El rastro del tracker se vuelca una sola vez mas abajo: antes habia un bloque
+# duplicado que escribia P7TRACK dos veces y ensuciaba el conteo del host.
 # El shell anuncia cada evento del tracker con qInfo (`ORION_TRACKER ...`) y eso
 # cae en el journal de la sesion; el serial es la unica salida que ve el host,
 # asi que se copia ahi con prefijo P7TRACK. Sin esto la evidencia pixel no se
@@ -123,12 +147,12 @@ echo "-- rastro del tracker (log del shell) --"
 # $XDG_STATE_HOME/orion/*.log (desktop/session/orion-session:17-18), no al
 # journal del sistema: journalctl como root no lo ve. Se busca el archivo real.
 TRACE=""
-for f in /home/*/.local/state/orion/*.log /root/.local/state/orion/*.log; do
+for f in "$DIAG" /home/*/.local/state/orion/*.log /root/.local/state/orion/*.log; do
     [ -f "$f" ] || continue
-    HIT=$(grep -a 'ORION_TRACKER' "$f" 2>/dev/null | tail -12)
+    HIT=$(grep -a -E 'ORION_TRACKER|ORION_TASKBAR' "$f" 2>/dev/null | tail -12)
     [ -n "$HIT" ] && TRACE="$HIT"
 done
-[ -z "$TRACE" ] && TRACE=$(journalctl -b --no-pager -o cat 2>/dev/null | grep -a 'ORION_TRACKER' | tail -12)
+[ -z "$TRACE" ] && TRACE=$(timeout 20 journalctl -b --no-pager -o cat 2>/dev/null | grep -a -E 'ORION_TRACKER|ORION_TASKBAR' | tail -12)
 if [ -n "$TRACE" ]; then
     printf '%s\n' "$TRACE" | while IFS= read -r line; do
         printf 'P7TRACK %s\n' "$line" >/dev/ttyS0 2>/dev/null || true
@@ -136,6 +160,36 @@ if [ -n "$TRACE" ]; then
 else
     printf 'P7TRACK none\n' >/dev/ttyS0 2>/dev/null || true
 fi
+
+# KWin es quien carga el script publicador: si `loadScript` contesta OK y el JS
+# revienta, el unico rastro vive en el journal del compositor. Se vuelca aparte
+# (P7KWIN). Acotado con -n y timeout: en TCG un journalctl abierto tarda minutos
+# y dejaba la sonda colgada antes de escribir nada (medido 2026-12-10 04:14Z).
+{
+    printf 'P7STATE shell_pid=%s kwin_pid=%s\n' \
+        "$(pgrep -x orion-shell | head -1)" "$(pgrep -x kwin_wayland | head -1)" >/dev/ttyS0 2>/dev/null || true
+    printf 'P7STATE state_dir=%s\n' \
+        "$(ls /home/orion/.local/state/orion/ 2>/dev/null | tr '\n' ' ')" >/dev/ttyS0 2>/dev/null || true
+    for u in plasma-kwin_wayland kwin_wayland kwin_x11; do
+        timeout 25 journalctl -b --no-pager -o cat -u "$u" -n 400 2>/dev/null \
+            | grep -aiE 'orion|loadScript|script|javascript|error' | tail -10 \
+            | while IFS= read -r line; do
+                printf 'P7KWIN %s: %s\n' "$u" "$line" >/dev/ttyS0 2>/dev/null || true
+            done
+    done
+} || true
+
+# Estado real del scripting: si KWin tiene o no cargado el publicador.
+{
+    for id in 1 2 3; do
+        R=$(timeout 10 qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.isScriptLoaded "$id" 2>/dev/null || true)
+        [ -n "$R" ] && printf 'P7DBUS isScriptLoaded %s=%s\n' "$id" "$R" >/dev/ttyS0 2>/dev/null || true
+    done
+    timeout 10 qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting 2>/dev/null | head -4 \
+        | while IFS= read -r line; do
+            printf 'P7DBUS api %s\n' "$line" >/dev/ttyS0 2>/dev/null || true
+        done
+} || true
 
 # --- 4. ciclo de activacion entre las dos ventanas -----------------------
 # API publica de scripting de KWin 6 (loadScript + start), la que documenta

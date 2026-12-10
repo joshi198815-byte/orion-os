@@ -69,6 +69,11 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--max-chip-ratio", type=float, default=0.45,
                         help="un chip nunca ocupa mas de esta fraccion del ancho")
     parser.add_argument("--threshold", type=int, default=60)
+    # La barra del shell v0.1 es un dock FLOTANTE anclado abajo (Main.qml), no la
+    # franja superior: medir solo arriba daba TASKBAR_CHIPS=0 con el dock lleno
+    # de chips (medido 2026-12-10 04:13Z sobre el frame 21). `auto` escanea las
+    # dos franjas y se queda con la que tiene mas chips.
+    parser.add_argument("--zone", choices=["auto", "top", "bottom", "full"], default="auto")
     args = parser.parse_args(argv)
 
     try:
@@ -78,46 +83,66 @@ def main(argv: list[str]) -> int:
         print("TASKBAR_VERDICT=ERROR")
         return 2
 
-    bar_h = args.bar_height or max(16, height // 20)
-    bar_h = min(bar_h, height)
+    band_h = args.bar_height or max(16, height // 20)
+    band_h = min(band_h, height)
 
-    # Fondo de la barra: color dominante de la franja completa.
-    counts: Counter[tuple[int, int, int]] = Counter()
-    for y in range(0, bar_h, max(1, bar_h // 12)):
-        counts.update(row_rgb(pixels, width, y))
-    background = counts.most_common(1)[0][0]
-
-    # Fila central de la barra: los chips se cuentan ahi (evita bordes/redondeo).
     # Un chip es un tramo acotado: si un "tramo" cubre casi todo el ancho es el
     # fondo/gradiente de la barra, no un chip (falso positivo que ya se vio en un
     # frame real con 0 ventanas). Por eso se descartan los tramos demasiado anchos.
     max_chip_w = max(args.min_chip_width + 1, int(width * args.max_chip_ratio))
-    best_row, best_chips, best_runs = -1, -1, []
-    for y in range(max(1, bar_h // 4), max(2, bar_h - 1)):
-        runs: list[tuple[int, int]] = []
-        run_start = -1
-        for x, px in enumerate(row_rgb(pixels, width, y)):
-            far = dist(px, background) > args.threshold
-            if far and run_start < 0:
-                run_start = x
-            elif not far and run_start >= 0:
-                if args.min_chip_width <= x - run_start <= max_chip_w:
-                    runs.append((run_start, x))
-                run_start = -1
-        if run_start >= 0 and args.min_chip_width <= width - run_start <= max_chip_w:
-            runs.append((run_start, width))
-        if len(runs) > best_chips:
-            best_row, best_chips, best_runs = y, len(runs), runs
+
+    def scan(y0: int, y1: int) -> tuple[int, int, list[tuple[int, int]], tuple[int, int, int]]:
+        """Devuelve (fila, chips, tramos, fondo) de la banda [y0, y1)."""
+        counts: Counter[tuple[int, int, int]] = Counter()
+        for y in range(y0, y1, max(1, (y1 - y0) // 12 or 1)):
+            counts.update(row_rgb(pixels, width, y))
+        background = counts.most_common(1)[0][0]
+        best_row, best_chips, best_runs = -1, -1, []
+        for y in range(max(y0 + 1, y0 + (y1 - y0) // 4), max(y0 + 2, y1 - 1)):
+            runs: list[tuple[int, int]] = []
+            run_start = -1
+            for x, px in enumerate(row_rgb(pixels, width, y)):
+                far = dist(px, background) > args.threshold
+                if far and run_start < 0:
+                    run_start = x
+                elif not far and run_start >= 0:
+                    if args.min_chip_width <= x - run_start <= max_chip_w:
+                        runs.append((run_start, x))
+                    run_start = -1
+            if run_start >= 0 and args.min_chip_width <= width - run_start <= max_chip_w:
+                runs.append((run_start, width))
+            if len(runs) > best_chips:
+                best_row, best_chips, best_runs = y, len(runs), runs
+        return best_row, best_chips, best_runs, background
+
+    zones = {
+        "top": [(0, band_h)],
+        "bottom": [(height - band_h, height)],
+        "full": [(0, height)],
+        "auto": [(0, band_h), (height - band_h, height)],
+    }[args.zone]
+
+    best_row, best_chips, best_runs, background = -1, -1, [], (0, 0, 0)
+    zone_name = args.zone
+    band = zones[0]
+    for idx, (y0, y1) in enumerate(zones):
+        row, chips, runs, bg = scan(y0, y1)
+        if chips > best_chips:
+            best_row, best_chips, best_runs, background = row, chips, runs, bg
+            band = (y0, y1)
+            if args.zone == "auto":
+                zone_name = "bottom" if idx == 1 else "top"
 
     accent = 0
-    for y in range(bar_h):
+    for y in range(band[0], band[1]):
         for r, g, b in row_rgb(pixels, width, y):
             if b > 150 and b - r > 60 and 120 <= g <= 205:
                 accent += 1
 
     print(f"TASKBAR_FRAME={args.frame}")
     print(f"FRAME={width}x{height}")
-    print(f"BAR_HEIGHT={bar_h}")
+    print(f"BAR_ZONE={zone_name} band={band[0]}-{band[1]}")
+    print(f"BAR_HEIGHT={band[1] - band[0]}")
     print(f"BAR_BG={background[0]},{background[1]},{background[2]}")
     print(f"TASKBAR_PEAK_ROW={best_row}")
     print(f"TASKBAR_CHIPS={best_chips}")

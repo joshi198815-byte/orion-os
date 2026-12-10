@@ -168,16 +168,28 @@ install_session_files() {
         fi
         # Publicador de ventanas del Dock: el shell lo carga con
         # org.kde.KWin.Scripting.loadScript y KWin le avisa por D-Bus cada alta,
-        # cambio, activacion y cierre. Se instala en la ruta que busca el backend
-        # (KWinWindowsBackend::scriptPath).
+        # cambio, activacion y cierre.
+        #
+        # Se instala en DOS rutas y no es redundancia:
+        #  - /usr/share/kwin/scripts/orion-windows es el directorio que KWin
+        #    escanea para scripts de usuario ($XDG_DATA_DIRS/kwin/scripts). Solo
+        #    desde ahi se puede habilitar con [Plugins] orion-windowsEnabled=true
+        #    + org.kde.KWin.reconfigure, que es la via que de verdad EJECUTA el
+        #    JS (medido in-guest 2026-12-10: loadScript+run contestan OK y no
+        #    corren nada).
+        #  - /usr/share/orion/kwin/orion-windows es la copia propia que busca
+        #    KWinWindowsBackend::scriptPath como respaldo.
         local windows_src="$REPO_ROOT/desktop/shell/orion-shell/kwin/orion-windows"
         if [ -f "$windows_src/metadata.json" ] && [ -f "$windows_src/contents/code/main.js" ]; then
-            install -d -m 0755 "$R/usr/share/orion/kwin/orion-windows/contents/code"
-            install -m 0644 "$windows_src/metadata.json" \
-                "$R/usr/share/orion/kwin/orion-windows/metadata.json"
-            install -m 0644 "$windows_src/contents/code/main.js" \
-                "$R/usr/share/orion/kwin/orion-windows/contents/code/main.js"
-            log "publicador de ventanas instalado en /usr/share/orion/kwin/orion-windows"
+            local dest
+            for dest in /usr/share/kwin/scripts/orion-windows \
+                        /usr/share/orion/kwin/orion-windows; do
+                install -d -m 0755 "$R$dest/contents/code"
+                install -m 0644 "$windows_src/metadata.json" "$R$dest/metadata.json"
+                install -m 0644 "$windows_src/contents/code/main.js" \
+                    "$R$dest/contents/code/main.js"
+            done
+            log "publicador de ventanas instalado en /usr/share/kwin/scripts/orion-windows y /usr/share/orion/kwin/orion-windows"
         else
             log "aviso: falta el publicador de ventanas del Dock ($windows_src)"
         fi
