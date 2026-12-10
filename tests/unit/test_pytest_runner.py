@@ -69,6 +69,34 @@ class RunChecksParserTest(unittest.TestCase):
             "findstr /B ancla al inicio y falla con el prefijo '====='",
         )
 
+    def test_findstr_del_cmd_acepta_la_linea_real(self):
+        """findstr no ancla: tiene que encontrar el conteo tras '====='.
+
+        Replica en Python el patron /C:"[0-9][0-9]* passed" de run-checks.cmd.
+        Si alguien vuelve a meter /B, la linea real de pytest (que empieza con
+        '=====') deja de matchear y el runner reporta "sin resumen".
+        """
+        code = code_only(RUN_CHECKS_CMD.read_text(encoding="utf-8"))
+        patrones = re.findall(r'findstr\s+/R\s+/C:"([^"]+)"', code)
+        self.assertTrue(patrones, "no encuentro los findstr del runner")
+        conteo = [p for p in patrones if "passed" in p]
+        self.assertTrue(conteo, "falta el patron de conteo de passed")
+        for patron in conteo:
+            self.assertIsNotNone(
+                re.search(patron, LINEA_RESUMEN), f"no matchea la linea real: {patron}"
+            )
+
+    def test_no_matchea_un_conteo_citado_dentro_de_un_test(self):
+        """La salida completa va al log: '3 failed' puede aparecer en un docstring."""
+        code = code_only(RUN_CHECKS_SH.read_text(encoding="utf-8"))
+        match = re.search(r"grep -aE '([^']*(?:passed\|failed\|error)[^']*)'", code)
+        self.assertIsNotNone(match, "no encuentro el patron de grep")
+        patron = match.group(1).replace("\\", "")
+        ruido = "el caso 3 failed asi aparece cuando un test cita un fallo"
+        self.assertIsNone(re.search(patron, ruido), patron)
+        self.assertIsNotNone(re.search(patron, LINEA_RESUMEN), patron)
+        self.assertIsNotNone(re.search(patron, "3 failed, 24 passed in 1.0s"), patron)
+
     def test_el_patron_acepta_la_linea_real_de_pytest(self):
         """El regex de run-checks.sh tiene que matchear la salida real."""
         code = code_only(RUN_CHECKS_SH.read_text(encoding="utf-8"))

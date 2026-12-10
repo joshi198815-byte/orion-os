@@ -50,7 +50,7 @@ rc_valid=$?
 
 # Conteos REALES, extraídos del log (según el runner que se haya usado).
 case "$RUNNER" in
-  pytest)   test_line=$(grep -aE '[0-9]+ (passed|failed|error)' "$LOG" | tail -n 1) ;;
+  pytest)   test_line=$(grep -aE '[0-9]+ (passed|failed|error).* in [0-9.]+s' "$LOG" | tail -n 1) ;;
   *)        test_line=$(grep -aE '^Ran [0-9]+ tests? in ' "$LOG" | tail -n 1) ;;
 esac
 valid_line=$(grep -aE '^RESUMEN [0-9]+/[0-9]+' "$LOG" | tail -n 1)

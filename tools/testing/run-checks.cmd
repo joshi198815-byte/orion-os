@@ -18,11 +18,13 @@ set "RCP=%ERRORLEVEL%"
 python tools\testing\validate_repo.py >> "%LOG%" 2>&1
 set "RCV=%ERRORLEVEL%"
 
-rem Resumen real de pytest: "32 passed, 9 skipped, ..." o "3 failed, 32 passed, ..."
+rem Resumen real de pytest: "32 passed, 9 skipped, ... in 3.4s" o "3 failed, 32 passed, ... in 1.0s".
+rem El patron exige " in <tiempo>s" para no matchear texto de un test que cite
+rem un conteo (la salida completa va al log, sin -q).
 set "PYLINE=sin resumen"
-for /f "usebackq delims=" %%L in (`findstr /R /C:"[0-9][0-9]* passed" "%LOG%"`) do set "PYLINE=%%L"
+for /f "usebackq delims=" %%L in (`findstr /R /C:"[0-9][0-9]* passed.* in [0-9.]*s" "%LOG%"`) do set "PYLINE=%%L"
 if not "%PYLINE%"=="sin resumen" goto validline
-for /f "usebackq delims=" %%L in (`findstr /R /C:"[0-9][0-9]* failed" "%LOG%"`) do set "PYLINE=%%L"
+for /f "usebackq delims=" %%L in (`findstr /R /C:"[0-9][0-9]* failed.* in [0-9.]*s" "%LOG%"`) do set "PYLINE=%%L"
 
 :validline
 set "VLINE=sin resumen"
