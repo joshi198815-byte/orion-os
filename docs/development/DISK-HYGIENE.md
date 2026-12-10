@@ -62,14 +62,21 @@ python tools/development/clean-artifacts.py
 python tools/development/clean-artifacts.py --apply
 ```
 
-La raíz por defecto es la del repo. Cualquier otra raíz exige `--force-root`
-explícito; sin ese flag el script aborta con exit 2 y no toca nada (así el
-`--root` no puede usarse para borrar fuera del proyecto).
+La raíz por defecto es la del repo. Una raíz **fuera del repo** exige
+`--force-root` explícito; sin ese flag el script aborta con exit 2 y no toca nada
+(así el `--root` no puede usarse para borrar fuera del proyecto). Las rutas se
+validan por **resolución real** (`Path.resolve()` + comprobación de ancestros), no
+por sintaxis: `..` y symlinks que salen del árbol quedan fuera por construcción.
+
+Si el índice de git no se puede leer (git ausente, repositorio ajeno, índice
+ilegible), el script **aborta cualquier `--apply`** con exit 2: sin la lista de
+versionados no puede garantizar que no borra evidencia. En dry-run sólo advierte.
 
 Salida esperada del modo `--apply`: `RESULTADO=OK liberado=<n> GB fallos=0` y
 exit 0. Con rutas que no se pudieron borrar imprime `RESULTADO=FALLO` y sale 1
-(contando como liberado sólo lo que efectivamente se borró). Con avisos de rutas
-rechazadas imprime `RESULTADO=AVISO` y sale 2.
+(contando como liberado sólo lo que efectivamente se borró; un `rmtree` que deja
+parte del árbol tampoco se declara OK). Con avisos de rutas rechazadas o con git
+ilegible imprime `RESULTADO=AVISO` y sale 2.
 
 ### Un `.gitignore` no desindexa
 

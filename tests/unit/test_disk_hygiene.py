@@ -36,6 +36,16 @@ class TmpRepoTest(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
         self.root = Path(self._tmp.name) / "repo"
         (self.root / ".git").mkdir(parents=True)
+        self._git_init(self.root)
+
+    def _git_init(self, path: Path) -> None:
+        """Repo git real: sin indice legible el script aborta --apply."""
+        path.mkdir(parents=True, exist_ok=True)
+        result = subprocess.run(
+            ["git", "-C", str(path), "init", "-q"], capture_output=True
+        )
+        if result.returncode != 0:
+            self.skipTest("git no disponible")
 
     def _make(self, rel: str, size: int = 1, mtime: float | None = None) -> Path:
         path = self.root / rel
@@ -122,6 +132,7 @@ class DiskHygieneSafetyTest(TmpRepoTest):
         victima = fuera / "build" / "work" / "x"
         victima.parent.mkdir(parents=True, exist_ok=True)
         victima.write_bytes(b"x" * 10)
+        self._git_init(fuera)
 
         buffer = io.StringIO()
         with contextlib.redirect_stdout(buffer):
@@ -229,7 +240,6 @@ class DiskHygienePlanTest(TmpRepoTest):
 
 class DiskHygieneGitGuardTest(TmpRepoTest):
     """Lo versionado se conserva aunque un .gitignore lo ignore."""
-
     def setUp(self):
         super().setUp()
         r = subprocess.run(
@@ -265,16 +275,113 @@ class DiskHygieneGitGuardTest(TmpRepoTest):
         )
 
     def test_borra_lo_no_versionado_del_mismo_arbol(self):
+        """Arbol mixto: convive evidencia versionada con basura sin versionar."""
+        versionado = self._make("docs/evidence/phase4-virgl/VIRGL-1/report.txt", 10)
         huerfano = self._make("docs/evidence/phase4-virgl/VIRGL-2/dump.log", 10)
+        (self.root / ".gitignore").write_text(
+            "docs/evidence/**/VIRGL-*\n", encoding="utf-8"
+        )
         subprocess.run(
             ["git", "-C", str(self.root), "add", "-f", ".gitignore"],
+            check=True,
             capture_output=True,
         )
+        subprocess.run(
+            [
+                "git",
+                "-C",
+                str(self.root),
+                "add",
+                "-f",
+                "docs/evidence/phase4-virgl/VIRGL-1/report.txt",
+            ],
+            check=True,
+            capture_output=True,
+        )
+
+        tracked = self.m.tracked_paths(self.root)
+        self.assertTrue(tracked, "el indice no puede quedar vacio en este test")
 
         rc, out = self._run("--apply")
 
         self.assertEqual(rc, 0, out)
-        self.assertFalse(huerfano.exists())
+        self.assertTrue(versionado.exists(), "lo versionado se conserva")
+        self.assertFalse(huerfano.exists(), "lo no versionado se borra")
+
+    def test_git_caido_aborta_el_apply(self):
+        """Sin indice legible no se puede garantizar nada: no se borra."""
+        victima = self._make("docs/evidence/phase4-virgl/VIRGL-9/report.txt", 10)
+        original = self.m.subprocess.run
+
+        def sin_git(*_args, **_kwargs):
+            raise OSError("git no disponible")
+
+        self.m.subprocess.run = sin_git
+        try:
+            self.assertIsNone(self.m.tracked_paths(self.root))
+            rc, out = self._run("--apply")
+        finally:
+            self.m.subprocess.run = original
+
+        self.assertEqual(rc, 2, out)
+        self.assertIn("no se pudo leer el indice git", out)
+        self.assertTrue(victima.exists(), "sin git no se borra nada")
+
+    def test_git_caido_en_dry_run_solo_avisa(self):
+        self._make("docs/evidence/phase4-virgl/VIRGL-9/report.txt", 10)
+        original = self.m.subprocess.run
+
+        def sin_git(*_args, **_kwargs):
+            raise OSError("git no disponible")
+
+        self.m.subprocess.run = sin_git
+        try:
+            rc, out = self._run()
+        finally:
+            self.m.subprocess.run = original
+
+        self.assertEqual(rc, 2, out)
+        self.assertIn("AVISO", out)
+
+
+class DiskHygieneRobustnessTest(TmpRepoTest):
+    def test_handler_de_rmtree_relanza_si_el_reintento_falla(self):
+        """shutil se traga las excepciones del handler: hay que relanzar."""
+        original = self.m.os.chmod
+
+        def chmod_falla(_path, _mode):
+            raise OSError("readonly de verdad")
+
+        self.m.os.chmod = chmod_falla
+        try:
+            with self.assertRaises(OSError) as ctx:
+                self.m._handle_remove_error(
+                    lambda _p: (_ for _ in ()).throw(OSError("bloqueado")),
+                    self.root / "x.img",
+                    OSError("origen"),
+                )
+        finally:
+            self.m.os.chmod = original
+        self.assertIn("no se pudo borrar", str(ctx.exception))
+
+    def test_remove_lanza_si_el_arbol_queda(self):
+        directorio = self.root / "build" / "work"
+        directorio.mkdir(parents=True)
+        original = self.m.shutil.rmtree
+        self.m.shutil.rmtree = lambda *a, **k: None
+        try:
+            with self.assertRaises(OSError) as ctx:
+                self.m.remove(directorio)
+        finally:
+            self.m.shutil.rmtree = original
+        self.assertIn("quedo sin borrar", str(ctx.exception))
+
+    def test_root_inexistente_sale_2(self):
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            rc = self.m.main(["--root", str(self.root / "no-existe"), "--force-root"])
+        self.assertEqual(rc, 2, buffer.getvalue())
+        self.assertIn("no es un directorio", buffer.getvalue())
 
 
 class DiskHygieneDocTest(unittest.TestCase):

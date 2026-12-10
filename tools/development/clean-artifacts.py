@@ -127,7 +127,15 @@ def plan_output_dir(directory: Path) -> list[Path]:
 
     keep: Path | None = None
     if images:
-        keep = max(images, key=lambda p: p.stat().st_mtime)
+        def _mtime(path: Path) -> float:
+            # El .img puede desaparecer entre rglob y la medicion (build en
+            # paralelo): no debe tumbar el dry-run entero.
+            try:
+                return path.stat().st_mtime
+            except OSError:
+                return 0.0
+
+        keep = max(images, key=_mtime)
         for old in images:
             if old == keep:
                 continue
@@ -150,13 +158,13 @@ def plan_output_dir(directory: Path) -> list[Path]:
     return sorted(junk)
 
 
-def tracked_paths(root: Path) -> set[Path]:
-    """Rutas versionadas en git bajo root (vacio si git no responde).
+def tracked_paths(root: Path) -> set[Path] | None:
+    """Rutas versionadas en git bajo root, o None si git no respondio.
 
-    La regla conserva lo versionado, y un .gitignore no desindexa: archivos
-    como docs/evidence/**/VIRGL-* pueden seguir en el indice aunque el patron
-    los ignore. Sin git el conjunto queda vacio y el script borra igual, por
-    eso el dry-run es obligatorio.
+    La distincion entre 'el repo no tiene nada versionado' (set vacio) y 'git
+    no respondio' (None) es de seguridad: sin ella, un git ausente o un indice
+    ilegible dejaria el protegido vacio y --apply borraria artefactos
+    versionados (un .gitignore no desindexa).
     """
     try:
         top = subprocess.run(
@@ -171,12 +179,12 @@ def tracked_paths(root: Path) -> set[Path]:
             check=True,
         )
     except (OSError, subprocess.CalledProcessError):
-        return set()
+        return None
     names = listed.stdout.decode("utf-8", "replace").split("\0")
     return {toplevel / name for name in names if name}
 
 
-def is_tracked(path: Path, tracked: set[Path]) -> bool:
+def is_tracked(path: Path, tracked: set[Path] | None) -> bool:
     if not tracked:
         return False
     return any(t == path or path in t.parents for t in tracked)
@@ -232,7 +240,6 @@ def build_plan(root: Path = REPO_ROOT) -> tuple[list[Path], list[str]]:
     tracked = tracked_paths(root)
     return [p for p in candidates if not is_tracked(p, tracked)], warnings
 
-
 def path_size(path: Path) -> int:
     try:
         if path.is_symlink() or path.is_file():
@@ -260,13 +267,18 @@ def human(size: int) -> str:
     return f"{value:.1f} GB"
 
 
-def _handle_remove_error(func, path, _exc):
-    """Reintenta tras quitar el bit de solo-lectura (Windows deja .img readonly)."""
+def _handle_remove_error(func, path, exc):
+    """Reintenta tras quitar el bit de solo-lectura (Windows deja .img readonly).
+
+    Si el reintento tambien falla, re-lanza: shutil.rmtree se traga las
+    excepciones del handler, y un borrado a medias reportado como OK es peor
+    que un fallo visible.
+    """
     try:
         os.chmod(path, stat.S_IWRITE | stat.S_IREAD)
         func(path)
-    except OSError:
-        pass
+    except OSError as retry_exc:
+        raise OSError(f"no se pudo borrar {path}: {retry_exc}") from exc
 
 
 def remove(path: Path) -> None:
@@ -281,6 +293,11 @@ def remove(path: Path) -> None:
         shutil.rmtree(path, onexc=_handle_remove_error)
     else:
         shutil.rmtree(path, onerror=_handle_remove_error)
+        # Con `onerror` rmtree no propaga: si quedo algo, es un fallo real.
+        if path.exists():
+            raise OSError(f"quedo sin borrar: {path}")
+    if path.exists():
+        raise OSError(f"quedo sin borrar: {path}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -312,6 +329,19 @@ def main(argv: list[str] | None = None) -> int:
         print("       La garantia de 'solo dentro del repo' se rompe asi.")
         print("       Si es intencional, repetir con --force-root.")
         return 2
+    if not root.is_dir():
+        print(f"ERROR: --root no es un directorio existente: {root}")
+        return 2
+
+    git_ok = tracked_paths(root) is not None
+    if not git_ok:
+        print(f"ERROR: no se pudo leer el indice git de {root}")
+        print("       Sin esa lista no se puede garantizar que no se borre")
+        print("       evidencia versionada (un .gitignore no desindexa).")
+        if args.apply:
+            print("       Abortado sin borrar nada. Revisar git o commitear.")
+            return 2
+        print("       AVISO: el plan de abajo se calculo sin la proteccion de git.")
 
     candidates, warnings = candidate_paths(root)
     tracked = tracked_paths(root)
@@ -324,9 +354,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"INFO versionado en git (se conserva): {path.relative_to(root)}")
 
     if not targets:
-        suffix = " (con avisos)" if warnings else ""
+        suffix = " (con avisos)" if warnings or not git_ok else ""
         print(f"LIMPIEZA: nada que borrar{suffix}.")
-        return 2 if warnings else 0
+        return 2 if (warnings or not git_ok) else 0
 
     sizes: dict[Path, int] = {}
     total = 0
@@ -340,7 +370,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"--- {len(targets)} rutas, {human(total)} recuperables ({mode})")
     if not args.apply:
         print("Para borrar: volve a correr con --apply")
-        return 2 if warnings else 0
+        return 2 if (warnings or not git_ok) else 0
 
     failed = 0
     freed = 0
@@ -355,7 +385,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if failed:
         status = "FALLO"
-    elif warnings:
+    elif warnings or not git_ok:
         status = "AVISO"
     else:
         status = "OK"
@@ -365,7 +395,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     if failed:
         return 1
-    return 2 if warnings else 0
+    return 2 if (warnings or not git_ok) else 0
 
 
 if __name__ == "__main__":
