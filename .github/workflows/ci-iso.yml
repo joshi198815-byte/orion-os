@@ -1,0 +1,91 @@
+name: CI — la ISO arranca (BIOS y UEFI)
+
+# Hito H5 de docs/UPDATES.md. El job `validate` de ci.yml sólo mira Python,
+# estructura y shell: la ISO podía dejar de arrancar con el CI en verde.
+#
+# Por qué acá y no en el host de desarrollo: el arranque necesita KVM. Los
+# runners ubuntu-latest lo exponen (/dev/kvm) pero el usuario del runner no
+# tiene permiso sobre el nodo; se resuelve con una regla udev. En el host de
+# laboratorio no hay KVM funcional y WSL2 se cae bajo QEMU/loop, así que este
+# job es el único lugar donde el arranque se puede verificar de verdad.
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - "tools/build/**"
+      - "tools/ci/**"
+      - "installer/**"
+      - "platform/**"
+      - "packaging/**"
+      - ".github/workflows/ci-iso.yml"
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iso-boot-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  iso-boot:
+    name: Construir la ISO y arrancarla en QEMU (BIOS + UEFI)
+    runs-on: ubuntu-latest
+    # Construir el rootfs + arrancar dos firmwares. Si se pasa de acá, algo se
+    # colgó: mejor rojo que un job de 6 horas.
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Dependencias de build y de arranque
+        run: |
+          set -eu
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            qemu-system-x86 ovmf ovmf-ia32 \
+            xorriso mtools dosfstools squashfs-tools cpio gzip \
+            grub-pc-bin grub-efi-amd64-bin \
+            mmdebstrap debootstrap rsync parted gdisk util-linux \
+            python3
+
+      - name: Habilitar KVM para el usuario del runner
+        run: |
+          set -eu
+          ls -l /dev/kvm || { echo "El runner no expone /dev/kvm"; exit 1; }
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo chmod 666 /dev/kvm || true
+          ls -l /dev/kvm
+
+      - name: La ISO arranca en BIOS y en UEFI
+        # El script falla si no hay KVM utilizable, si la ISO pesa demasiado poco
+        # o si algún firmware no llega a `orion login:`.
+        run: bash tools/ci/iso-boot.sh --timeout 300
+
+      - name: Publicar evidencia
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iso-boot-evidence
+          path: build/ci-evidence/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Resumen en el run
+        if: always()
+        run: |
+          if [ -f build/ci-evidence/summary.txt ]; then
+            {
+              echo '### Arranque de la ISO'
+              echo '```'
+              cat build/ci-evidence/summary.txt
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi

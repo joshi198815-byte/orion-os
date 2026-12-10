@@ -289,8 +289,28 @@ test_firma_ajena_se_rechaza          OK
 test_artefacto_alterado_se_rechaza   OK
 ```
 
-## H5 — CI que construye y arranca la ISO
-Estado: PENDIENTE
+## H5 — CI que construye y arranca la ISO · CERRADO (2026-12-10)
+Estado: CERRADO
+`.github/workflows/ci-iso.yml` (`iso-boot`) construye la ISO en el runner y la arranca en QEMU
+con **BIOS y UEFI**, exigiendo que la consola llegue a `orion login:`. Usa el mismo E2E que se
+corre a mano (`tools/build/e2e-iso.sh`), vía `tools/ci/iso-boot.sh`:
+
+```
+tools/ci/iso-boot.sh --timeout 300
+ISO_BOOT=PASS
+```
+
+Por qué en CI y no en el host de laboratorio: el arranque necesita KVM. El workflow lo habilita
+con regla udev (`/dev/kvm` a 0666) y el script **verifica que QEMU pueda usarlo** antes de
+construir nada, para no gastar 30 minutos en emulación pura y reportar el fallo como si fuera
+del sistema. En este host no hay KVM funcional y WSL2 se cae bajo QEMU/loop (ver H2).
+
+Guardas contra el falso verde, con contrato en `tests/unit/test_ci_iso_workflow.py` (19 tests):
+- Rechaza la ISO si pesa < 10 MiB (un `xorriso` que muere deja un `.iso` de pocos KB).
+- Exige el veredicto del E2E (`RESULTADO: PASS`), no sólo su `rc=0`.
+- Prohíbe `|| true` / `continue-on-error` en el paso de arranque.
+- Falla con mensaje explícito si no hay KVM o si QEMU no puede inicializarlo.
+- Sube `build/ci-evidence/` (build + boot por firmware + summary) con `if: always()`.
 
 ## H6 — Honestidad del pitch (README/ARQUITECTURA)
 Estado: PENDIENTE
