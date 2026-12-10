@@ -339,6 +339,38 @@ Guardas contra el falso verde, con contrato en `tests/unit/test_ci_iso_workflow.
 - `set -euo pipefail` de punta a punta (el preflight no puede tragarse fallos).
 - Sube `build/ci-evidence/` (build + boot por firmware + summary) con `if: always()`.
 
+### Cinco defectos más, encontrados revisando la ejecutabilidad (commit siguiente)
+
+1. **La evidencia del FAIL no llegaba al artifact.** `e2e-iso.sh` escribía la consola serial en
+   `${ISO}.boot-<fw>.log`, o sea **dentro de `build/out*`**, mientras el artifact sube sólo
+   `build/ci-evidence/`. Ante un fallo quedaba el rc y un `tail` de 20 líneas: justo la evidencia que
+   hacía falta. Fix: `e2e-iso.sh` respeta `ORION_BOOT_LOG_DIR` y `iso-boot.sh` lo apunta al directorio
+   de evidencia (el stderr de QEMU viaja con él).
+2. **`chown -R build` rompía el rootfs.** Abarcaba `build/work/rootfs`, dejando `/bin/su`, `sudo` y
+   `passwd` con owner del runner y sin setuid efectivo; y como el rootfs **se reusa**, la corrida
+   siguiente generaba una ISO con setuid roto. Fix: `chown` sólo de `${ORION_OUT}` (el artefacto).
+3. **El modo estricto no tenía escape.** `ORION_REQUIRE_KVM=1` se exportaba siempre, así que `--iso` y
+   `--skip-build` —documentados en el propio `--help`— dejaban de ser ejecutables en un host sin KVM.
+   Fix: `--allow-tcg` (y `ORION_REQUIRE_KVM=0` del entorno) lo relajan.
+4. **`sudo` descartaba el entorno.** `sudo -n bash …` perdía `ORION_WORK`/`ORION_OUT`: apuntar el build
+   a ext4 por falta de disco se ignoraba en silencio. Además el `source lib/common.sh` no tenía
+   `|| die`, así que un fallo ahí abortaba con `set -e` y sin mensaje. Fix: `$SUDO env ORION_WORK=…
+   ORION_OUT=…` y mensaje explícito cuando no se pueden leer las rutas.
+5. **Rootfs reusado sin validar y selección de ISO por orden alfabético.** Se aceptaba un rootfs de un
+   build abortado (`build-iso.sh` sólo mira `usr/bin/apt-get`) y se elegía la ISO con
+   `sort | tail -n1`, que devuelve el path mayor, no la más reciente cuando coexisten `out/` y
+   `out-graphical/`. Fix: `rootfs_ok()` exige `lib/modules` con kernel y `ls -1t` elige por mtime.
+
+Contrato: `tests/unit/test_ci_iso_workflow.py`, **37 tests** (30 → 37, uno por defecto más los dos de
+contrato que cambiaron de diseño). Verificado:
+
+```
+run_tests tests/unit/test_ci_iso_workflow.py   -> total=37 passed=37 failed=0 (exit=0)
+bash -n tools/ci/iso-boot.sh                   -> ISOBOOT_SINTAXIS_OK
+bash -n tools/build/e2e-iso.sh                 -> E2EISO_SINTAXIS_OK
+bash .jarvis/scripts/h5-smoke.sh               -> SMOKE ok=6 fail=0 (exit=0)
+```
+
 Smoke de comportamiento sin KVM (`.jarvis/scripts/h5-smoke.sh`): 6/6 (`SMOKE ok=6 fail=0`) — falta de
 qemu, `--only` inválido, `--skip-build` sin `--iso`, ISO inexistente, ISO < 10 MiB y `--help` con errexit.
 

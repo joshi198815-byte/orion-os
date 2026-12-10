@@ -102,7 +102,13 @@ case "$FW" in
   *) die "--firmware debe ser bios|uefi (recibí: $FW)" ;;
 esac
 
-boot_log="${ISO}.boot-${FW}.log"
+# El log de la consola serial es la evidencia que hace falta cuando el arranque
+# falla. Por defecto queda junto a la ISO; en CI se manda al directorio de
+# evidencia con ORION_BOOT_LOG_DIR, porque el artifact sube sólo ese directorio y
+# un FAIL sin la consola obliga a reproducir el problema a ciegas.
+boot_dir="${ORION_BOOT_LOG_DIR:-$(dirname "$ISO")}"
+mkdir -p "$boot_dir" 2>/dev/null || true
+boot_log="${boot_dir}/$(basename "$ISO").boot-${FW}.log"
 : > "$boot_log"
 serial="file:${boot_log}"
 

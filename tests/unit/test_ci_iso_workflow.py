@@ -181,14 +181,57 @@ class TestScriptFallaHonestamente(unittest.TestCase):
     def test_eleva_privilegios_para_el_build(self):
         # build-iso.sh llama require_root y muere sin root.
         self.assertIn("sudo -n", self.code)
-        self.assertIn("$SUDO bash tools/build/build-iso.sh", self.code)
+        self.assertIn("bash tools/build/build-iso.sh --from-rootfs", self.code)
+
+    def test_pasa_el_entorno_a_traves_de_sudo(self):
+        """`sudo` descarta el entorno: ORION_WORK/ORION_OUT se perderían.
+
+        Sin esto, apuntar ORION_WORK a ext4 (por disco) se ignora en silencio y
+        el build escribe en el default.
+        """
+        self.assertIn("$SUDO env ORION_WORK=", self.code)
+        self.assertIn("ORION_OUT=", self.code)
+
+    def test_falla_si_common_sh_no_da_rutas(self):
+        # Set -e aborta con rc!=0 pero sin mensaje: hay que decirlo.
+        self.assertIn("no pude leer ORION_ROOTFS/ORION_OUT", self.code)
+        self.assertIn("no definió ORION_ROOTFS/ORION_OUT", self.code)
+
+    def test_valida_que_el_rootfs_este_completo(self):
+        """Un rootfs de un build abortado pasa build-iso.sh (sólo mira apt-get)."""
+        self.assertIn("rootfs_ok", self.code)
+        self.assertIn("lib/modules", self.code)
+        self.assertIn("rootfs quedó incompleto", self.code)
+
+    def test_elige_la_iso_mas_reciente_por_mtime(self):
+        # `sort | tail` elige el path mayor, no la ISO recién construida.
+        self.assertIn("ls -1t", self.code)
+        self.assertNotIn("compgen -G", self.code)
+
+    def test_no_hace_chown_de_todo_build(self):
+        """`chown -R build` rompe el rootfs (setuid de su/sudo/passwd)."""
+        self.assertIn('chown -R "$(id -u):$(id -g)" "$OUT_DIR"', self.code)
+        self.assertNotIn('chown -R "$(id -u):$(id -g)" build', self.code)
+
+    def test_la_consola_serial_va_al_directorio_de_evidencia(self):
+        """Un FAIL sin la consola obliga a reproducir el problema a ciegas."""
+        self.assertIn('ORION_BOOT_LOG_DIR="$EVIDENCE_DIR"', self.code)
+        e2e = code_only(read(E2E))
+        self.assertIn("ORION_BOOT_LOG_DIR:-", e2e,
+                      "el E2E ignora ORION_BOOT_LOG_DIR: el log queda fuera del artifact")
 
     def test_exige_kvm_en_modo_estricto(self):
         """El E2E cae a TCG en silencio; en CI eso es un timeout, no un PASS."""
-        self.assertIn("export ORION_REQUIRE_KVM=1", self.code)
+        self.assertIn('export ORION_REQUIRE_KVM="$REQUIRE_KVM"', self.code)
         # La sonda funcional vive en e2e-iso.sh: acá no se duplica.
         self.assertNotIn("KVM_CHECK=", self.code,
                          "sonda de KVM duplicada: puede divergir de kvm_usable()")
+
+    def test_modo_estricto_tiene_escape_para_laboratorio(self):
+        """El header documenta --iso/--skip-build: deben seguir siendo usables."""
+        self.assertIn("--allow-tcg", self.code)
+        self.assertIn("REQUIRE_KVM=0", self.code)
+        self.assertIn('if [ "$REQUIRE_KVM" = "1" ]', self.code)
 
     def test_verifica_que_existe_kvm_legible(self):
         self.assertIn("[ -e /dev/kvm ]", self.code)
