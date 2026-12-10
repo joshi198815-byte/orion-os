@@ -34,6 +34,8 @@ qt_add_executable(orion-shell
     src/sessionmanager.cpp
     src/settingsservice.h
     src/settingsservice.cpp
+    src/systemservices.h
+    src/systemservices.cpp
     src/systemstatus.h
     src/systemstatus.cpp
     src/virtualdesktops.h

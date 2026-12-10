@@ -61,12 +61,20 @@ log "paquetes solicitados: ${#pkgs[@]}"
 
 # --- debootstrap ------------------------------------------------------------
 step "mmdebstrap (variant=minbase)"
+log "script: $(readlink -f "$0")"
+# apt del chroot: by-hash evita el desfase Release↔Packages mientras el espejo
+# republica índices, y el orden de compresión fija gz primero porque los
+# índices planos ya no se publican (404). El rootfs debe vivir en un filesystem
+# POSIX real: en drvfs/9p apt falla con fchmod (1: Operation not permitted) al
+# escribir var/lib/apt/lists/partial y termina pidiendo el índice plano.
 mmdebstrap \
   --mode=root \
   --variant=minbase \
   --arch="${ORION_ARCH}" \
   --components="${ORION_COMPONENTS}" \
   --include="${include}" \
+  --aptopt='Acquire::By-Hash "yes";' \
+  --aptopt='Acquire::CompressionTypes::Order { "gz"; "xz"; };' \
   --aptopt='APT::Install-Recommends "false"' \
   --aptopt='APT::Install-Suggests "false"' \
   "${ORION_SUITE}" "${ORION_ROOTFS}" "${ORION_MIRROR}"

@@ -420,6 +420,21 @@ Item {
             onCloseRequested: root.settingsOpen = false
         }
 
+        // Atajo directo a Configuración. Existe por dos motivos: es el camino
+        // normal para un usuario con teclado y hace determinista la evidencia
+        // in-guest (no depende de acertar un click en los controles rápidos).
+        Shortcut {
+            sequence: "Ctrl+,"
+            onActivated: root.settingsOpen = !root.settingsOpen
+        }
+
+        // F10: misma acción, tecla simple. La usa la evidencia in-guest, que
+        // sólo puede enviar una tecla por vez por QMP.
+        Shortcut {
+            sequence: "F10"
+            onActivated: root.settingsOpen = !root.settingsOpen
+        }
+
         Shortcut {
             sequence: "Escape"
             enabled: overlayWindow.visible

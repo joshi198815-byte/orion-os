@@ -40,6 +40,7 @@
 #include "notifications.h"
 #include "sessionmanager.h"
 #include "settingsservice.h"
+#include "systemservices.h"
 #include "shellbridge.h"
 #include "systemstatus.h"
 #include "kwindesktops.h"
@@ -325,6 +326,7 @@ int main(int argc, char *argv[])
     // Componente #10 del Desktop MVP: nombre del equipo, zona horaria y NTP
     // reales (timedatectl/hostnamectl) + preferencias del propio shell.
     SettingsService settings;
+    SystemServices services;
     OrionLayerShell layerShell;
     // Escritorios virtuales: KWin es el duenio. El backend D-Bus se suscribe y
     // hace UNA lectura inicial; despues solo reacciona a eventos del compositor.
@@ -402,6 +404,7 @@ int main(int argc, char *argv[])
     context->setContextProperty(QStringLiteral("VirtualDesktops"), &desktops);
     context->setContextProperty(QStringLiteral("WindowTracker"), &windows);
     context->setContextProperty(QStringLiteral("Settings"), &settings);
+    context->setContextProperty(QStringLiteral("SystemServices"), &services);
     context->setContextProperty(QStringLiteral("OrionVersion"), app.applicationVersion());
 
     QObject::connect(

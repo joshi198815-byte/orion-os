@@ -1,0 +1,83 @@
+// ORION OS — Servicios del sistema (PARTE 2 de Configuración).
+//
+// Misma regla que SettingsService: cada valor que la UI muestra sale de una
+// fuente real del host, y cada acción devuelve false con el stderr REAL del
+// comando cuando el sistema la rechaza. Nada de estado optimista.
+//
+// Fuentes:
+//   red      : `nmcli` (NetworkManager) + /sys/class/net/*/operstate
+//   audio    : `wpctl` (PipeWire) → `pactl` (PulseAudio) → socket en /run/user
+//   energía  : /sys/class/power_supply/* + `loginctl` (logind)
+//   hardware : /sys/class/backlight/*, /sys/class/thermal/thermal_zone*
+//
+// Lo que el host no expone se publica como "no disponible" con el motivo, no
+// con un cero que parezca una medición.
+#pragma once
+
+#include <QObject>
+#include <QString>
+#include <QStringList>
+#include <QVariantMap>
+
+class SystemServices : public QObject
+{
+    Q_OBJECT
+
+    // Estado real, en mapas con claves estables (las usa el QML y los tests).
+    Q_PROPERTY(QVariantMap networkState READ networkState NOTIFY changed)
+    Q_PROPERTY(QVariantMap audioState READ audioState NOTIFY changed)
+    Q_PROPERTY(QVariantMap powerState READ powerState NOTIFY changed)
+    Q_PROPERTY(QVariantMap hardwareState READ hardwareState NOTIFY changed)
+
+    // Qué puede hacer este host (herramienta ausente / sin hardware).
+    Q_PROPERTY(QStringList capabilities READ capabilities NOTIFY changed)
+
+    Q_PROPERTY(QString lastError READ lastError NOTIFY changed)
+    Q_PROPERTY(QString lastAction READ lastAction NOTIFY changed)
+
+public:
+    explicit SystemServices(QObject *parent = nullptr);
+
+    QVariantMap networkState() const { return m_network; }
+    QVariantMap audioState() const { return m_audio; }
+    QVariantMap powerState() const { return m_power; }
+    QVariantMap hardwareState() const { return m_hardware; }
+    QStringList capabilities() const { return m_capabilities; }
+    QString lastError() const { return m_lastError; }
+    QString lastAction() const { return m_lastAction; }
+
+    // Relee todo desde el sistema.
+    Q_INVOKABLE void refresh();
+
+    // Escrituras reales. true sólo si el sistema confirmó el cambio.
+    Q_INVOKABLE bool setNetworkEnabled(bool enabled);
+    Q_INVOKABLE bool toggleAudioMute();
+    Q_INVOKABLE bool adjustAudioVolume(int deltaPercent);
+    Q_INVOKABLE bool setBrightness(int percent);
+
+    // Diagnóstico: qué comandos/archivos usó la última lectura.
+    Q_INVOKABLE QString diagnostic() const { return m_diagnostic; }
+
+signals:
+    void changed();
+
+private:
+    void readNetwork();
+    void readAudio();
+    void readPower();
+    void readHardware();
+    QStringList buildCapabilities() const;
+
+    void fail(const QString &action, const QString &reason);
+    void succeed(const QString &action);
+
+    QVariantMap m_network;
+    QVariantMap m_audio;
+    QVariantMap m_power;
+    QVariantMap m_hardware;
+    QStringList m_capabilities;
+
+    QString m_lastError;
+    QString m_lastAction;
+    QString m_diagnostic;
+};

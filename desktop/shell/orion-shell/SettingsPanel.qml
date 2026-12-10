@@ -276,6 +276,169 @@ OrionSurface {
                 onActivated: Settings.setDockAutohide(!Settings.dockAutohide)
             }
 
+            // --- Servicios del sistema (PARTE 2) ------------------------------
+            // Red, audio, energía y brillo leídos del host por SystemServices.
+            // Cada fila muestra el dato real; si el host no expone el servicio,
+            // se dice el motivo en vez de pintar un control inerte.
+            Text {
+                width: parent.width
+                text: qsTr("Servicios del sistema")
+                color: Theme.muted
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeXs
+                font.bold: true
+            }
+
+            // Red
+            Text {
+                width: parent.width
+                text: SystemServices.networkState.available
+                      ? qsTr("Red · %1").arg(SystemServices.networkState.connection
+                                             || SystemServices.networkState.device
+                                             || qsTr("sin conexión"))
+                      : qsTr("Red · no disponible")
+                color: Theme.text
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeSm
+                elide: Text.ElideRight
+            }
+            Text {
+                width: parent.width
+                text: SystemServices.networkState.available
+                      ? qsTr("%1 · conectividad %2 · %3")
+                            .arg(SystemServices.networkState.device)
+                            .arg(SystemServices.networkState.connectivity)
+                            .arg(SystemServices.networkState.ipv4 || qsTr("sin IPv4"))
+                      : SystemServices.networkState.detail
+                color: SystemServices.networkState.available ? Theme.muted : Theme.danger
+                wrapMode: Text.WordWrap
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeXs
+            }
+            OrionMenuRow {
+                width: parent.width
+                label: qsTr("Desactivar la red (nmcli networking off)")
+                detail: SystemServices.networkState.tool
+                enabled: SystemServices.networkState.tool === "nmcli"
+                onActivated: SystemServices.setNetworkEnabled(false)
+            }
+
+            // Audio
+            Text {
+                width: parent.width
+                text: SystemServices.audioState.available
+                      ? qsTr("Audio · %1 · volumen %2%")
+                            .arg(SystemServices.audioState.server)
+                            .arg(SystemServices.audioState.volumePercent)
+                      : qsTr("Audio · no disponible")
+                color: Theme.text
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeSm
+                elide: Text.ElideRight
+            }
+            Text {
+                width: parent.width
+                text: SystemServices.audioState.available
+                      ? (SystemServices.audioState.muted ? qsTr("silenciado") : qsTr("con sonido"))
+                        + " · " + SystemServices.audioState.tool
+                      : SystemServices.audioState.detail
+                color: SystemServices.audioState.available ? Theme.muted : Theme.danger
+                wrapMode: Text.WordWrap
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeXs
+            }
+            Row {
+                width: parent.width
+                spacing: Theme.spacingS
+                visible: SystemServices.audioState.available
+
+                OrionButton {
+                    text: qsTr("−5%")
+                    onActivated: SystemServices.adjustAudioVolume(-5)
+                }
+                OrionButton {
+                    text: qsTr("+5%")
+                    onActivated: SystemServices.adjustAudioVolume(5)
+                }
+                OrionButton {
+                    text: SystemServices.audioState.muted ? qsTr("Quitar silencio")
+                                                          : qsTr("Silenciar")
+                    onActivated: SystemServices.toggleAudioMute()
+                }
+            }
+
+            // Energía y sesión
+            Text {
+                width: parent.width
+                text: SystemServices.powerState.battery
+                      ? qsTr("Batería · %1% · %2")
+                            .arg(SystemServices.powerState.percent)
+                            .arg(SystemServices.powerState.status)
+                      : qsTr("Energía · %1").arg(SystemServices.powerState.detail)
+                color: Theme.text
+                wrapMode: Text.WordWrap
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeSm
+            }
+            Text {
+                width: parent.width
+                text: qsTr("Sesión logind · %1 · %2 · %3 sesión(es)")
+                      .arg(SystemServices.powerState.session || qsTr("sin XDG_SESSION_ID"))
+                      .arg(SystemServices.powerState.sessionState || qsTr("estado desconocido"))
+                      .arg(SystemServices.powerState.sessions)
+                color: Theme.muted
+                wrapMode: Text.WordWrap
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeXs
+            }
+
+            // Brillo y térmica (sysfs)
+            Text {
+                width: parent.width
+                text: SystemServices.hardwareState.backlight
+                      ? qsTr("Brillo · %1%").arg(SystemServices.hardwareState.percent)
+                      : qsTr("Brillo · %1").arg(SystemServices.hardwareState.detail)
+                color: SystemServices.hardwareState.backlight ? Theme.text : Theme.danger
+                wrapMode: Text.WordWrap
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeSm
+            }
+            Row {
+                width: parent.width
+                spacing: Theme.spacingS
+                visible: SystemServices.hardwareState.backlight
+
+                OrionButton {
+                    text: qsTr("−10%")
+                    onActivated: SystemServices.setBrightness(
+                                     Math.max(0, SystemServices.hardwareState.percent - 10))
+                }
+                OrionButton {
+                    text: qsTr("+10%")
+                    onActivated: SystemServices.setBrightness(
+                                     Math.min(100, SystemServices.hardwareState.percent + 10))
+                }
+            }
+            Text {
+                width: parent.width
+                text: SystemServices.hardwareState.thermal
+                      ? qsTr("Térmica · %1 °C").arg(SystemServices.hardwareState.temperatureC.toFixed(1))
+                      : qsTr("Térmica · sin /sys/class/thermal")
+                color: Theme.muted
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeXs
+            }
+
+            Text {
+                width: parent.width
+                visible: SystemServices.lastError.length > 0
+                text: SystemServices.lastError
+                color: Theme.danger
+                wrapMode: Text.WordWrap
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeXs
+            }
+
             // --- Diagnóstico -------------------------------------------------
             Text {
                 width: parent.width
