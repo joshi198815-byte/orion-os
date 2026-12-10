@@ -2,15 +2,25 @@
 
 Sistema operativo independiente basado en Linux, con experiencia propia para escritorio y servidores.
 
-- **Base tecnológica:** Linux (Ubuntu 26.04 LTS como candidata, pendiente de validación)
+- **Base tecnológica:** Linux (Ubuntu 26.04 LTS, kernel de Ubuntu; sin kernel propio)
 - **Arquitectura inicial:** x86-64 · UEFI
-- **Escritorio:** Wayland + Qt 6 / QML (compositor KWin pendiente de prototipo)
-- **Perfiles:** ORION Desktop y ORION Server
+- **Escritorio:** Wayland (KWin como compositor) + shell propio en Qt 6 / QML + C++
+- **Perfiles:** ORION Desktop (funcional) · ORION Server (vacío)
 - **Licencia:** Apache-2.0
 
 ## Estado del proyecto
 
-**Fase 1 de 10 — Project Foundation (en curso).** Este repositorio contiene la fundación técnica: estructura, documentación, estándares, automatización de validación y CI. Todavía no existe shell, kernel propio, instalador ni imagen del sistema (fuera del alcance de la Fase 1, por especificación).
+**v0.1 — Desktop funcional en QEMU, lejos todavía de un producto instalable.** Lo que existe y se
+verifica en laboratorio: shell propio (`desktop/shell/orion-shell/`, 24 QML + 29 C++/H) con dock,
+taskbar con ventanas reales, launcher, panel de configuración, notificaciones y sesión; pipeline de
+imagen de disco GPT/UEFI (`tools/build/build-disk-image.sh`) con rootfs Ubuntu real; instalador
+(`installer/orion-install.sh`); servicios de hardware con D-Bus/sysfs reales; evidencia in-guest en
+`docs/evidence/desktop-mvp/`.
+
+Lo que **no** existe: ORIÓN AI (`ai/`), perfil Server (`server/`), compositor y kernel propios,
+ISO *live* arrancable desde USB, empaquetado DEB/ISO, canal de actualizaciones y repositorio de
+paquetes. El CI valida estructura y tests Python, **no compila el shell**. Diagnóstico completo y
+recomendaciones en [la auditoría end-to-end](docs/audit/AUDITORIA-END-TO-END.md).
 
 ## Estructura
 

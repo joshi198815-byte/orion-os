@@ -4,6 +4,8 @@
 #include <QProcess>
 #include <QStringList>
 
+#include <unistd.h>
+
 namespace {
 const QStringList &allowedVerbs()
 {
@@ -21,7 +23,10 @@ SessionManager::SessionManager(QObject *parent)
 
 bool SessionManager::privilegedSession() const
 {
-    return qgetenv("EUID").toInt() == 0 || qgetenv("UID").toInt() == 0;
+    // EUID/UID no son variables de entorno en una sesión gráfica: son variables
+    // de shell no exportadas, así que qgetenv() devolvía vacío y esto siempre
+    // era false. El euid real se pide al kernel.
+    return ::geteuid() == 0;
 }
 
 void SessionManager::setLastError(const QString &message)
