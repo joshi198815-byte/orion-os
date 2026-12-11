@@ -251,6 +251,18 @@ class SettingsConsumptionTest(unittest.TestCase):
                 self.assertIn('object.insert(QStringLiteral("%s")' % key, source)
                 self.assertIn('object.contains(QStringLiteral("%s")' % key, source)
 
+    def test_panel_de_configuracion_senala_el_contenido_fuera_de_vista(self):
+        """Evidencia 1920x1080 (commit f58dd76): el panel se acota a
+        Theme.sidePanelMaxHeight y, con la seccion Escritorio completa, los
+        deslizadores del dock quedaban fuera del marco sin ninguna senal de scroll."""
+        panel = read(PANEL)
+        self.assertIn("id: scrollHint", panel)
+        self.assertRegex(panel, r"visible:\s*flick\.contentHeight\s*>\s*viewport")
+        self.assertIn("contentHeight: column.implicitHeight", panel)
+        self.assertIn("clip: true", panel)
+        # Sin dependencia nueva: el panel no importa QtQuick.Controls hoy.
+        self.assertNotIn("ScrollBar", panel.split("OrionSurface")[0])
+
     def test_fila_de_deslizador_no_recorta_la_etiqueta_del_valor(self):
         """Regresion visual (captura 07-configuracion): el hueco entre label y valor
         era `row.width - scale(150)` y el texto salia como "1(" en vez de "100 %".

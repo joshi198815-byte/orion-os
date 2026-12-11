@@ -19,6 +19,26 @@ OrionSurface {
     width: Math.min(Theme.launcherWidth, Theme.sidePanelWidth * 2)
     height: Math.min(column.implicitHeight + Theme.spacingL * 2, Theme.sidePanelMaxHeight)
 
+    // El panel se acota a Theme.sidePanelMaxHeight. Cuando el contenido no entra
+    // (1920x1080 con la seccion Escritorio completa, los deslizadores del dock
+    // quedaban fuera del marco) no habia ninguna senal de que hubiera mas abajo:
+    // se veian "Servicios del sistema" y nada indicaba scroll. El indicador es
+    // puro QtQuick (sin QtQuick.Controls) y solo aparece si hace falta.
+    Rectangle {
+        id: scrollHint
+        readonly property real viewport: Math.max(1, flick.height - Theme.spacingL * 2)
+        visible: flick.contentHeight > viewport + 1
+        z: 2
+        width: Theme.scale(3)
+        height: Math.max(Theme.scale(24), viewport * viewport / Math.max(1, flick.contentHeight))
+        radius: width / 2
+        color: Theme.text
+        opacity: 0.35
+        x: settingsPanel.width - width - Theme.spacingXs
+        y: Theme.spacingL + (viewport - height)
+           * (flick.contentY / Math.max(1, flick.contentHeight - viewport))
+    }
+
     // Copia local del nombre que el usuario está escribiendo: se envía al
     // sistema sólo al confirmar, para no disparar hostnamectl por tecla.
     property string draftName: Settings.staticHostname

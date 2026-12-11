@@ -83,7 +83,12 @@ QtObject {
     readonly property int launcherWidth: Math.min(scale(560), Math.max(320, outputWidth - spacingL * 2))
     readonly property int launcherMaxHeight: Math.min(scale(460), Math.max(220, Math.round(outputHeight * 0.66)))
     readonly property int sidePanelWidth: Math.min(scale(360), Math.max(260, outputWidth - spacingL * 2))
-    readonly property int sidePanelMaxHeight: Math.round(outputHeight * 0.72)
+    // Alto maximo del panel lateral: el espacio REAL entre barra superior y dock,
+    // con holgura. Antes era `outputHeight * 0.72`, un numero arbitrario que en
+    // 1920x1080 cortaba la seccion Escritorio (los deslizadores del dock quedaban
+    // fuera del marco) teniendo pantalla de sobra.
+    readonly property int sidePanelMaxHeight: Math.max(scale(240),
+        outputHeight - topBarHeight - dockHeight - spacingL * 4)
 
     // Tipografia (pila sans-serif del sistema, como indica el brand kit).
     readonly property string fontFamily: "Inter, Noto Sans, DejaVu Sans, sans-serif"

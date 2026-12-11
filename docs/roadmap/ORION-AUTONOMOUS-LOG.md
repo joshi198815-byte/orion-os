@@ -500,3 +500,31 @@ Verificación corrida: `python -m pytest` → suite completa en verde, **0 faile
 29 tests OK; `bash tools/build/build-hardware-service.sh` → `RESULTADO=PASS` (39 checks), probado
 tanto por `/tmp/orion-src` como desde la ruta real del repo con espacio (`/mnt/c/ORION OS`).
 
+## Panel de Configuración: alto real y señal de contenido fuera de vista
+
+**Síntoma (evidencia in-guest 1920x1080, `07-configuracion-orion-overlay.png`).** Con la sección
+*Escritorio* completa (los dos deslizadores del dock), la parte baja del panel quedaba fuera del
+marco sin ninguna señal de scroll: se veía *Servicios del sistema* y nada indicaba que hubiera
+más abajo. El panel se recortaba contra `Theme.sidePanelMaxHeight`, que era
+`outputHeight * 0.72`.
+
+**Causa.** Un 72 % fijo del alto de salida no tiene relación con el espacio que el panel realmente
+tiene: en 1080p sobran ~260 px entre barra superior y dock que el número arbitrario desperdiciaba.
+
+**Cambio.**
+
+1. `desktop/shell/orion-shell/Theme.qml`: `sidePanelMaxHeight` pasa a
+   `max(scale(240), outputHeight - topBarHeight - dockHeight - spacingL * 4)`, es decir el hueco
+   real menos holgura, con piso para pantallas chicas (1024x768 sigue entrando).
+2. `desktop/shell/orion-shell/SettingsPanel.qml`: indicador de scroll en QtQuick puro (sin
+   `QtQuick.Controls`, que el panel no importa) que sólo aparece si
+   `flick.contentHeight > viewport`. El deslizador es la única forma de advertir contenido oculto
+   sin agregar una dependencia de estilo.
+
+**Verificación.** `tests/unit/test_settings_service.py` fija las cuatro condiciones que hacían
+falta (`id: scrollHint`, `visible: flick.contentHeight > viewport`,
+`contentHeight: column.implicitHeight`, `clip: true`) y que el panel no gane `ScrollBar`.
+Suite completa: **607 passed, 17 skipped** (289 subtests). Evidencia versionada refrescada con
+la corrida in-guest 1920x1080 (los 10 PNG de `docs/evidence/desktop-mvp/menu-orion/`
+correspondientes a la sesión, incluido `08-dock-ventana-real-*` con ventana real abierta).
+
