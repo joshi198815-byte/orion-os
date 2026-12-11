@@ -142,4 +142,14 @@ if [ "$RUN8" -ne 0 ]; then
     echo "RESULTADO=FALLO (test-hardware-service)"
     exit "$RUN8"
 fi
+# Preferencias del shell (T1.6): persiste con los setters reales y relee con una
+# segunda instancia (arranque nuevo). Aisla su config en un temporal: no toca el
+# HOME del que corre el test.
+QT_QPA_PLATFORM=offscreen HOME=/tmp ./test-settings-service
+RUN9=$?
+echo "TEST_EXIT_SETTINGS_SERVICE=$RUN9"
+if [ "$RUN9" -ne 0 ]; then
+    echo "RESULTADO=FALLO (test-settings-service)"
+    exit "$RUN9"
+fi
 echo "RESULTADO=PASS"

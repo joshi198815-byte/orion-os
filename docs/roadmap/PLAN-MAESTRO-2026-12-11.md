@@ -37,7 +37,7 @@ nada se declara terminado sin evidencia de esta sesión).
 | Brand Kit 1.0 | `desktop/ORION_OS_Brand_Kit/` | `01_Logos` (principal, símbolo, monocromático), `02_Iconos` (Asistente, Browser, Center, OS, Shell), `03_Sistema/ORION_OS_Wallpaper_1920x1080.jpg`, `04_Guia/GUIA_IDENTIDAD_ORION_OS.md` |
 | Desktop Visual Final 1.0 | `desktop/ORION_OS_Desktop_Visual_Final/` | `ESPECIFICACION_VISUAL.md`, `ORION_OS_Desktop_Visual.html`, `assets/` |
 | Build/lab de imagen | `tools/lab/` (`p7-build.sh`, `collect-*.sh`, `guest-p6-dock.sh`, `refresh-settings-evidence.sh`, `lab-run-gui.sh`, QMP helpers) y `tools/testing/` (boot, sesión, captura, sondas) | cadena completa de build + QEMU + captura + evidencia |
-| Pruebas | `tests/unit`, `tests/integration`, `tests/system`, `tests/cpp` | suite Python + 7 binarios C++ |
+| Pruebas | `tests/unit`, `tests/integration`, `tests/system`, `tests/cpp` | suite Python + 8 binarios C++ |
 | Evidencia | `docs/evidence/{desktop-mvp,live,phase4-*,security}/` | capturas in-guest, sondas, verdicts |
 | Documentación de estado | `docs/roadmap/DESKTOP-MVP-STATUS.md`, `PHASE4-FINAL-REPORT.md`, `PLAN-PRODUCTO-2026-12-10.md`, `docs/architecture/*` | inventario de 15 componentes, reportes de fase |
 
@@ -153,6 +153,17 @@ Si algo está rojo, no se avanza a FASE 1 (cap. 13.3).
 | T1.4 | Cobertura de escalado en framebuffer real, no Xvfb (deuda #14) | captura in-guest a 1024x768 y 1920x1080 desde la imagen |
 | T1.5 | Evidencia del selector de escritorios virtuales abierto (deuda #7) | frame in-guest con selector abierto |
 | T1.6 | Persistencia real de opciones del Dock (5.3: posición, tamaño, auto-hide, espaciado) | test que escribe config, reinicia shell y verifica |
+
+> **T1.6 cerrada (2026-12-11).** `tests/cpp/test_settings_service.cpp` (30 chequeos) instancia el
+> mismo `SettingsService` del shell, escribe con los setters reales y relee con una **segunda
+> instancia** —que es exactamente lo que hace `loadPreferences()` en un arranque nuevo—. Verifica:
+> defaults sin archivo, persistencia de `dockPosition`/`dockScale`/`dockSpacing`/`dockAutohide` tras el
+> reinicio, allowlist cerrada de posición (`left`/`right`/vacío se rechazan con motivo en `lastError`),
+> normalización de `«  TOP »`/`« Bottom »`, recorte a los límites reales (scale 0.70–1.60,
+> spacing 0.50–2.00) y que un `settings.json` editado a mano con valores imposibles se descarta al
+> leer. Se aísla con `XDG_CONFIG_HOME` en un `QTemporaryDir`: no toca el HOME de quien corre el test.
+> Evidencia: `wsl bash tools/testing/orion-desktop-cpp-tests.sh` → `RESULTADO=PASS`,
+> `FALLOS=0`, `TEST_EXIT_SETTINGS_SERVICE=0`, exit 0.
 
 ### FASE 2 — Paridad visual con las 4 referencias
 

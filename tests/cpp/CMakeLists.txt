@@ -90,6 +90,19 @@ target_link_libraries(test-kwin-script-provider PRIVATE Qt6::Core Qt6::Qml)
 target_compile_definitions(test-kwin-script-provider PRIVATE
     ORION_KWIN_SCRIPT="${ORION_SHELL_DIR}/kwin/orion-windows/contents/code/main.js")
 
+# Preferencias del shell (T1.6): el MISMO SettingsService del shell, ejercitado
+# sin UI. Verifica que lo escrito sobreviva a un arranque nuevo (segunda
+# instancia leyendo el JSON), que la allowlist de posicion sea cerrada y que los
+# valores fuera de rango se recorten antes de llegar a disco. XDG_CONFIG_HOME se
+# aisla a un QTemporaryDir dentro del propio test.
+add_executable(test-settings-service
+    test_settings_service.cpp
+    ${ORION_SHELL_DIR}/src/settingsservice.cpp
+    ${ORION_SHELL_DIR}/src/settingsservice.h
+)
+target_include_directories(test-settings-service PRIVATE ${ORION_SHELL_DIR}/src)
+target_link_libraries(test-settings-service PRIVATE Qt6::Core)
+
 # Servicio orion-hardware (T7): MISMO backend y adaptador que corren en la
 # imagen, ejercitados contra un sysfs falso en un QTemporaryDir y contra la
 # interfaz D-Bus real dentro de un bus privado. La ruta se deriva de
