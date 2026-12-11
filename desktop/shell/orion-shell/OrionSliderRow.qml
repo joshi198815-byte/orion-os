@@ -27,10 +27,12 @@ Column {
     spacing: Theme.spacingXs
 
     Row {
+        id: header
         width: row.width
         spacing: Theme.spacingS
 
         Text {
+            id: labelText
             text: row.label
             color: Theme.text
             font.family: Theme.fontFamily
@@ -38,9 +40,20 @@ Column {
             anchors.verticalCenter: parent.verticalCenter
         }
 
-        Item { width: Math.max(0, row.width - Theme.scale(150)); height: 1 }
+        // El hueco se calcula con los anchos REALES de los textos; con una
+        // constante (era `row.width - scale(150)`) la etiqueta del valor se
+        // salia del ancho disponible y se recortaba ("1(" en vez de "100 %").
+        Item {
+            width: Math.max(0, header.width
+                               - labelText.implicitWidth
+                               - (trailingText.visible ? trailingText.implicitWidth : 0)
+                               - valueText.implicitWidth
+                               - header.spacing * (trailingText.visible ? 3 : 2))
+            height: 1
+        }
 
         Text {
+            id: trailingText
             text: row.trailingGlyph
             visible: row.trailingGlyph !== ""
             color: row.enabledControl ? Theme.text : Theme.muted
@@ -56,10 +69,11 @@ Column {
         }
 
         Text {
+            id: valueText
             // T7: sin backend no se muestra un porcentaje de relleno. El valor solo
-        // se pinta cuando el control esta habilitado; si no, "no disponible" y
-        // el motivo real viaja en `detail` (p.ej. "Sin control de brillo: ...").
-        text: row.enabledControl ? Math.round(row.value) + "%" : qsTr("no disponible")
+            // se pinta cuando el control esta habilitado; si no, "no disponible" y
+            // el motivo real viaja en `detail` (p.ej. "Sin control de brillo: ...").
+            text: row.enabledControl ? Math.round(row.value) + "%" : qsTr("no disponible")
             color: Theme.muted
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeXs

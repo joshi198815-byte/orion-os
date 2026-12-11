@@ -251,6 +251,20 @@ class SettingsConsumptionTest(unittest.TestCase):
                 self.assertIn('object.insert(QStringLiteral("%s")' % key, source)
                 self.assertIn('object.contains(QStringLiteral("%s")' % key, source)
 
+    def test_fila_de_deslizador_no_recorta_la_etiqueta_del_valor(self):
+        """Regresion visual (captura 07-configuracion): el hueco entre label y valor
+        era `row.width - scale(150)` y el texto salia como "1(" en vez de "100 %".
+
+        El hueco tiene que calcularse con los anchos implicitos de los textos.
+        """
+        slider = read(SLIDER)
+        self.assertNotIn("Theme.scale(150)", slider)
+        self.assertRegex(slider, r"- labelText\.implicitWidth")
+        self.assertRegex(slider, r"- valueText\.implicitWidth")
+        for ident in ["id: labelText", "id: valueText", "id: trailingText"]:
+            with self.subTest(ident=ident):
+                self.assertIn(ident, slider)
+
     def test_deslizador_resincroniza_el_valor_recortado(self):
         """Review 2026-12-11: arrastrar rompe el binding de `value` en Slider.
 
