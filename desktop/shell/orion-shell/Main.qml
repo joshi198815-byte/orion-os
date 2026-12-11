@@ -426,6 +426,10 @@ Item {
             anchors.top: parent.top
             anchors.topMargin: Theme.topBarHeight + Theme.spacingS
             onCloseRequested: root.settingsOpen = false
+            // Las secciones que corren procesos (apt, rfkill, loginctl, .desktop)
+            // se releen al abrir el panel, no en el arranque del shell ni en cada
+            // setter: el constructor las encola y cada apertura las refresca.
+            onVisibleChanged: if (visible) SystemServices.refreshSections()
         }
 
         // Atajo directo a Configuración. Existe por dos motivos: es el camino

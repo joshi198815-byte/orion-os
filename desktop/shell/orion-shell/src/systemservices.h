@@ -65,8 +65,12 @@ public:
     QString lastError() const { return m_lastError; }
     QString lastAction() const { return m_lastAction; }
 
-    // Relee todo desde el sistema.
+    // Relee todo desde el sistema. Solo lo barato (sysfs/nmcli/wpctl): las
+    // secciones que corren procesos con espera van por `refreshSections()`.
     Q_INVOKABLE void refresh();
+    // M5/M9/M10/M11/M12: relee las secciones que lanzan procesos externos. El
+    // panel la llama al abrirse; el constructor la encola tras el primer ciclo.
+    Q_INVOKABLE void refreshSections();
 
     // Escrituras reales. true sólo si el sistema confirmó el cambio.
     Q_INVOKABLE bool setNetworkEnabled(bool enabled);

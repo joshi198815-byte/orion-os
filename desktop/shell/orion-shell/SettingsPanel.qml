@@ -634,7 +634,7 @@ OrionSurface {
                 font.pixelSize: Theme.fontSizeSm
             }
             Row {
-                spacing: Theme.spacingSm
+                spacing: Theme.spacingS
                 visible: SystemServices.bluetoothState.available
                 OrionButton {
                     text: qsTr("Encender")

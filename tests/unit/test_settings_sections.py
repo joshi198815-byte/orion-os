@@ -471,6 +471,7 @@ SYSTEM_H = SHELL / "src" / "systemservices.h"
 SYSTEM_CPP = SHELL / "src" / "systemservices.cpp"
 SESSION_H = SHELL / "src" / "sessionmanager.h"
 SESSION_CPP = SHELL / "src" / "sessionmanager.cpp"
+MAIN_QML = SHELL / "Main.qml"
 
 
 @dataclass(frozen=True)
@@ -606,6 +607,45 @@ def check_service_rows(
     return problems
 
 
+# Secciones que corren procesos externos con espera: apt (8 s), rfkill (3 s),
+# loginctl (3 s) y leer cientos de *.desktop. Si alguna vuelve a `refresh()`,
+# cada cambio de volumen/brillo paga esos procesos y el arranque del shell
+# tambien (regresion real del commit 109917e, corregida en 21ba1a0).
+EXPENSIVE_READS: tuple[str, ...] = (
+    "readUpdates",
+    "readBluetooth",
+    "readAccounts",
+    "readSecurity",
+    "readApplications",
+)
+
+
+def section_refresh_problems(cpp: str, main_qml: str) -> list[str]:
+    """Las lecturas caras no pueden colgarse de `refresh()` ni del constructor."""
+    problems: list[str] = []
+    match = re.search(r"void SystemServices::refresh\(\)\s*\{(.*?)\n\}", cpp, re.S)
+    if not match:
+        return ["no se encontro SystemServices::refresh() en systemservices.cpp"]
+    body = match.group(1)
+    for read in EXPENSIVE_READS:
+        if re.search(rf"\b{read}\s*\(\s*\)", body):
+            problems.append(
+                f"refresh() llama {read}(): cada setter y el arranque pagan sus procesos"
+            )
+    constructor = re.search(
+        r"SystemServices::SystemServices\(QObject \*parent\).*?\n\}", cpp, re.S
+    )
+    if constructor and any(re.search(rf"\b{read}\s*\(\s*\)", constructor.group(0))
+                           for read in EXPENSIVE_READS):
+        problems.append("el constructor llama lecturas caras: bloquea el arranque del shell")
+    if not re.search(r"QTimer::singleShot\(0, this, &SystemServices::refreshSections\)",
+                     constructor.group(0) if constructor else ""):
+        problems.append("el constructor no encola refreshSections(): las secciones no cargarian")
+    if not re.search(r"SystemServices\.refreshSections\s*\(\s*\)", main_qml):
+        problems.append("Main.qml no refresca las secciones al abrir el panel")
+    return problems
+
+
 class ServiceSectionsTest(unittest.TestCase):
     """M2/M3/M4: las filas que escriben al sistema no pueden ser decorativas."""
 
@@ -725,6 +765,23 @@ class ServiceSectionsTest(unittest.TestCase):
         problems = check_service_rows(panel, self.header, self.cpp, (row,), self.session)
         self.assertTrue(
             any("no invoca SessionManager.suspend()" in p for p in problems), problems
+        )
+
+    def test_las_lecturas_caras_no_cuelgan_del_refresh(self) -> None:
+        """Regresion de 109917e: `refresh()` hacia `apt-get -s` en cada accion."""
+        problems = section_refresh_problems(self.cpp, read(MAIN_QML))
+        self.assertEqual(problems, [], "\n".join(problems))
+
+    def test_el_contrato_detecta_lecturas_caras_en_refresh(self) -> None:
+        """El test de arriba no puede pasar por vacio: se le inyecta la regresion."""
+        roto = self.cpp.replace(
+            "    readInput();\n    m_capabilities = buildCapabilities();",
+            "    readInput();\n    readUpdates();\n    m_capabilities = buildCapabilities();",
+        )
+        self.assertNotEqual(roto, self.cpp, "no se pudo inyectar la regresion")
+        problems = section_refresh_problems(roto, read(MAIN_QML))
+        self.assertTrue(
+            any("refresh() llama readUpdates()" in p for p in problems), problems
         )
 
 

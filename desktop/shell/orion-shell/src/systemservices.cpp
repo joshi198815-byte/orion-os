@@ -23,6 +23,7 @@
 #include <QDateTime>
 #include <QDir>
 #include <QStandardPaths>
+#include <QTimer>
 #include <pwd.h>
 #include <unistd.h>
 
@@ -95,6 +96,10 @@ SystemServices::SystemServices(QObject *parent)
     : QObject(parent)
 {
     refresh();
+    // Las lecturas que lanzan procesos con espera (apt 8 s, rfkill 3 s,
+    // loginctl 3 s) NO van en el constructor: bloquearian el arranque del shell.
+    // Se encolan para el primer ciclo del bucle de eventos.
+    QTimer::singleShot(0, this, &SystemServices::refreshSections);
 }
 
 void SystemServices::refresh()
@@ -105,12 +110,21 @@ void SystemServices::refresh()
     readPower();
     readHardware();
     readInput();
+    m_capabilities = buildCapabilities();
+    emit changed();
+}
+
+// Secciones del maestro que cuestan procesos externos (M5 Bluetooth, M9 Usuarios,
+// M10 Seguridad, M11 Aplicaciones, M12 Actualizaciones). Se releen al arrancar
+// (encoladas) y cuando el panel de Configuracion se abre, nunca desde cada
+// setter: cambiar el volumen no tiene por que pagar un `apt-get -s`.
+void SystemServices::refreshSections()
+{
     readUpdates();
     readBluetooth();
     readAccounts();
     readSecurity();
     readApplications();
-    m_capabilities = buildCapabilities();
     emit changed();
 }
 
@@ -689,6 +703,10 @@ void SystemServices::readBluetooth()
     const QString rfkill = QStandardPaths::findExecutable(QStringLiteral("rfkill"));
     if (!rfkill.isEmpty()) {
         QProcess process;
+        // LC_ALL=C: la salida de rfkill esta traducida, y se busca "blocked: yes".
+        QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+        env.insert(QStringLiteral("LC_ALL"), QStringLiteral("C"));
+        process.setProcessEnvironment(env);
         process.start(rfkill, {QStringLiteral("list"), QStringLiteral("bluetooth")});
         if (process.waitForFinished(3000) && process.exitStatus() == QProcess::NormalExit) {
             haveRfkill = true;
@@ -807,6 +825,10 @@ void SystemServices::readAccounts()
 
     int sessions = -1;
     QProcess process;
+    // LC_ALL=C para que `--no-legend` no cambie de formato segun el locale.
+    QProcessEnvironment logindEnv = QProcessEnvironment::systemEnvironment();
+    logindEnv.insert(QStringLiteral("LC_ALL"), QStringLiteral("C"));
+    process.setProcessEnvironment(logindEnv);
     process.start(QStringLiteral("loginctl"),
                   {QStringLiteral("list-sessions"), QStringLiteral("--no-legend")});
     if (process.waitForFinished(3000) && process.exitStatus() == QProcess::NormalExit
