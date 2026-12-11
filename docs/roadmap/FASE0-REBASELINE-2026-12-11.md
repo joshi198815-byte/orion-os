@@ -48,14 +48,21 @@ wsl bash tools/testing/orion-shell-screenshots-res.sh
 → RESULTADO=PASS · exit 0
 ```
 
-Medición independiente de la cabecera IHDR (`.jarvis/scripts/png-dims.py`, exit 0):
+Medición independiente de la cabecera IHDR (`.jarvis/scripts/png-dims.py`, exit 0). Mide **los 90
+frames**, no un representativo, y toma la lista de resoluciones del propio runner
+(`--print-resolutions`), así que no hay una segunda lista que se pueda desincronizar:
 
 ```
-OK   1280x800-01-escritorio-orion-desktop.png  1280x800  (30 frames)
-OK   1024x768-01-escritorio-orion-desktop.png  1024x768  (30 frames)
-OK   1920x1080-01-escritorio-orion-desktop.png 1920x1080 (30 frames)
+RESOLUCIONES_DECLARADAS=1280x800 1024x768 1920x1080
+OK   1280x800: 30/30 frames (pantalla=14 tira=16) a 1280x800
+OK   1024x768: 30/30 frames (pantalla=14 tira=16) a 1024x768
+OK   1920x1080: 30/30 frames (pantalla=14 tira=16) a 1920x1080
 RESULTADO=PASS fallos=0
 ```
+
+El shell exporta dos clases de superficie y el verificador las trata distinto a propósito: las
+completas (`-orion-desktop`, `-orion-overlay`, `-pantalla`) deben ser exactamente WxH; las tiras
+(`-orion-top-bar`, `-orion-dock`) comparten el ancho y tienen alto propio.
 
 Tokens derivados del tamaño real del output: top bar 1280x34 / 1024x28 / 1920x46 y dock
 1280x72 / 1024x57 / 1920x98. Eso cubre la deuda #14 en el costado de *render*
@@ -66,6 +73,19 @@ script quedaba colgado en `stty` porque `xvfb-run` escribe en la terminal y el p
 TTY: el `timeout 40` aparecía en estado `T` (stopped) y nunca avanzaba. Se resuelve lanzándolo
 con `setsid nohup ... < /dev/null`. Sin esa redirección el fallo se ve como "el script no
 termina", no como error.
+
+**Correcciones de la revisión (mismo día).** El runner tenía cuatro formas de dar PASS sin evidencia
+fresca y el verificador medía 3 de 90 frames. Todo cerrado con `tests/unit/test_screenshot_evidence_contract.py`
+(6 tests, `Ran 6 tests ... OK`):
+
+1. `COUNT -lt 3` → `-ne 30` (`EXPECTED_PER_RES`): un run que emitía 3 PNG daba PASS.
+2. `RC` se imprimía pero no decidía: ahora `RC -ne 0` marca `FAIL`.
+3. No se limpiaba el prefijo antes de `cp -f`: ahora `rm -f "$OUT_WIN/$RES-"*.png` previo, así una
+   tanda corta no se completa con frames de una corrida anterior.
+4. `.jarvis/scripts/fase0-shots.ps1` no propagaba el fallo (`$rc` sin `exit $rc`): ahora sale con el
+   código del bash y con el del verificador.
+5. `png-dims.py` mide cada PNG del prefijo (no solo `01-...-desktop`) y exige el total exacto (30, no
+   `< 28`), con la clase de superficie validada por sufijo.
 
 ---
 
