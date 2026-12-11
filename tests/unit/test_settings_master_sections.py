@@ -4,7 +4,7 @@
 cada una con API real. El panel solo puede mostrar lo que el backend expone, asi que
 este contrato mide tres cosas distintas y no las mezcla:
 
-* **cubierta** - la seccion tiene fila en el panel (`P1`..`P8` de
+* **cubierta** - la seccion tiene fila en el panel (`P1`..`P12` de
   `test_settings_sections.SECTIONS`), o sea lectura + setter reales.
 * **parcial** - existe el backend (un simbolo real en el shell) pero la seccion no
   tiene fila propia en el panel.
@@ -47,13 +47,14 @@ class MasterSection:
 
 MASTER_SECTIONS: tuple[MasterSection, ...] = (
     MasterSection(1, "Apariencia", rows=("P4", "P5", "P6", "P7", "P8")),
-    MasterSection(2, "Pantalla", symbols=("setBrightness", "hardwareState")),
+    MasterSection(2, "Pantalla", rows=("P12",), symbols=("hardwareState",)),
     MasterSection(
         3,
         "Sonido",
+        rows=("P11",),
         symbols=("audioState", "toggleAudioMute", "adjustAudioVolume"),
     ),
-    MasterSection(4, "Red e Internet", symbols=("networkState", "setNetworkEnabled")),
+    MasterSection(4, "Red e Internet", rows=("P10",), symbols=("networkState", "setNetworkEnabled")),
     MasterSection(5, "Bluetooth", absent_keywords=("bluetooth",)),
     MasterSection(6, "Energía", symbols=("powerState",)),
     MasterSection(7, "Dispositivos", symbols=("hardwareState",)),
@@ -207,9 +208,11 @@ class MasterSectionsTest(unittest.TestCase):
         cls.code = shell_code()
         cls.backend = backend_surface()
         cls.panel = read(PANEL)
+        # Filas del panel = las de `Settings` (P1-P9) mas las de servicios del
+        # sistema (P10-P12), que escriben al sistema via `SystemServices`.
         cls.panel_specs = {
             section.spec.split()[0] for section in panel_contract.SECTIONS
-        }
+        } | {row.spec.split()[0] for row in panel_contract.SERVICE_ROWS}
 
     def test_el_mapa_cumple_el_contrato(self) -> None:
         problems = master_problems(

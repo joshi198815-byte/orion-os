@@ -336,6 +336,7 @@ OrionSurface {
 
             // Red
             Text {
+                id: networkSection
                 width: parent.width
                 text: SystemServices.networkState.available
                       ? qsTr("Red · %1").arg(SystemServices.networkState.connection
@@ -370,6 +371,7 @@ OrionSurface {
 
             // Audio
             Text {
+                id: audioSection
                 width: parent.width
                 text: SystemServices.audioState.available
                       ? qsTr("Audio · %1 · volumen %2%")
@@ -439,6 +441,7 @@ OrionSurface {
 
             // Brillo y térmica (sysfs)
             Text {
+                id: brightnessSection
                 width: parent.width
                 text: SystemServices.hardwareState.backlight
                       ? qsTr("Brillo · %1%").arg(SystemServices.hardwareState.percent)

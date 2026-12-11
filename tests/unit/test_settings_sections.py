@@ -455,5 +455,125 @@ class MatrizDetectaTest(unittest.TestCase):
         self.assertNotIn("fin", strip_comments_qml(source))
 
 
+# --- Servicios del sistema: M2 (pantalla), M3 (sonido), M4 (red) ----------
+# Estas filas no pasan por `SettingsService`: escriben contra el sistema
+# (wpctl/pactl/brightnessctl/nmcli) via `SystemServices`. Misma regla: lectura
+# real, setter Q_INVOKABLE con cuerpo en el .cpp, y todo dentro del bloque.
+SYSTEM_H = SHELL / "src" / "systemservices.h"
+SYSTEM_CPP = SHELL / "src" / "systemservices.cpp"
+
+
+@dataclass(frozen=True)
+class ServiceRow:
+    spec: str
+    anchor: str
+    prop: str
+    setters: tuple[str, ...]
+
+
+# Matriz de servicios vigente (P10-P12 del panel).
+SERVICE_ROWS: tuple[ServiceRow, ...] = (
+    ServiceRow("P10 red", "id: networkSection", "networkState", ("setNetworkEnabled",)),
+    ServiceRow(
+        "P11 audio",
+        "id: audioSection",
+        "audioState",
+        ("adjustAudioVolume", "toggleAudioMute"),
+    ),
+    ServiceRow("P12 brillo", "id: brightnessSection", "hardwareState", ("setBrightness",)),
+)
+
+
+def check_service_rows(
+    panel: str,
+    header: str,
+    cpp: str,
+    rows: Sequence[ServiceRow] = SERVICE_ROWS,
+) -> list[str]:
+    """Contrato de las filas que escriben al sistema. Lista vacia = cableado real."""
+    problems: list[str] = []
+    if not rows:
+        return ["la matriz de servicios esta vacia: no hay ninguna fila que verificar"]
+    properties = read_properties(header)
+    slices = row_slices(panel, [row.anchor for row in rows])
+
+    for row in rows:
+        block = slices.get(row.anchor)
+        if block is None:
+            problems.append(f"{row.spec}: la fila no existe en el panel ({row.anchor!r})")
+            continue
+        if row.prop not in properties:
+            problems.append(f"{row.spec}: {row.prop} no es Q_PROPERTY de systemservices.h")
+        if not re.search(rf"SystemServices\.{row.prop}\b", block):
+            problems.append(f"{row.spec}: la fila no lee SystemServices.{row.prop}")
+        if not row.setters:
+            problems.append(f"{row.spec}: fila de servicios sin setter declarado")
+        for setter in row.setters:
+            if not re.search(rf"SystemServices\.{setter}\s*\(", block):
+                problems.append(f"{row.spec}: la fila no invoca SystemServices.{setter}()")
+            if not re.search(rf"Q_INVOKABLE[^\n]*\b{setter}\s*\(", header):
+                problems.append(f"{row.spec}: {setter} no esta declarado Q_INVOKABLE")
+            if not re.search(rf"\bSystemServices::{setter}\s*\(", cpp):
+                problems.append(
+                    f"{row.spec}: {setter} no esta definido en systemservices.cpp"
+                )
+
+    for duplicate in _duplicate_anchors(rows):
+        problems.append(f"ancla repetida en la matriz de servicios: {duplicate!r}")
+    return problems
+
+
+class ServiceSectionsTest(unittest.TestCase):
+    """M2/M3/M4: las filas que escriben al sistema no pueden ser decorativas."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        missing = [path for path in (PANEL, SYSTEM_H, SYSTEM_CPP) if not path.is_file()]
+        if missing:
+            raise AssertionError(
+                "faltan archivos del contrato: "
+                + ", ".join(str(path.relative_to(REPO)) for path in missing)
+            )
+        cls.panel = strip_comments_qml(read(PANEL))
+        cls.header = read(SYSTEM_H)
+        cls.cpp = read(SYSTEM_CPP)
+
+    def test_el_contrato_de_servicios_esta_cumplido(self) -> None:
+        problems = check_service_rows(self.panel, self.header, self.cpp)
+        self.assertEqual(
+            problems, [], "fallos de la matriz de servicios:\n" + "\n".join(problems)
+        )
+
+    def test_las_tres_secciones_estan_en_la_matriz(self) -> None:
+        specs = {row.spec.split()[0] for row in SERVICE_ROWS}
+        self.assertEqual(sorted({"P10", "P11", "P12"} - specs), [])
+
+    def test_detecta_fila_decorativa(self) -> None:
+        """Sin la invocacion del setter, la fila solo muestra: tiene que fallar."""
+        panel = (
+            "Item {\n    Text {\n        id: audioSection\n"
+            "        text: SystemServices.audioState.volumePercent\n    }\n}\n"
+        )
+        row = ServiceRow("P11 audio", "id: audioSection", "audioState", ("adjustAudioVolume",))
+        problems = check_service_rows(panel, self.header, self.cpp, (row,))
+        self.assertTrue(
+            any("no invoca SystemServices.adjustAudioVolume()" in problem for problem in problems),
+            problems,
+        )
+
+    def test_detecta_setter_sin_cuerpo_en_el_cpp(self) -> None:
+        panel = (
+            "Item {\n    Text {\n        id: audioSection\n"
+            "        text: SystemServices.audioState.volumePercent\n"
+            "        onClicked: SystemServices.adjustAudioVolume(5)\n    }\n}\n"
+        )
+        row = ServiceRow("P11 audio", "id: audioSection", "audioState", ("adjustAudioVolume",))
+        problems = check_service_rows(panel, self.header, "", (row,))
+        self.assertTrue(
+            any("no esta definido en systemservices.cpp" in problem for problem in problems),
+            problems,
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
