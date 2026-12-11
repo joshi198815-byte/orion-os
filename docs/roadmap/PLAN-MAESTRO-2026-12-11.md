@@ -166,6 +166,11 @@ Si algo está rojo, no se avanza a FASE 1 (cap. 13.3).
 
 ### FASE 3 — Servicios, hardware y configuración
 
+> **T3.2 en curso (2026-12-11):** matriz por sección cerrada para las 8 filas que existen hoy —
+> lectura real, setter real y cero mock; contrato en `tests/unit/test_settings_sections.py`
+> (7 tests) y auditoría en `docs/roadmap/T3.2-AUDITORIA-CONFIGURACION.md`. 7.9–7.14 todavía no
+> existen en el panel: entran a `SECTION_CONTRACT` cuando se implementen.
+
 | ID | Tarea | Verificación |
 |---|---|---|
 | T3.1 | Inventario de hardware (8.1) expuesto por API documentada y consumido por el shell | test de contrato + sonda in-guest |
