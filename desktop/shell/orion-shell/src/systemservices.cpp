@@ -433,6 +433,108 @@ void SystemServices::readHardware()
     state.insert(QStringLiteral("thermal"), false);
     state.insert(QStringLiteral("temperatureC"), -1.0);
     state.insert(QStringLiteral("kernel"), QSysInfo::kernelType() + QLatin1Char(' ') + QSysInfo::kernelVersion());
+
+    // --- Inventario (8.1, T3.1): CPU, RAM, GPU y discos ------------------
+    // Todo sale de /proc y /sys, que son API estable del kernel: nada de lspci
+    // ni de parsear la salida de herramientas que pueden no estar instaladas.
+    QString cpuModel;
+    int cpuCount = 0;
+    {
+        QFile cpuinfo(QStringLiteral("/proc/cpuinfo"));
+        if (cpuinfo.open(QIODevice::ReadOnly)) {
+            const QStringList lines =
+                QString::fromUtf8(cpuinfo.readAll()).split(QLatin1Char('\n'));
+            for (const QString &line : lines) {
+                if (line.startsWith(QStringLiteral("processor")))
+                    ++cpuCount;
+                else if (cpuModel.isEmpty() && line.startsWith(QStringLiteral("model name"))) {
+                    const int colon = line.indexOf(QLatin1Char(':'));
+                    if (colon >= 0)
+                        cpuModel = line.mid(colon + 1).trimmed();
+                }
+            }
+        }
+    }
+
+    qint64 ramMb = -1;
+    {
+        QFile meminfo(QStringLiteral("/proc/meminfo"));
+        if (meminfo.open(QIODevice::ReadOnly)) {
+            const QStringList lines =
+                QString::fromUtf8(meminfo.readAll()).split(QLatin1Char('\n'));
+            for (const QString &line : lines) {
+                if (!line.startsWith(QStringLiteral("MemTotal:")))
+                    continue;
+                const QStringList fields =
+                    line.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+                bool ok = false;
+                if (fields.size() >= 2) {
+                    const qint64 kb = fields.at(1).toLongLong(&ok);
+                    if (ok)
+                        ramMb = kb / 1024;
+                }
+                break;
+            }
+        }
+    }
+
+    QStringList gpus;
+    {
+        const QDir drm(QStringLiteral("/sys/class/drm"));
+        const QStringList cards =
+            drm.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
+        for (const QString &entry : cards) {
+            if (!entry.startsWith(QStringLiteral("card")) || entry.contains(QLatin1Char('-')))
+                continue;
+            bool ok = false;
+            const QString uevent =
+                readTextFile(drm.filePath(entry + QStringLiteral("/device/uevent")), &ok);
+            QString label = entry;
+            for (const QString &line : uevent.split(QLatin1Char('\n'))) {
+                if (line.startsWith(QStringLiteral("DRIVER="))) {
+                    label += QStringLiteral(" (") + line.mid(7).trimmed() + QLatin1Char(')');
+                    break;
+                }
+            }
+            if (!gpus.contains(label))
+                gpus << label;
+        }
+    }
+
+    QStringList disks;
+    {
+        const QDir block(QStringLiteral("/sys/block"));
+        const QStringList entries =
+            block.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
+        for (const QString &entry : entries) {
+            if (entry.startsWith(QStringLiteral("loop")) || entry.startsWith(QStringLiteral("ram"))
+                || entry.startsWith(QStringLiteral("sr")) || entry.startsWith(QStringLiteral("zram")))
+                continue;
+            bool ok = false;
+            const qint64 sectors =
+                readTextFile(block.filePath(entry + QStringLiteral("/size")), &ok).toLongLong(&ok);
+            if (!ok || sectors <= 0)
+                continue;
+            const double gb = static_cast<double>(sectors) * 512.0 / 1e9;
+            disks << QStringLiteral("%1 %2 GB").arg(entry, QString::number(gb, 'f', 1));
+        }
+    }
+
+    state.insert(QStringLiteral("cpuModel"),
+                 cpuModel.isEmpty() ? QStringLiteral("desconocido") : cpuModel);
+    state.insert(QStringLiteral("cpuCount"), cpuCount);
+    state.insert(QStringLiteral("ramMb"), ramMb);
+    state.insert(QStringLiteral("gpus"), gpus);
+    state.insert(QStringLiteral("disks"), disks);
+    state.insert(
+        QStringLiteral("inventory"),
+        QStringLiteral("%1 × %2 · %3 MB RAM · %4 GPU · %5 disco(s)")
+            .arg(state.value(QStringLiteral("cpuModel")).toString())
+            .arg(cpuCount)
+            .arg(ramMb)
+            .arg(gpus.size())
+            .arg(disks.size()));
+
     state.insert(QStringLiteral("detail"), QStringLiteral("sin /sys/class/backlight (panel no controlable)"));
 
     const QDir backlightDir(QStringLiteral("/sys/class/backlight"));

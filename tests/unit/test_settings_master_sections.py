@@ -62,7 +62,7 @@ MASTER_SECTIONS: tuple[MasterSection, ...] = (
         symbols=("bluetoothState", "setBluetoothEnabled"),
     ),
     MasterSection(6, "Energía", rows=("P13",), symbols=("powerState",)),
-    MasterSection(7, "Dispositivos", symbols=("hardwareState",)),
+    MasterSection(7, "Dispositivos", rows=("P21",), symbols=("hardwareState",)),
     MasterSection(
         8,
         "Teclado y ratón",
@@ -250,11 +250,18 @@ class MasterSectionsTest(unittest.TestCase):
         parciales = [s for s in MASTER_SECTIONS if not s.rows and s.symbols]
         ausentes = [s for s in MASTER_SECTIONS if not s.rows and not s.symbols]
         self.assertGreater(len(cubiertas), 0, "no hay secciones cubiertas")
-        self.assertGreater(len(parciales), 0, "no hay secciones parciales")
         self.assertEqual(
             len(cubiertas) + len(parciales) + len(ausentes),
             14,
             "cada seccion del maestro debe caer en exactamente un estado",
+        )
+        # T3.2 cerrada el 2026-12-11: las 14 tienen backend y fila. Si alguna
+        # vuelve a parcial o ausente es una regresion, no una eleccion.
+        self.assertEqual(
+            [s.name for s in parciales], [], "hay secciones que volvieron a 'parcial'"
+        )
+        self.assertEqual(
+            [s.name for s in ausentes], [], "hay secciones que volvieron a 'ausente'"
         )
 
     def test_una_seccion_ausente_no_puede_declarar_fila(self) -> None:

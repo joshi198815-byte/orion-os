@@ -107,6 +107,21 @@ SECTIONS: tuple[Section, ...] = (
         "",
         ("OrionVersion", "SystemServices.hardwareState.kernel"),
     ),
+    # Solo lectura (M7, 8.1 / T3.1): inventario real de CPU/RAM/GPU/discos leido
+    # de /proc/cpuinfo, /proc/meminfo, /sys/class/drm y /sys/block.
+    Section(
+        "P21 dispositivos",
+        "id: devicesSection",
+        "",
+        "",
+        "block",
+        "",
+        (
+            "SystemServices.hardwareState.inventory",
+            "SystemServices.hardwareState.disks",
+            "SystemServices.hardwareState.kernel",
+        ),
+    ),
 )
 
 # Dato inventado. Con fronteras de palabra: `placeholderText` es un control

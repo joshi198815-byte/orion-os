@@ -699,6 +699,39 @@ OrionSurface {
                 font.pixelSize: Theme.fontSizeXs
             }
 
+            // Dispositivos (P21, M7 / 8.1): inventario de CPU, RAM, GPU y discos
+            // leido de /proc/cpuinfo, /proc/meminfo, /sys/class/drm y /sys/block,
+            // mas el panel (/sys/class/backlight) y el sensor termico. Solo
+            // lectura: el panel no cambia hardware.
+            Text {
+                id: devicesSection
+                width: parent.width
+                text: qsTr("Dispositivos · %1").arg(SystemServices.hardwareState.inventory)
+                color: Theme.text
+                wrapMode: Text.WordWrap
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeSm
+            }
+            Text {
+                width: parent.width
+                visible: SystemServices.hardwareState.disks.length > 0
+                text: qsTr("Discos: %1").arg(SystemServices.hardwareState.disks.join(" · "))
+                color: Theme.muted
+                wrapMode: Text.WordWrap
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeXs
+            }
+            Text {
+                width: parent.width
+                text: qsTr("Kernel: %1 · %2")
+                          .arg(SystemServices.hardwareState.kernel)
+                          .arg(SystemServices.hardwareState.detail)
+                color: Theme.muted
+                wrapMode: Text.WordWrap
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeXs
+            }
+
             Text {
                 width: parent.width
                 text: qsTr("Este host puede cambiar: %1").arg(Settings.capabilities.join(" · "))
