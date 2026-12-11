@@ -219,6 +219,34 @@ int main(int argc, char **argv)
         checkBetween(reloaded.dockSpacing(), 0.50, 2.00, "hand-edit: dockSpacing acotado al leer");
     }
 
+    // --- 6. Archivo corrupto: arrancar con defaults, nunca abortar ---------
+    // loadPreferences() hace `return` si el JSON no es un objeto. Si eso
+    // cambiara a un valor a medio leer, un settings.json truncado por un corte
+    // de energía dejaría el dock en un estado imposible al iniciar sesión.
+    {
+        SettingsService settings;
+        QFile broken(settings.preferencesPath());
+        check(broken.open(QIODevice::WriteOnly), "se pudo corromper settings.json");
+        broken.write("{ esto no es json ");
+        broken.close();
+
+        SettingsService afterCorruption;
+        check(afterCorruption.dockPosition() == QStringLiteral("bottom"),
+              "JSON corrupto: arranca con dockPosition bottom");
+        check(afterCorruption.dockScale() == 1.0, "JSON corrupto: arranca con dockScale 1.0");
+        check(afterCorruption.dockSpacing() == 1.0, "JSON corrupto: arranca con dockSpacing 1.0");
+        check(afterCorruption.dockAutohide(), "JSON corrupto: arranca con dockAutohide true");
+        check(afterCorruption.time24h(), "JSON corrupto: arranca con time24h true");
+        check(afterCorruption.animationsEnabled(), "JSON corrupto: arranca con animaciones on");
+
+        // Y el servicio sigue siendo usable: escribe de nuevo sin arrastrar el estado roto.
+        check(afterCorruption.setDockPosition(QStringLiteral("top")) == QStringLiteral("top"),
+              "JSON corrupto: el servicio sigue aceptando escrituras");
+        const QJsonObject rewritten = readJson(afterCorruption.preferencesPath());
+        check(rewritten.value(QStringLiteral("dockPosition")).toString() == QStringLiteral("top"),
+              "JSON corrupto: se reescribe un archivo valido");
+    }
+
     std::printf("\nFALLOS=%d\n", g_failures);
     return g_failures == 0 ? 0 : 1;
 }
