@@ -126,8 +126,18 @@ python -m pytest tests/unit/test_design_system.py -q
 16 passed
 ```
 
-**Bloqueado**: `fc-list | grep -i inter` es in-guest y en este host no hay QEMU,
-docker ni WSL. Comando exacto para cerrarlo:
+**Medido en la misma release de Ubuntu (WSL2 26.04)**: el paquete se instala y
+provee 36 caras, y la regla del repo es la que hace que `sans-serif` resuelva a
+Inter. Evidencia literal en `docs/evidence/desktop-mvp/font-inter/fc-match.txt`:
+
+```
+fc-list | grep -ci inter                 -> 36        (fonts-inter 4.1+ds-1)
+fc-match sans-serif                     -> DejaVu Sans "Book"   (sin la regla)
+fc-match sans-serif (con 60-orion-inter.conf) -> Inter /usr/share/fonts/opentype/inter/Inter-Regular.otf
+```
+
+**Bloqueado**: la misma lectura DENTRO de la imagen empaquetada. Comando exacto
+para cerrarlo:
 
 ```
 tools/lab/lab-graphical-shot.sh   # arranca el guest
@@ -138,9 +148,11 @@ fc-match sans-serif
 
 ## Bloqueados por el host (no hay guest Linux)
 
-En este host: `where qemu-system-x86_64`, `where docker` y `where wsl` **no
-devuelven nada**. Los pendientes que exigen sesión gráfica real no se pueden
-medir acá, y no se van a reportar como hechos.
+`qemu-system-x86_64` **sí existe**, pero dentro de WSL
+(`wsl -e which qemu-system-x86_64` → `/usr/bin/qemu-system-x86_64`), y no hay
+imagen base construida en este host (`tools/lab/*.img` no existe). Los pendientes
+que exigen sesión gráfica real no se pueden medir acá, y no se van a reportar
+como hechos.
 
 | Pendiente | Qué falta exactamente | Comando que lo cierra |
 |---|---|---|

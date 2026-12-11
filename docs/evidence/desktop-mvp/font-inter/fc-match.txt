@@ -1,0 +1,63 @@
+# T1.3 — Inter: evidencia de empaquetado y de la regla fontconfig
+
+Fecha: 2026-12-11 · Host: WSL2 Ubuntu 26.04 (kernel 6.18.58.1-microsoft-standard-WSL2),
+misma release que `platform/system-base/`.
+
+## 1. El paquete existe y provee Inter
+
+```
+wsl -e bash -lc "sudo -n apt-get install -y fonts-inter; fc-list | grep -ci inter"
+Unpacking fonts-inter (4.1+ds-1) ...
+Setting up fonts-inter (4.1+ds-1) ...
+Processing triggers for fontconfig (2.17.1-3ubuntu1) ...
+36
+```
+
+36 caras Inter instaladas por `fonts-inter` 4.1+ds-1. Es el paquete que
+`platform/system-base/config/packages-graphical.txt:158` declara.
+
+## 2. Sin la regla, `sans-serif` NO es Inter
+
+```
+wsl -e bash -lc "fc-match sans-serif"
+DejaVuSans.ttf: "DejaVu Sans" "Book"
+```
+
+Con el paquete instalado y sin la regla, el genérico sigue resolviendo a DejaVu.
+Esto descarta la hipótesis "basta con instalar el paquete".
+
+## 3. Con la regla del repo, `sans-serif` resuelve a Inter
+
+Regla copiada desde `platform/system-base/config/fontconfig/60-orion-inter.conf`
+sin editar:
+
+```
+wsl -e bash -lc "mkdir -p /tmp/fc/xdg/fontconfig/conf.d && \
+  cp '/mnt/c/ORION OS/platform/system-base/config/fontconfig/60-orion-inter.conf' /tmp/fc/xdg/fontconfig/conf.d/ && \
+  XDG_CONFIG_HOME=/tmp/fc/xdg HOME=/tmp/fc XDG_DATA_HOME=/tmp/fc \
+  fc-match -f '%{family} %{file}\n' sans-serif"
+Inter /usr/share/fonts/opentype/inter/Inter-Regular.otf
+```
+
+## 4. Lo que esto prueba y lo que no
+
+Prueba: el paquete instalado en la misma release de Ubuntu provee Inter, y la
+regla `60-orion-inter.conf` del repo es suficiente y necesaria para que
+`sans-serif` resuelva a `Inter`. `Theme.qml:94` usa la pila
+`"Inter, Noto Sans, DejaVu Sans, sans-serif"`, así que la UI toma Inter por el
+primer elemento de la pila incluso sin la regla; la regla cubre a cualquier
+herramienta que pida `sans-serif` (Qt Widgets, controles nativos).
+
+No prueba: que la imagen base **empaquetada** instale `fonts-inter` ni que, dentro
+del guest, `fc-list | grep -i inter` devuelva las 36 caras. Eso exige arrancar la
+imagen. Comandos:
+
+```
+tools/lab/lab-graphical-shot.sh
+# dentro del guest:
+fc-list | grep -ci inter          # esperado: 36
+fc-match sans-serif               # esperado: Inter
+```
+
+Estado: **deuda declarada** en `docs/roadmap/CIERRE-PENDIENTES-2026-12-11.md`
+(no hay imagen construida en este host: `tools/lab/*.img` no existe).
