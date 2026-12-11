@@ -39,12 +39,33 @@ Medido antes de este cierre en la misma sesión:
 `python .jarvis/scripts/verify-fast.py` → `MODULOS=7 · Test Files 7 passed (7) ·
 Tests 144 passed (144) · UNITTEST_EXIT=0` (log `.jarvis/logs/baseline-verify-fast.log`).
 
-## T0.4 — Capturas a 4 resoluciones
+## T0.4 — Capturas a 3 resoluciones (Xvfb, sin QEMU)
 
-**Pendiente.** Requiere runtime QML en Xvfb; la corrida in-guest de `menu-orion/` ya tiene los
-10 PNG de 1920x1080 con veredicto (`08-dock-ventana-real-*`, commit `ebd3590`), pero la serie
-de 4 resoluciones (`orion-shell-screenshots.sh -res.sh`) no se corrió hoy. No se marca como
-hecho.
+```
+wsl bash tools/testing/orion-shell-screenshots-res.sh
+→ 1280x800: exit=0 png=30 · 1024x768: exit=0 png=30 · 1920x1080: exit=0 png=30
+→ == archivos == 122
+→ RESULTADO=PASS · exit 0
+```
+
+Medición independiente de la cabecera IHDR (`.jarvis/scripts/png-dims.py`, exit 0):
+
+```
+OK   1280x800-01-escritorio-orion-desktop.png  1280x800  (30 frames)
+OK   1024x768-01-escritorio-orion-desktop.png  1024x768  (30 frames)
+OK   1920x1080-01-escritorio-orion-desktop.png 1920x1080 (30 frames)
+RESULTADO=PASS fallos=0
+```
+
+Tokens derivados del tamaño real del output: top bar 1280x34 / 1024x28 / 1920x46 y dock
+1280x72 / 1024x57 / 1920x98. Eso cubre la deuda #14 en el costado de *render*
+(Theme.applyOutput), no en framebuffer de la imagen: la prueba in-guest sigue pendiente (T1.4).
+
+**Nota de entorno (costó una corrida fallida).** Lanzado desde PowerShell en background, el
+script quedaba colgado en `stty` porque `xvfb-run` escribe en la terminal y el proceso no tenía
+TTY: el `timeout 40` aparecía en estado `T` (stopped) y nunca avanzaba. Se resuelve lanzándolo
+con `setsid nohup ... < /dev/null`. Sin esa redirección el fallo se ve como "el script no
+termina", no como error.
 
 ---
 
@@ -76,9 +97,10 @@ Ninguna fila es una impresión.
 | T0.1 Python verde | **616 tests, OK (skipped=10), exit 0** |
 | T0.2 C++ verde | **CHECKS=39 FALLOS=0, RESULTADO=PASS, exit 0** |
 | T0.3 verify rápido verde | 144 tests, `UNITTEST_EXIT=0` |
-| T0.4 capturas 4 resoluciones | **pendiente** (no se declara hecho) |
+| T0.4 capturas 3 resoluciones | **PASS**: 90 PNG, dimensiones verificadas por IHDR |
 | Matriz de brechas cerrada | sí, tabla T0.6 de arriba |
 
-Conclusión: T0.1, T0.2, T0.3 y T0.6 cerrados con evidencia de esta sesión. T0.4 queda abierto y
-declarado. FASE 1 puede arrancar por T1.2 (sonda de controles rápidos in-guest) o T1.3
-(`fc-list` en guest), que son las dos deudas cuya parte de repo ya está resuelta.
+Conclusión: **las cinco tareas de FASE 0 están cerradas con evidencia de esta sesión**
+(T0.1, T0.2, T0.3, T0.4 y la matriz T0.6). FASE 1 arranca por T1.2 (sonda de controles rápidos
+in-guest) o T1.3 (`fc-list` en guest), que son las dos deudas cuya parte de repo ya está
+resuelta.

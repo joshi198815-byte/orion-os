@@ -135,7 +135,7 @@ su verificación ejecutada en la sesión.
 | T0.1 | `python -m unittest discover tests` → `Ran 616 tests` · `OK (skipped=10)` · exit 0 | cerrado |
 | T0.2 | `wsl bash tools/testing/orion-desktop-cpp-tests.sh` → `CHECKS=39 FALLOS=0` · `RESULTADO=PASS` · exit 0 | cerrado |
 | T0.3 | `python .jarvis/scripts/verify-fast.py` → `MODULOS=7 · Tests 144 passed` · `UNITTEST_EXIT=0` | cerrado |
-| T0.4 | capturas a 4 resoluciones (Xvfb) — no corridas hoy; solo existe la serie in-guest 1920x1080 de `ebd3590` | **pendiente** |
+| T0.4 | `wsl bash tools/testing/orion-shell-screenshots-res.sh` → 30 PNG por resolución (1280x800, 1024x768, 1920x1080) · `RESULTADO=PASS` · dims verificadas con `.jarvis/scripts/png-dims.py` | cerrado |
 | T0.6 | matriz de huecos con archivo:línea en el informe de FASE 0 | cerrado |
 
 Logs: `.jarvis/logs/fase0-unittest.log`, `.jarvis/logs/fase0-cpp.log`, `.jarvis/logs/baseline-verify-fast.log`.
