@@ -128,9 +128,17 @@ su verificación ejecutada en la sesión.
 | T0.5 | Actualizar `DESKTOP-MVP-STATUS.md` con los números de T0.1-T0.4, bajando de categoría lo que no se sostenga | diff del doc + tabla con evidencia de esta fecha |
 | T0.6 | Inventariar deudas abiertas contra los 15 componentes y contra 5.x/7.x del maestro | lista cerrada de huecos con archivo y línea |
 
-**Baseline ya medido (2026-12-11, T0.3):** `python .jarvis/scripts/verify-fast.py` →
-`MODULOS=7 · Test Files 7 passed (7) · Tests 144 passed (144) · UNITTEST_EXIT=0`
-(log en `.jarvis/logs/baseline-verify-fast.log`). T0.1, T0.2 y T0.4 quedan pendientes.
+**Baseline medido (2026-12-11).** Informe completo: `docs/roadmap/FASE0-REBASELINE-2026-12-11.md`.
+
+| Tarea | Medición de esta sesión | Estado |
+|---|---|---|
+| T0.1 | `python -m unittest discover tests` → `Ran 616 tests` · `OK (skipped=10)` · exit 0 | cerrado |
+| T0.2 | `wsl bash tools/testing/orion-desktop-cpp-tests.sh` → `CHECKS=39 FALLOS=0` · `RESULTADO=PASS` · exit 0 | cerrado |
+| T0.3 | `python .jarvis/scripts/verify-fast.py` → `MODULOS=7 · Tests 144 passed` · `UNITTEST_EXIT=0` | cerrado |
+| T0.4 | capturas a 4 resoluciones (Xvfb) — no corridas hoy; solo existe la serie in-guest 1920x1080 de `ebd3590` | **pendiente** |
+| T0.6 | matriz de huecos con archivo:línea en el informe de FASE 0 | cerrado |
+
+Logs: `.jarvis/logs/fase0-unittest.log`, `.jarvis/logs/fase0-cpp.log`, `.jarvis/logs/baseline-verify-fast.log`.
 
 **Gate FASE 0:** árbol git limpio, HEAD identificado, 3 suites verdes, matriz de brechas cerrada.
 Si algo está rojo, no se avanza a FASE 1 (cap. 13.3).
