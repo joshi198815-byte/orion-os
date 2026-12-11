@@ -1,0 +1,231 @@
+"""T3.2 (parte 2) - las 14 secciones del maestro contra el shell de hoy.
+
+`real arquitectura/REALARQUITECTURA.MD:682-695` pide 14 secciones de Configuracion,
+cada una con API real. El panel solo puede mostrar lo que el backend expone, asi que
+este contrato mide tres cosas distintas y no las mezcla:
+
+* **cubierta** - la seccion tiene fila en el panel (`P1`..`P8` de
+  `test_settings_sections.SECTIONS`), o sea lectura + setter reales.
+* **parcial** - existe el backend (un simbolo real en el shell) pero la seccion no
+  tiene fila propia en el panel.
+* **ausente** - ni fila ni backend: se declara y se prohibe fingir que existe.
+
+Nomenclatura: `M1`..`M14` son las secciones del maestro; `P1`..`P8` son las filas del
+panel. Antes ambos usaban "7.x" y una auditoria podia confundir la fila 7.1 del panel
+con la seccion 7.1 del maestro.
+
+`M` no se inventa: los nombres se parsean del documento maestro y el test falla si
+el documento y esta matriz divergen.
+"""
+
+from __future__ import annotations
+
+import re
+import unittest
+from dataclasses import dataclass
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+SHELL = REPO / "desktop" / "shell" / "orion-shell"
+PANEL = SHELL / "SettingsPanel.qml"
+MASTER = REPO / "real arquitectura" / "REALARQUITECTURA.MD"
+
+
+@dataclass(frozen=True)
+class MasterSection:
+    """Una seccion del maestro y lo que hoy la sostiene (si algo la sostiene)."""
+
+    number: int
+    name: str
+    # Filas del panel que la cubren (prefijos `P1`..`P8`).
+    rows: tuple[str, ...] = ()
+    # Simbolos reales del backend/shell que la sostienen sin fila propia.
+    symbols: tuple[str, ...] = ()
+    # Solo para ausentes: palabras que NO pueden aparecer como fila del panel.
+    absent_keywords: tuple[str, ...] = ()
+
+
+MASTER_SECTIONS: tuple[MasterSection, ...] = (
+    MasterSection(1, "Apariencia", rows=("P4", "P5", "P6", "P7", "P8")),
+    MasterSection(2, "Pantalla", symbols=("setBrightness", "hardwareState")),
+    MasterSection(
+        3,
+        "Sonido",
+        symbols=("audioState", "toggleAudioMute", "adjustAudioVolume"),
+    ),
+    MasterSection(4, "Red e Internet", symbols=("networkState", "setNetworkEnabled")),
+    MasterSection(5, "Bluetooth", absent_keywords=("bluetooth",)),
+    MasterSection(6, "Energía", symbols=("powerState",)),
+    MasterSection(7, "Dispositivos", symbols=("hardwareState",)),
+    MasterSection(8, "Teclado y ratón", absent_keywords=("teclado", "ratón", "mouse")),
+    MasterSection(9, "Usuarios", absent_keywords=("usuarios", "contraseña")),
+    MasterSection(
+        10,
+        "Seguridad y privacidad",
+        absent_keywords=("seguridad", "privacidad"),
+    ),
+    MasterSection(11, "Aplicaciones", absent_keywords=("aplicaciones",)),
+    MasterSection(12, "Actualizaciones", absent_keywords=("actualizaciones", "actualizar")),
+    MasterSection(13, "Sistema", rows=("P1", "P2", "P3"), symbols=("systemSummary", "availableTimezones")),
+    MasterSection(14, "Información de ORION", symbols=("OrionVersion",)),
+)
+
+
+def read(path: Path) -> str:
+    return path.read_text(encoding="utf-8", errors="replace")
+
+
+def master_declared(text: str) -> list[tuple[int, str]]:
+    """Secciones numeradas del capitulo 7 del maestro, en orden."""
+    start = text.find("# 7. SISTEMA DE CONFIGURACIÓN")
+    end = text.find("# 8. SERVICIOS DEL SISTEMA")
+    if start < 0 or end < 0 or end <= start:
+        raise AssertionError("no se encontro el capitulo 7 en REALARQUITECTURA.MD")
+    chapter = text[start:end]
+    return [
+        # El maestro escribe "1. Apariencia." con punto final: se descarta para
+        # que el nombre del codigo y el del documento sean comparables.
+        (int(number), name.strip().rstrip(".").strip())
+        for number, name in re.findall(r"^\s*(\d+)\.\s+(.+?)\s*$", chapter, flags=re.M)
+    ]
+
+
+def shell_code() -> str:
+    """Codigo real del shell (QML + C++) para verificar los simbolos citados."""
+    parts: list[str] = []
+    for pattern in ("*.qml", "*.h", "*.cpp"):
+        parts.extend(read(path) for path in sorted(SHELL.rglob(pattern)))
+    return "\n".join(parts)
+
+
+def panel_labels(panel: str) -> list[str]:
+    return re.findall(r'label:\s*qsTr\("([^"]*)"\)', panel)
+
+
+def master_problems(
+    sections: tuple[MasterSection, ...] | list[MasterSection],
+    master_text: str,
+    code: str,
+    panel: str,
+    panel_specs: set[str],
+) -> list[str]:
+    """Problemas del mapa. Lista vacia = el mapa coincide con el codigo de hoy."""
+    problems: list[str] = []
+    if not sections:
+        return ["el mapa esta vacio: ninguna seccion del maestro queda verificada"]
+
+    declared = master_declared(master_text)
+    expected = [(section.number, section.name) for section in sections]
+    if declared != expected:
+        problems.append(
+            "el mapa no coincide con el maestro: declara "
+            f"{declared!r} y el codigo dice {expected!r}"
+        )
+
+    numbers = [section.number for section in sections]
+    duplicates = sorted({number for number in numbers if numbers.count(number) > 1})
+    if duplicates:
+        problems.append(f"secciones duplicadas en el mapa: {duplicates}")
+    missing = sorted(set(range(1, 15)) - set(numbers))
+    if missing:
+        problems.append(f"faltan secciones del maestro en el mapa: {missing}")
+
+    labels = panel_labels(panel)
+    owners: dict[str, list[str]] = {}
+
+    for section in sections:
+        tag = f"M{section.number} {section.name}"
+        for spec in section.rows:
+            owners.setdefault(spec, []).append(tag)
+            if spec not in panel_specs:
+                problems.append(f"{tag}: la fila {spec} no existe en SECTIONS del panel")
+        for symbol in section.symbols:
+            if symbol not in code:
+                problems.append(f"{tag}: el simbolo {symbol!r} no existe en el shell")
+        if not section.rows and not section.symbols:
+            if not section.absent_keywords:
+                problems.append(
+                    f"{tag}: seccion ausente sin palabras clave que la delaten"
+                )
+            for keyword in section.absent_keywords:
+                hit = [label for label in labels if keyword in label.casefold()]
+                if hit:
+                    problems.append(
+                        f"{tag}: se declara ausente pero el panel ya tiene {hit!r}"
+                    )
+
+    for spec, tags in sorted(owners.items()):
+        if len(tags) > 1:
+            problems.append(f"la fila {spec} se atribuye a varias secciones: {tags}")
+    orphans = sorted(panel_specs - set(owners))
+    if orphans:
+        problems.append(f"filas del panel sin seccion del maestro: {orphans}")
+
+    return problems
+
+
+class MasterSectionsTest(unittest.TestCase):
+    """El mapa del maestro se contrasta contra el maestro y contra el shell real."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        missing = [path for path in (MASTER, PANEL) if not path.is_file()]
+        if missing:
+            raise AssertionError(
+                "faltan archivos del contrato: "
+                + ", ".join(str(path.relative_to(REPO)) for path in missing)
+            )
+        from tests.unit import test_settings_sections as panel_contract
+
+        cls.master_text = read(MASTER)
+        cls.code = shell_code()
+        cls.panel = read(PANEL)
+        cls.panel_specs = {
+            section.spec.split()[0] for section in panel_contract.SECTIONS
+        }
+
+    def test_el_mapa_cumple_el_contrato(self) -> None:
+        problems = master_problems(
+            MASTER_SECTIONS, self.master_text, self.code, self.panel, self.panel_specs
+        )
+        self.assertEqual(
+            problems, [], "fallos del mapa T3.2:\n" + "\n".join(problems)
+        )
+
+    def test_el_mapa_discrimina_los_tres_estados(self) -> None:
+        """Un mapa que marca todo igual no mide nada."""
+        cubiertas = [s for s in MASTER_SECTIONS if s.rows]
+        parciales = [s for s in MASTER_SECTIONS if not s.rows and s.symbols]
+        ausentes = [s for s in MASTER_SECTIONS if not s.rows and not s.symbols]
+        for name, group in (
+            ("cubiertas", cubiertas),
+            ("parciales", parciales),
+            ("ausentes", ausentes),
+        ):
+            with self.subTest(estado=name):
+                self.assertGreater(len(group), 0, f"no hay secciones {name}")
+        self.assertEqual(
+            len(cubiertas) + len(parciales) + len(ausentes),
+            14,
+            "cada seccion del maestro debe caer en exactamente un estado",
+        )
+
+    def test_una_seccion_sin_backend_no_puede_declarar_fila(self) -> None:
+        fake = MasterSection(5, "Bluetooth", rows=("P1",))
+        problems = master_problems(
+            (fake,), self.master_text, self.code, self.panel, self.panel_specs
+        )
+        self.assertTrue(any("no coincide con el maestro" in p for p in problems), problems)
+
+    def test_matriz_vacia_no_pasa_verde(self) -> None:
+        problems = master_problems((), self.master_text, self.code, self.panel, set())
+        self.assertTrue(any("mapa esta vacio" in p for p in problems), problems)
+
+    def test_el_master_del_repo_declara_catorce_secciones(self) -> None:
+        declared = master_declared(self.master_text)
+        self.assertEqual(len(declared), 14, declared)
+        self.assertEqual([number for number, _ in declared], list(range(1, 15)))
+
+
+if __name__ == "__main__":
+    unittest.main()

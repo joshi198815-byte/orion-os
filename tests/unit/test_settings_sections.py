@@ -1,4 +1,4 @@
-"""T3.2 - matriz por seccion del panel de Configuracion (7.1-7.14).
+"""T3.2 - filas del panel de Configuracion (P1-P8).
 
 El panel crecio en `d3e0f44` / `f58dd76` / `e078ec7` sin una matriz que dijera,
 seccion por seccion, contra que backend esta cableada. Este test fija ese
@@ -57,7 +57,7 @@ class Section:
 # Matriz vigente. Si se agrega una seccion al panel, entra aca con su setter.
 SECTIONS: tuple[Section, ...] = (
     Section(
-        "7.1 identidad del equipo",
+        "P1 identidad del equipo",
         "id: applyName",
         "staticHostname",
         "setHostname",
@@ -65,24 +65,24 @@ SECTIONS: tuple[Section, ...] = (
         "property string draftName: Settings.staticHostname",
     ),
     Section(
-        "7.2 zona horaria",
+        "P2 zona horaria",
         "id: applyZone",
         "timezone",
         "setTimezone",
         "panel",
         "property string draftZone: Settings.timezone",
     ),
-    Section("7.3 hora automatica (NTP)", 'label: qsTr("Sincronizar hora por NTP")', "ntpEnabled", "setNtp"),
-    Section("7.4 formato de hora", 'label: qsTr("Reloj en formato 24 h")', "time24h", "setTime24h"),
-    Section("7.5 animaciones", 'label: qsTr("Animaciones")', "animationsEnabled", "setAnimationsEnabled"),
+    Section("P3 hora automatica (NTP)", 'label: qsTr("Sincronizar hora por NTP")', "ntpEnabled", "setNtp"),
+    Section("P4 formato de hora", 'label: qsTr("Reloj en formato 24 h")', "time24h", "setTime24h"),
+    Section("P5 animaciones", 'label: qsTr("Animaciones")', "animationsEnabled", "setAnimationsEnabled"),
     Section(
-        "7.6 dock autooculto",
+        "P6 dock autooculto",
         'label: qsTr("Ocultar el dock automáticamente")',
         "dockAutohide",
         "setDockAutohide",
     ),
-    Section("7.7 tamano del dock", 'label: qsTr("Tamaño del dock")', "dockScale", "setDockScale"),
-    Section("7.8 espaciado del dock", 'label: qsTr("Espaciado del dock")', "dockSpacing", "setDockSpacing"),
+    Section("P7 tamano del dock", 'label: qsTr("Tamaño del dock")', "dockScale", "setDockScale"),
+    Section("P8 espaciado del dock", 'label: qsTr("Espaciado del dock")', "dockSpacing", "setDockSpacing"),
 )
 
 # Dato inventado. Con fronteras de palabra: `placeholderText` es un control
@@ -264,7 +264,7 @@ class SettingsSectionsTest(unittest.TestCase):
     def test_la_matriz_cubre_las_ocho_secciones_implementadas(self) -> None:
         """Un `SECTIONS` recortado no puede pasar verde."""
         specs = {section.spec.split()[0] for section in SECTIONS}
-        expected = {f"7.{index}" for index in range(1, 9)}
+        expected = {f"P{index}" for index in range(1, 9)}
         self.assertEqual(
             sorted(expected - specs),
             [],
