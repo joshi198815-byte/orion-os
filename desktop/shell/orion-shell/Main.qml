@@ -325,8 +325,11 @@ Item {
         Dock {
             id: dock
             anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottom: parent.bottom
+            // 5.3: el dock es horizontal; arriba o abajo, segun Settings.
+            anchors.bottom: Settings.dockPosition === "bottom" ? parent.bottom : undefined
             anchors.bottomMargin: Theme.spacingS
+            anchors.top: Settings.dockPosition === "top" ? parent.top : undefined
+            anchors.topMargin: Theme.spacingS
             onLauncherRequested: root.launcherOpen = !root.launcherOpen
             onOrionRequested: root.orionOpen = !root.orionOpen
         }

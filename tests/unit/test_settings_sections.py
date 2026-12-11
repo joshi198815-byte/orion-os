@@ -88,6 +88,14 @@ SECTIONS: tuple[Section, ...] = (
     ),
     Section("P7 tamano del dock", 'label: qsTr("Tamaño del dock")', "dockScale", "setDockScale"),
     Section("P8 espaciado del dock", 'label: qsTr("Espaciado del dock")', "dockSpacing", "setDockSpacing"),
+    # 5.3: posicion del dock. El backend solo acepta bottom/top (el dock es un
+    # Row horizontal); la fila alterna y muestra lo realmente aplicado.
+    Section(
+        "P14 posicion del dock",
+        'label: qsTr("Posición del dock")',
+        "dockPosition",
+        "setDockPosition",
+    ),
     # Solo lectura: no se configura nada, pero lo que muestra son valores reales
     # (`OrionVersion` de main.cpp:478 y el kernel de systemservices.cpp:390).
     Section(

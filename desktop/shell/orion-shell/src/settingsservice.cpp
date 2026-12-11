@@ -36,6 +36,11 @@ constexpr qreal kDockScaleMin = 0.70;
 constexpr qreal kDockScaleMax = 1.60;
 constexpr qreal kDockSpacingMin = 0.50;
 constexpr qreal kDockSpacingMax = 2.00;
+
+// 5.3 del maestro: el dock es una superficie horizontal (`Dock.qml` arma un
+// Row). Aceptar "left"/"right" produciria un dock mas ancho que la pantalla y
+// KWin cerraria la conexion; la allowlist es cerrada y se rechaza con motivo.
+const QStringList kDockPositions{QStringLiteral("bottom"), QStringLiteral("top")};
 } // namespace
 
 namespace {
@@ -339,6 +344,13 @@ void SettingsService::loadPreferences()
         m_dockSpacing = qBound(kDockSpacingMin,
                                object.value(QStringLiteral("dockSpacing")).toDouble(1.0),
                                kDockSpacingMax);
+    if (object.contains(QStringLiteral("dockPosition"))) {
+        // Un settings.json editado a mano no puede meter un valor imposible.
+        const QString stored =
+            object.value(QStringLiteral("dockPosition")).toString().trimmed().toLower();
+        if (kDockPositions.contains(stored))
+            m_dockPosition = stored;
+    }
 }
 
 bool SettingsService::savePreferences()
@@ -353,6 +365,7 @@ bool SettingsService::savePreferences()
     object.insert(QStringLiteral("dockAutohide"), m_dockAutohide);
     object.insert(QStringLiteral("dockScale"), m_dockScale);
     object.insert(QStringLiteral("dockSpacing"), m_dockSpacing);
+    object.insert(QStringLiteral("dockPosition"), m_dockPosition);
 
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly)) {
@@ -451,6 +464,36 @@ qreal SettingsService::setDockSpacing(qreal spacing)
         emit changed();
     }
     return applied;
+}
+
+// --- Posicion del dock (5.3) -------------------------------------------------
+
+QString SettingsService::setDockPosition(const QString &position)
+{
+    const QString requested = position.trimmed().toLower();
+    if (!kDockPositions.contains(requested)) {
+        // Rechazo explicito: el dock es horizontal, no hay dock lateral real.
+        fail(QStringLiteral("posicion del dock"),
+             QStringLiteral("\"%1\" no es una posicion valida: el dock es horizontal "
+                            "(permitido: %2)")
+                 .arg(position, kDockPositions.join(QStringLiteral(", "))));
+        return m_dockPosition;
+    }
+    if (m_dockPosition == requested) {
+        emit changed();
+        return m_dockPosition;
+    }
+
+    m_dockPosition = requested;
+    if (!savePreferences()) {
+        // El valor en memoria ya cambio; el error de guardado queda en lastError.
+        emit changed();
+        return m_dockPosition;
+    }
+    succeed(requested == QStringLiteral("top") ? QStringLiteral("dock arriba")
+                                               : QStringLiteral("dock abajo"));
+    emit changed();
+    return m_dockPosition;
 }
 
 // --- Diagnóstico -------------------------------------------------------------

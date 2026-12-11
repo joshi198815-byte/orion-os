@@ -45,6 +45,9 @@ OrionSurface {
     readonly property int barHeight: Math.max(36, Math.round(Theme.dockHeight * Settings.dockScale))
     readonly property int itemSize: Math.max(24, Math.round(Theme.dockItemSize * Settings.dockScale))
     readonly property int itemSpacing: Math.max(0, Math.round(Theme.spacingXs * Settings.dockSpacing))
+    // 5.3: posicion. El dock es horizontal (un Row): lo unico que cambia es el
+    // borde al que se pega y hacia donde se esconde.
+    readonly property bool atTop: Settings.dockPosition === "top"
 
     // Ancho SIEMPRE > 0: una superficie layer-shell con ancho 0 hace que KWin
     // cierre la conexion (`the layer surface has a width of 0`) y con ella la
@@ -58,7 +61,7 @@ OrionSurface {
     // El auto-ocultado se anima por transform, no por `y`: `y: revealed ? y : ...`
     // es una referencia a si mismo y Qt lo reporta como binding loop.
     transform: Translate {
-        y: dock.revealed ? 0 : Theme.spacingL
+        y: dock.revealed ? 0 : (dock.atTop ? -Theme.spacingL : Theme.spacingL)
         Behavior on y { NumberAnimation { duration: Theme.animationBase } }
     }
 

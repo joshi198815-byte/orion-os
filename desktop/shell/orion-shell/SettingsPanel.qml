@@ -296,6 +296,18 @@ OrionSurface {
                 onActivated: Settings.setDockAutohide(!Settings.dockAutohide)
             }
 
+            // 5.3 del maestro: posicion del dock. El dock es horizontal, asi que
+            // el backend solo acepta bottom/top; cualquier otra cosa se rechaza
+            // con el motivo real en lastError. La fila muestra lo que quedó.
+            OrionMenuRow {
+                width: parent.width
+                label: qsTr("Posición del dock")
+                detail: Settings.dockPosition === "top" ? qsTr("arriba de la pantalla")
+                                                       : qsTr("abajo de la pantalla")
+                onActivated: Settings.setDockPosition(Settings.dockPosition === "top"
+                                                      ? "bottom" : "top")
+            }
+
             // 5.3 del maestro: tamaño y espaciado del dock. Los valores fuera de
             // rango los recorta el backend y lo dice por lastError; la fila
             // muestra el valor REALMENTE aplicado, no el que se pidió.

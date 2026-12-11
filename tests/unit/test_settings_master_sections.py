@@ -46,7 +46,7 @@ class MasterSection:
 
 
 MASTER_SECTIONS: tuple[MasterSection, ...] = (
-    MasterSection(1, "Apariencia", rows=("P4", "P5", "P6", "P7", "P8")),
+    MasterSection(1, "Apariencia", rows=("P4", "P5", "P6", "P7", "P8", "P14")),
     MasterSection(2, "Pantalla", rows=("P12",), symbols=("hardwareState",)),
     MasterSection(
         3,

@@ -36,6 +36,10 @@ class SettingsService : public QObject
     // estos factores la modulan (1.0 = diseno oficial).
     Q_PROPERTY(qreal dockScale READ dockScale NOTIFY changed)
     Q_PROPERTY(qreal dockSpacing READ dockSpacing NOTIFY changed)
+    // 5.3 del maestro: posicion del dock. El dock es HORIZONTAL por diseno
+    // (Dock.qml:5), asi que la allowlist cerrada es bottom/top. Un valor fuera
+    // de ella se rechaza con motivo en lastError en vez de fingir el cambio.
+    Q_PROPERTY(QString dockPosition READ dockPosition NOTIFY changed)
 
     // --- Diagnóstico honesto -------------------------------------------------
     // Motivo exacto de la última operación fallida. La UI lo muestra en rojo;
@@ -61,6 +65,7 @@ public:
     bool dockAutohide() const { return m_dockAutohide; }
     qreal dockScale() const { return m_dockScale; }
     qreal dockSpacing() const { return m_dockSpacing; }
+    QString dockPosition() const { return m_dockPosition; }
 
     QString lastError() const { return m_lastError; }
     QString lastAction() const { return m_lastAction; }
@@ -78,6 +83,9 @@ public:
     Q_INVOKABLE void setTime24h(bool enabled);
     Q_INVOKABLE void setAnimationsEnabled(bool enabled);
     Q_INVOKABLE void setDockAutohide(bool enabled);
+    // Devuelve la posicion REALMENTE aplicada ("bottom" o "top"). Un valor
+    // fuera de la allowlist no cambia nada y deja el motivo en lastError.
+    Q_INVOKABLE QString setDockPosition(const QString &position);
     // Devuelven el valor realmente aplicado. Fuera de rango se recorta y se
     // informa por lastError: aceptar 4.0 dejaria el dock mas alto que la
     // pantalla y la superficie layer-shell se cerraria.
@@ -120,6 +128,7 @@ private:
     bool m_dockAutohide = true;
     qreal m_dockScale = 1.0;
     qreal m_dockSpacing = 1.0;
+    QString m_dockPosition = QStringLiteral("bottom");
 
     QString m_lastError;
     QString m_lastAction;
