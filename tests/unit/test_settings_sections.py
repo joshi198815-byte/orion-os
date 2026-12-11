@@ -643,6 +643,34 @@ def section_refresh_problems(cpp: str, main_qml: str) -> list[str]:
         problems.append("el constructor no encola refreshSections(): las secciones no cargarian")
     if not re.search(r"SystemServices\.refreshSections\s*\(\s*\)", main_qml):
         problems.append("Main.qml no refresca las secciones al abrir el panel")
+    problems.extend(updates_async_problems(cpp))
+    return problems
+
+
+def updates_async_problems(cpp: str) -> list[str]:
+    """`refreshUpdates()` no puede esperar `apt-get update` en el hilo del GUI.
+
+    Regresion real de 109917e: `waitForFinished(120000)` congelaba el shell
+    entero (sin repintar ni cancelar) mientras pkexec pedia credenciales.
+    """
+    match = re.search(r"bool SystemServices::refreshUpdates\(\)\s*\{(.*?)\n\}", cpp, re.S)
+    if not match:
+        return ["no se encontro SystemServices::refreshUpdates() en systemservices.cpp"]
+    body = match.group(1)
+    # Los comentarios explican justamente que NO se usa waitForFinished(): hay
+    # que juzgar el codigo, no el texto que lo documenta.
+    code = "\n".join(
+        line for line in body.split("\n") if not line.strip().startswith("//")
+    )
+    problems: list[str] = []
+    if "waitForFinished" in code:
+        problems.append(
+            "refreshUpdates() espera el proceso en el hilo del GUI (waitForFinished)"
+        )
+    if not re.search(r"&QProcess::finished", code):
+        problems.append("refreshUpdates() no conecta QProcess::finished: no publicaria el resultado")
+    if not re.search(r"m_updatesProcess\s*=\s*nullptr", cpp):
+        problems.append("nadie limpia m_updatesProcess: updatesRefreshing quedaria en true")
     return problems
 
 

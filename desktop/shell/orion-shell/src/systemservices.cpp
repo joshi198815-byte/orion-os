@@ -128,6 +128,15 @@ void SystemServices::refreshSections()
     emit changed();
 }
 
+SystemServices::~SystemServices()
+{
+    if (m_updatesProcess) {
+        m_updatesProcess->kill();
+        m_updatesProcess->waitForFinished(1000);
+        m_updatesProcess = nullptr;
+    }
+}
+
 // --- Red ---------------------------------------------------------------------
 
 void SystemServices::readNetwork()
@@ -634,6 +643,12 @@ void SystemServices::readUpdates()
 
 bool SystemServices::refreshUpdates()
 {
+    if (m_updatesProcess) {
+        fail(QStringLiteral("actualizaciones"),
+             QStringLiteral("ya hay un refresco del indice en curso"));
+        return false;
+    }
+
     const QString aptGet = QStandardPaths::findExecutable(QStringLiteral("apt-get"));
     if (aptGet.isEmpty()) {
         fail(QStringLiteral("actualizaciones"),
@@ -656,32 +671,78 @@ bool SystemServices::refreshUpdates()
         arguments.prepend(aptGet);
     }
 
-    QProcess process;
+    // ASINCRONO a proposito: `apt-get update` puede tardar minutos y, via pkexec,
+    // abrir un dialogo de credenciales. Esperarlo con waitForFinished() congelaba
+    // el shell entero (sin repintar, sin poder cancelar). El proceso vive como
+    // hijo de este objeto y el resultado se publica desde sus señales.
+    auto *process = new QProcess(this);
     QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
     env.insert(QStringLiteral("LC_ALL"), QStringLiteral("C"));
     env.insert(QStringLiteral("LANG"), QStringLiteral("C"));
-    process.setProcessEnvironment(env);
-    process.start(program, arguments);
+    process->setProcessEnvironment(env);
+    m_updatesProcess = process;
+    m_updatesTimedOut = false;
 
-    if (!process.waitForFinished(120000)) {
-        process.kill();
+    // El timer es hijo del proceso: si el proceso muere, el timer muere con el y
+    // no puede disparar sobre un puntero colgante.
+    auto *timeout = new QTimer(process);
+    timeout->setSingleShot(true);
+    timeout->setInterval(120000);
+    connect(timeout, &QTimer::timeout, process, [this, process] {
+        if (m_updatesProcess != process)
+            return;
+        m_updatesTimedOut = true;
+        process->kill();
+    });
+    timeout->start();
+
+    connect(process, &QProcess::errorOccurred, this,
+            [this, process](QProcess::ProcessError error) {
+                if (error != QProcess::FailedToStart || m_updatesProcess != process)
+                    return;
+                finishUpdates(process, false,
+                              QStringLiteral("no se pudo ejecutar el comando de actualizacion"));
+            });
+    connect(process, &QProcess::finished, this,
+            [this, process](int exitCode, QProcess::ExitStatus status) {
+                if (m_updatesProcess != process)
+                    return;
+                const QString err =
+                    QString::fromUtf8(process->readAllStandardError()).trimmed();
+                finishUpdates(process, status == QProcess::NormalExit && exitCode == 0, err);
+            });
+
+    // updatesRefreshing pasa a true: el panel deshabilita el boton hasta que
+    // llegue el resultado.
+    emit changed();
+    process->start(program, arguments);
+    return true;
+}
+
+void SystemServices::finishUpdates(QProcess *process, bool ok, const QString &stderrText)
+{
+    const bool timedOut = m_updatesTimedOut;
+    // Se limpia ANTES de borrar: updatesRefreshing() consulta este puntero.
+    m_updatesProcess = nullptr;
+    m_updatesTimedOut = false;
+    process->deleteLater();
+
+    if (timedOut) {
         fail(QStringLiteral("actualizaciones"),
              QStringLiteral("apt-get update no termino en 120 s"));
-        return false;
+        return;
     }
-    if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
-        const QString err = QString::fromUtf8(process.readAllStandardError()).trimmed();
+    if (!ok) {
         fail(QStringLiteral("actualizaciones"),
-             err.isEmpty() ? QStringLiteral("apt-get update fallo sin stderr")
-                           : err.split(QLatin1Char('\n')).first());
-        return false;
+             stderrText.isEmpty()
+                 ? QStringLiteral("apt-get update fallo sin stderr")
+                 : stderrText.split(QLatin1Char('\n')).first());
+        return;
     }
 
     readUpdates();
     succeed(QStringLiteral("indice de paquetes actualizado: %1 pendientes")
                 .arg(m_updates.value(QStringLiteral("count")).toInt()));
-    emit changed();
-    return true;
 }
 
 // --- Bluetooth (M5) ----------------------------------------------------------

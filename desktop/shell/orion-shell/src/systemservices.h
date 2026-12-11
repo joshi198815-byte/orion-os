@@ -20,6 +20,8 @@
 #include <QStringList>
 #include <QVariantMap>
 
+class QProcess;
+
 class SystemServices : public QObject
 {
     Q_OBJECT
@@ -34,6 +36,10 @@ class SystemServices : public QObject
     // apt (`apt-get -s upgrade`), no de un contador fijo; `updatedAt` es el
     // mtime del ultimo `apt-get update` en disco.
     Q_PROPERTY(QVariantMap updatesState READ updatesState NOTIFY changed)
+    // true mientras `apt-get update` corre. El panel deshabilita el boton con
+    // esto: la operacion es asincrona (puede tardar minutos y pedir credenciales
+    // por polkit) y NO se espera en el hilo del GUI.
+    Q_PROPERTY(bool updatesRefreshing READ updatesRefreshing NOTIFY changed)
     // M5/M9/M10/M11 del maestro: las cuatro secciones que faltaban. Igual que el
     // resto: cada clave sale de una fuente real del host (sysfs, /etc/passwd,
     // kernel, *.desktop) y lo que no existe se publica como no disponible.
@@ -50,6 +56,9 @@ class SystemServices : public QObject
 
 public:
     explicit SystemServices(QObject *parent = nullptr);
+    // Si el shell se cierra con `apt-get update` en vuelo, se mata: dejarlo
+    // huerfano bloquearia el lock de dpkg para el proximo arranque.
+    ~SystemServices() override;
 
     QVariantMap networkState() const { return m_network; }
     QVariantMap audioState() const { return m_audio; }
@@ -57,6 +66,7 @@ public:
     QVariantMap hardwareState() const { return m_hardware; }
     QVariantMap inputState() const { return m_input; }
     QVariantMap updatesState() const { return m_updates; }
+    bool updatesRefreshing() const { return m_updatesProcess != nullptr; }
     QVariantMap bluetoothState() const { return m_bluetooth; }
     QVariantMap accountsState() const { return m_accounts; }
     QVariantMap securityState() const { return m_security; }
@@ -79,8 +89,10 @@ public:
     Q_INVOKABLE bool setBrightness(int percent);
     Q_INVOKABLE bool setKeyboardLayout(const QString &layout);
     // M12: refresca el indice de paquetes (`apt-get update` por pkexec fuera de
-    // root) y vuelve a contarlos. false = el motivo queda en lastError, que es
-    // el stderr real del comando.
+    // root) y vuelve a contarlos. ASINCRONO: devuelve true si el proceso ARRANCO,
+    // no si termino; el resultado llega por `changed()` con `lastError` (stderr
+    // real) y `updatesRefreshing` vuelve a false. false = no se pudo ni lanzar
+    // (apt ausente, sin pkexec, o ya hay un refresco en curso).
     Q_INVOKABLE bool refreshUpdates();
     // M5: enciende/apaga el adaptador con `rfkill block|unblock bluetooth`
     // (por pkexec fuera de root). Sin adaptador o sin rfkill devuelve false con
@@ -106,6 +118,10 @@ private:
     void readApplications();
     QStringList buildCapabilities() const;
 
+    // Cierre del `apt-get update` asincrono: un solo camino para exito, fallo y
+    // timeout, para que `updatesRefreshing` nunca quede en true.
+    void finishUpdates(QProcess *process, bool ok, const QString &stderrText);
+
     void fail(const QString &action, const QString &reason);
     void succeed(const QString &action);
 
@@ -120,6 +136,11 @@ private:
     QVariantMap m_security;
     QVariantMap m_applications;
     QStringList m_capabilities;
+
+    // `apt-get update` en vuelo (nullptr = ninguno). Es hijo de este objeto: si
+    // el shell se cierra con el refresco a medias, se destruye con el.
+    QProcess *m_updatesProcess = nullptr;
+    bool m_updatesTimedOut = false;
 
     QString m_lastError;
     QString m_lastAction;

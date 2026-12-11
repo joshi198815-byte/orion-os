@@ -617,7 +617,12 @@ OrionSurface {
                 font.pixelSize: Theme.fontSizeXs
             }
             OrionButton {
-                text: qsTr("Buscar actualizaciones")
+                // Asincrono: mientras `apt-get update` corre el boton queda
+                // deshabilitado y avisa; el shell no se congela esperandolo.
+                text: SystemServices.updatesRefreshing
+                      ? qsTr("Buscando actualizaciones…")
+                      : qsTr("Buscar actualizaciones")
+                enabled: !SystemServices.updatesRefreshing
                 onClicked: SystemServices.refreshUpdates()
             }
 
