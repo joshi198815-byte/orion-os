@@ -1,23 +1,30 @@
-"""T3.2 — matriz por sección del panel de Configuración (7.1–7.14).
+"""T3.2 - matriz por seccion del panel de Configuracion (7.1-7.14).
 
-El panel creció en `d3e0f44` / `f58dd76` / `e078ec7` sin una matriz que dijera,
-sección por sección, contra qué backend está cableada. Este test fija ese
-contrato y falla cuando una sección:
+El panel crecio en `d3e0f44` / `f58dd76` / `e078ec7` sin una matriz que dijera,
+seccion por seccion, contra que backend esta cableada. Este test fija ese
+contrato y falla cuando una seccion:
 
 * se lee de una propiedad que el backend no expone (el binding queda en
-  `undefined` en silencio, como pasó con `zoneIndex` en la captura 07);
-* es decorativa: muestra un valor pero no llama a ningún setter;
-* trae dato mock (placeholder, TODO, "dummy", valor fijo copiado a mano).
+  `undefined` en silencio, como paso con `zoneIndex` en la captura 07);
+* es decorativa: muestra un valor pero no llama a ningun setter;
+* declara un setter que no tiene definicion (header sin `.cpp`);
+* trae dato mock (placeholder, TODO, dummy, mock, lorem).
+
+Las aserciones van sobre el **bloque de la fila**, no sobre el archivo entero:
+si una fila se borra, su ancla desaparece y el test falla. El caso negativo que
+prueba que esto detecta de verdad esta versionado en `MatrizDetectaTest`.
 
 Se verifica por texto porque el panel es QML y no hay runtime Qt en el host de
-CI (misma decisión que `test_settings_service.py`).
+CI (misma decision que `test_settings_service.py`).
 """
 
 from __future__ import annotations
 
 import re
 import unittest
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Sequence
 
 REPO = Path(__file__).resolve().parents[2]
 SHELL = REPO / "desktop" / "shell" / "orion-shell"
@@ -25,104 +32,194 @@ PANEL = SHELL / "SettingsPanel.qml"
 SERVICE_H = SHELL / "src" / "settingsservice.h"
 SERVICE_CPP = SHELL / "src" / "settingsservice.cpp"
 
-# Matriz vigente: cada fila es (sección, propiedad leída, setter invocado).
-# Si se agrega una sección al panel, entra acá con su setter real.
-SECTION_CONTRACT: tuple[tuple[str, str, str], ...] = (
-    ("7.1 identidad del equipo", "staticHostname", "setHostname"),
-    ("7.2 zona horaria", "timezone", "setTimezone"),
-    ("7.3 hora automática (NTP)", "ntpEnabled", "setNtp"),
-    ("7.4 formato de hora", "time24h", "setTime24h"),
-    ("7.5 animaciones", "animationsEnabled", "setAnimationsEnabled"),
-    ("7.6 dock autooculto", "dockAutohide", "setDockAutohide"),
-    ("7.7 tamaño del dock", "dockScale", "setDockScale"),
-    ("7.8 espaciado del dock", "dockSpacing", "setDockSpacing"),
+
+@dataclass(frozen=True)
+class Section:
+    """Una fila del panel y el backend contra el que esta cableada.
+
+    `anchor` es el texto unico que abre la fila en el QML: es lo que permite
+    recortar el bloque y evitar que una mencion suelta en otra parte del
+    archivo haga pasar la asercion.
+    """
+
+    spec: str
+    anchor: str
+    prop: str
+    setter: str
+    # 7.1 y 7.2 editan un borrador (`draftName`/`draftZone`) declarado en la
+    # raiz del panel; la lectura vive ahi, no dentro de la fila.
+    read_scope: str = "block"  # "block" | "panel"
+
+
+# Matriz vigente. Si se agrega una seccion al panel, entra aca con su setter.
+SECTIONS: tuple[Section, ...] = (
+    Section("7.1 identidad del equipo", "id: applyName", "staticHostname", "setHostname", "panel"),
+    Section("7.2 zona horaria", "id: applyZone", "timezone", "setTimezone", "panel"),
+    Section("7.3 hora automatica (NTP)", 'label: qsTr("Sincronizar hora por NTP")', "ntpEnabled", "setNtp"),
+    Section("7.4 formato de hora", 'label: qsTr("Reloj en formato 24 h")', "time24h", "setTime24h"),
+    Section("7.5 animaciones", 'label: qsTr("Animaciones")', "animationsEnabled", "setAnimationsEnabled"),
+    Section(
+        "7.6 dock autooculto",
+        'label: qsTr("Ocultar el dock automáticamente")',
+        "dockAutohide",
+        "setDockAutohide",
+    ),
+    Section("7.7 tamano del dock", 'label: qsTr("Tamaño del dock")', "dockScale", "setDockScale"),
+    Section("7.8 espaciado del dock", 'label: qsTr("Espaciado del dock")', "dockSpacing", "setDockSpacing"),
 )
 
-# Marcadores de dato inventado dentro del panel.
-MOCK_MARKERS = ("TODO", "FIXME", "placeholder", "dummy", '"mock', "'mock", "lorem")
+# Dato inventado. Con fronteras de palabra: `placeholderText` es un control
+# real y `TODOS` no es un TODO.
+MOCK_PATTERNS: tuple[str, ...] = (
+    r"\bTODO\b",
+    r"\bFIXME\b",
+    r"\bplaceholder(?!Text)\b",
+    r"\bdummy\b",
+    r"\bmock\b",
+    r"\blorem\b",
+)
 
 
 def read(path: Path) -> str:
     return path.read_text(encoding="utf-8", errors="replace")
 
 
-def code_without_comments(text: str) -> str:
-    """QML: saca `//` y comentarios de bloque para no auditar documentación."""
-    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
-    return "\n".join(
-        line for line in text.splitlines() if not line.lstrip().startswith("//")
-    )
+def strip_comments_qml(text: str) -> str:
+    """Quita comentarios `//` y `/* */` respetando los literales de comillas.
+
+    Sin esto, un `text: "a /* b"` borraria codigo real y la auditoria mediria
+    otra cosa que la que se muestra en pantalla.
+    """
+    out: list[str] = []
+    i = 0
+    n = len(text)
+    in_string = False
+    while i < n:
+        ch = text[i]
+        if in_string:
+            out.append(ch)
+            if ch == "\\" and i + 1 < n:
+                out.append(text[i + 1])
+                i += 2
+                continue
+            if ch == '"':
+                in_string = False
+            i += 1
+            continue
+        if ch == '"':
+            in_string = True
+            out.append(ch)
+            i += 1
+            continue
+        if text.startswith("//", i):
+            newline = text.find("\n", i)
+            if newline < 0:
+                break
+            i = newline
+            continue
+        if text.startswith("/*", i):
+            close = text.find("*/", i + 2)
+            i = n if close < 0 else close + 2
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def read_properties(header: str) -> set[str]:
+    return set(re.findall(r"Q_PROPERTY\(\s*[\w:<>, *]+?\b(\w+)\s+READ", header))
+
+
+def row_slices(panel: str, anchors: Sequence[str]) -> dict[str, str]:
+    """Bloque de cada fila: desde su ancla hasta el inicio de la fila siguiente."""
+    found: list[tuple[int, str]] = []
+    for anchor in anchors:
+        index = panel.find(anchor)
+        if index >= 0:
+            found.append((index, anchor))
+    found.sort()
+    slices: dict[str, str] = {}
+    for position, (index, anchor) in enumerate(found):
+        end = found[position + 1][0] if position + 1 < len(found) else len(panel)
+        slices[anchor] = panel[index:end]
+    return slices
+
+
+def check_sections(
+    panel: str,
+    header: str,
+    cpp: str,
+    sections: Sequence[Section] = SECTIONS,
+) -> list[str]:
+    """Devuelve los problemas del contrato. Lista vacia = cableado real."""
+    problems: list[str] = []
+    properties = read_properties(header)
+    slices = row_slices(panel, [section.anchor for section in sections])
+
+    for section in sections:
+        block = slices.get(section.anchor)
+        if block is None:
+            problems.append(f"{section.spec}: la fila no existe en el panel ({section.anchor!r})")
+            continue
+        if section.prop not in properties:
+            problems.append(f"{section.spec}: {section.prop} no es Q_PROPERTY del backend")
+        target = panel if section.read_scope == "panel" else block
+        if not re.search(rf"Settings\.{section.prop}\b", target):
+            where = "el panel" if section.read_scope == "panel" else "la fila"
+            problems.append(f"{section.spec}: {where} no lee Settings.{section.prop}")
+        if not re.search(rf"Settings\.{section.setter}\s*\(", block):
+            problems.append(f"{section.spec}: la fila no invoca Settings.{section.setter}()")
+        if not re.search(rf"Q_INVOKABLE[^\n]*\b{section.setter}\s*\(", header):
+            problems.append(f"{section.spec}: {section.setter} no esta declarado Q_INVOKABLE")
+        if not re.search(rf"\bSettingsService::{section.setter}\s*\(", cpp):
+            problems.append(f"{section.spec}: {section.setter} no esta definido en settingsservice.cpp")
+
+    for duplicate in _duplicate_anchors(sections):
+        problems.append(f"ancla repetida en la matriz: {duplicate!r}")
+
+    return problems
+
+
+def _duplicate_anchors(sections: Sequence[Section]) -> list[str]:
+    seen: dict[str, int] = {}
+    for section in sections:
+        seen[section.anchor] = seen.get(section.anchor, 0) + 1
+    return [anchor for anchor, count in seen.items() if count > 1]
+
+
+def mock_hits(panel: str) -> list[str]:
+    return [pattern for pattern in MOCK_PATTERNS if re.search(pattern, panel)]
 
 
 class SettingsSectionsTest(unittest.TestCase):
-    """Matriz por sección: lectura real, escritura real, sin mock."""
+    """Matriz por seccion sobre el panel de hoy: lectura real, escritura real, sin mock."""
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.panel_raw = read(PANEL)
-        cls.panel = code_without_comments(cls.panel_raw)
+        missing = [path for path in (PANEL, SERVICE_H, SERVICE_CPP) if not path.is_file()]
+        if missing:
+            # Falla ruidoso: un archivo del contrato ausente no puede pasar como skip.
+            raise AssertionError(
+                "faltan archivos del contrato: "
+                + ", ".join(str(path.relative_to(REPO)) for path in missing)
+            )
+        cls.panel = strip_comments_qml(read(PANEL))
         cls.header = read(SERVICE_H)
-        cls.service_impl = read(SERVICE_CPP)
-        cls.backend = cls.header + "\n" + cls.service_impl
-        cls.properties = set(
-            re.findall(r"Q_PROPERTY\(\s*[\w:<>, *]+?\b(\w+)\s+READ", cls.header)
-        )
+        cls.cpp = read(SERVICE_CPP)
 
-    def test_el_panel_y_el_backend_existen(self) -> None:
-        for path in (PANEL, SERVICE_H, SERVICE_CPP):
-            with self.subTest(path=str(path.relative_to(REPO))):
-                self.assertTrue(path.is_file(), f"falta {path}")
-
-    def test_cada_seccion_lee_una_propiedad_que_el_backend_expone(self) -> None:
-        """Una propiedad inexistente deja el binding en undefined sin error visible."""
-        for section, prop, _setter in SECTION_CONTRACT:
-            with self.subTest(section=section, prop=prop):
-                self.assertIn(
-                    prop,
-                    self.properties,
-                    f"{prop} se lee en el panel pero no es Q_PROPERTY del backend",
-                )
-                self.assertRegex(
-                    self.panel,
-                    rf"Settings\.{prop}\b",
-                    f"la sección {section} no lee Settings.{prop}",
-                )
-
-    def test_cada_seccion_escribe_con_un_setter_real(self) -> None:
-        """Sin setter la sección es decoración: muestra el valor y no lo cambia."""
-        for section, _prop, setter in SECTION_CONTRACT:
-            with self.subTest(section=section, setter=setter):
-                self.assertRegex(
-                    self.panel,
-                    rf"Settings\.{setter}\s*\(",
-                    f"{section}: el panel no invoca Settings.{setter}()",
-                )
-                self.assertRegex(
-                    self.backend,
-                    rf"\b{setter}\s*\(",
-                    f"{setter} no existe en el backend",
-                )
-
-    def test_los_setters_del_contrato_quedan_invocables(self) -> None:
-        """Q_INVOKABLE (o slot público): si no, QML no puede llamarlo."""
-        for section, _prop, setter in SECTION_CONTRACT:
-            with self.subTest(section=section, setter=setter):
-                declaration = re.search(
-                    rf"((?:Q_INVOKABLE|public\s+slots)[^\n]*\b{setter}\s*\()", self.header
-                )
-                self.assertIsNotNone(
-                    declaration,
-                    f"{setter} no está declarado Q_INVOKABLE/public slots en settingsservice.h",
-                )
+    def test_el_contrato_del_panel_esta_cumplido(self) -> None:
+        problems = check_sections(self.panel, self.header, self.cpp)
+        self.assertEqual(problems, [], "fallos de la matriz T3.2:\n" + "\n".join(problems))
 
     def test_todo_identificador_settings_del_panel_resuelve(self) -> None:
-        """Red de seguridad general: ningún `Settings.foo` queda colgado."""
-        used = set(re.findall(r"Settings\.(\w+)(\s*\()?", self.panel))
+        """Red general: ningun `Settings.foo` del QML queda colgado."""
+        properties = read_properties(self.header)
+        backend = self.header + "\n" + self.cpp
         unknown: list[str] = []
-        for name, call in sorted(used):
-            if name in self.properties:
+        for name, call in sorted(set(re.findall(r"Settings\.(\w+)(\s*\()?", self.panel))):
+            if name in properties:
                 continue
-            if re.search(rf"\b{name}\s*\(", self.backend):
+            if re.search(rf"\b{name}\s*\(", backend):
                 continue
             unknown.append(name + ("()" if call else ""))
         self.assertEqual(
@@ -132,23 +229,108 @@ class SettingsSectionsTest(unittest.TestCase):
         )
 
     def test_el_panel_no_usa_datos_mock(self) -> None:
-        for marker in MOCK_MARKERS:
-            with self.subTest(marker=marker):
-                self.assertNotIn(
-                    marker,
-                    self.panel,
-                    f"SettingsPanel.qml contiene '{marker}': dato inventado en un panel real",
+        hits = mock_hits(self.panel)
+        self.assertEqual(
+            hits,
+            [],
+            "SettingsPanel.qml contiene marcadores de dato inventado: " + ", ".join(hits),
+        )
+
+    def test_las_anclas_del_contrato_apuntan_a_una_sola_fila(self) -> None:
+        for section in SECTIONS:
+            with self.subTest(section=section.spec):
+                self.assertEqual(
+                    self.panel.count(section.anchor),
+                    1,
+                    f"el ancla {section.anchor!r} no es unico: el bloque seria ambiguo",
                 )
 
-    def test_cada_seccion_del_contrato_aparece_en_el_panel(self) -> None:
-        """La matriz no puede crecer con filas fantasma: cada una vive en el QML."""
-        for section, prop, setter in SECTION_CONTRACT:
-            with self.subTest(section=section):
-                self.assertRegex(
-                    self.panel,
-                    rf"({prop}|{setter})",
-                    f"{section} no referencia ni {prop} ni {setter}",
-                )
+
+class MatrizDetectaTest(unittest.TestCase):
+    """Caso negativo versionado: la matriz tiene que fallar cuando debe.
+
+    Se corre sobre QML sintetico, sin depender del panel real. Antes esto vivia
+    en `.jarvis/scripts/` (no versionado), asi que un contrato degradado pasaba
+    verde en un clon limpio.
+    """
+
+    HEADER = (
+        "class SettingsService : public QObject {\n"
+        "    Q_PROPERTY(QString timezone READ timezone NOTIFY changed)\n"
+        "    Q_INVOKABLE bool setTimezone(const QString &zone);\n"
+        "};\n"
+    )
+    CPP = "bool SettingsService::setTimezone(const QString &zone) { return true; }\n"
+
+    def _panel(self, body: str) -> str:
+        return 'import QtQuick\nItem {\n    id: root\n' + body + "\n}\n"
+
+    def test_contrato_minimo_valido_no_reporta_problemas(self) -> None:
+        panel = self._panel(
+            '    OrionMenuRow {\n'
+            '        label: qsTr("Zona")\n'
+            "        detail: Settings.timezone\n"
+            "        onActivated: Settings.setTimezone(Settings.timezone)\n"
+            "    }"
+        )
+        section = Section("7.2 zona horaria", 'label: qsTr("Zona")', "timezone", "setTimezone", "block")
+        self.assertEqual(check_sections(panel, self.HEADER, self.CPP, (section,)), [])
+
+    def test_detecta_propiedad_que_el_backend_no_expone(self) -> None:
+        panel = self._panel(
+            '    OrionMenuRow {\n'
+            '        label: qsTr("Zona")\n'
+            "        detail: Settings.zoneIndex\n"
+            "        onActivated: Settings.setTimezone(\"UTC\")\n"
+            "    }"
+        )
+        section = Section("7.2 zona horaria", 'label: qsTr("Zona")', "zoneIndex", "setTimezone")
+        problems = check_sections(panel, self.HEADER, self.CPP, (section,))
+        self.assertTrue(any("no es Q_PROPERTY" in problem for problem in problems), problems)
+
+    def test_detecta_fila_decorativa_sin_setter(self) -> None:
+        panel = self._panel(
+            '    OrionMenuRow {\n'
+            '        label: qsTr("Zona")\n'
+            "        detail: Settings.timezone\n"
+            "    }"
+        )
+        section = Section("7.2 zona horaria", 'label: qsTr("Zona")', "timezone", "setTimezone")
+        problems = check_sections(panel, self.HEADER, self.CPP, (section,))
+        self.assertTrue(any("no invoca Settings.setTimezone()" in problem for problem in problems), problems)
+
+    def test_detecta_fila_borrada(self) -> None:
+        panel = self._panel('    Text { text: qsTr("otra cosa") }')
+        section = Section("7.2 zona horaria", 'label: qsTr("Zona")', "timezone", "setTimezone")
+        problems = check_sections(panel, self.HEADER, self.CPP, (section,))
+        self.assertTrue(any("la fila no existe" in problem for problem in problems), problems)
+
+    def test_detecta_setter_sin_definicion_en_el_cpp(self) -> None:
+        """Header con la declaracion y `.cpp` sin el cuerpo: no es invocable."""
+        panel = self._panel(
+            '    OrionMenuRow {\n'
+            '        label: qsTr("Zona")\n'
+            "        detail: Settings.timezone\n"
+            "        onActivated: Settings.setTimezone(Settings.timezone)\n"
+            "    }"
+        )
+        section = Section("7.2 zona horaria", 'label: qsTr("Zona")', "timezone", "setTimezone")
+        problems = check_sections(panel, self.HEADER, "# nada\n", (section,))
+        self.assertTrue(any("no esta definido" in problem for problem in problems), problems)
+
+    def test_detecta_mock_con_fronteras_de_palabra(self) -> None:
+        self.assertTrue(mock_hits('text: "TODO: cablear"'))
+        self.assertTrue(mock_hits('text: "valor dummy"'))
+        # No son mock: control real y plural.
+        self.assertEqual(mock_hits('placeholderText: qsTr("host")'), [])
+        self.assertEqual(mock_hits('text: qsTr("TODOS los servicios")'), [])
+
+    def test_el_strip_respeta_los_literales(self) -> None:
+        """Un `/*` dentro de un string no puede comerse el codigo siguiente."""
+        source = 'Text { text: "a /* b"; visible: Settings.timezone } // fin\n'
+        self.assertIn("Settings.timezone", strip_comments_qml(source))
+        self.assertIn('"a /* b"', strip_comments_qml(source))
+        self.assertNotIn("fin", strip_comments_qml(source))
 
 
 if __name__ == "__main__":
