@@ -47,14 +47,31 @@ class Section:
     prop: str
     setter: str
     # 7.1 y 7.2 editan un borrador (`draftName`/`draftZone`) declarado en la
-    # raiz del panel; la lectura vive ahi, no dentro de la fila.
+    # raiz del panel; la lectura vive ahi, no dentro de la fila. `read_binding`
+    # fija esa declaracion EXACTA: buscar el nombre "en cualquier parte del
+    # panel" dejaria pasar la fila aunque su binding se hubiera roto.
     read_scope: str = "block"  # "block" | "panel"
+    read_binding: str = ""
 
 
 # Matriz vigente. Si se agrega una seccion al panel, entra aca con su setter.
 SECTIONS: tuple[Section, ...] = (
-    Section("7.1 identidad del equipo", "id: applyName", "staticHostname", "setHostname", "panel"),
-    Section("7.2 zona horaria", "id: applyZone", "timezone", "setTimezone", "panel"),
+    Section(
+        "7.1 identidad del equipo",
+        "id: applyName",
+        "staticHostname",
+        "setHostname",
+        "panel",
+        "property string draftName: Settings.staticHostname",
+    ),
+    Section(
+        "7.2 zona horaria",
+        "id: applyZone",
+        "timezone",
+        "setTimezone",
+        "panel",
+        "property string draftZone: Settings.timezone",
+    ),
     Section("7.3 hora automatica (NTP)", 'label: qsTr("Sincronizar hora por NTP")', "ntpEnabled", "setNtp"),
     Section("7.4 formato de hora", 'label: qsTr("Reloj en formato 24 h")', "time24h", "setTime24h"),
     Section("7.5 animaciones", 'label: qsTr("Animaciones")', "animationsEnabled", "setAnimationsEnabled"),
@@ -153,6 +170,9 @@ def check_sections(
 ) -> list[str]:
     """Devuelve los problemas del contrato. Lista vacia = cableado real."""
     problems: list[str] = []
+    if not sections:
+        # Matriz vacia = verde vacuo: ningun cableado queda verificado.
+        return ["la matriz esta vacia: no hay ninguna seccion que verificar"]
     properties = read_properties(header)
     slices = row_slices(panel, [section.anchor for section in sections])
 
@@ -163,10 +183,15 @@ def check_sections(
             continue
         if section.prop not in properties:
             problems.append(f"{section.spec}: {section.prop} no es Q_PROPERTY del backend")
-        target = panel if section.read_scope == "panel" else block
-        if not re.search(rf"Settings\.{section.prop}\b", target):
-            where = "el panel" if section.read_scope == "panel" else "la fila"
-            problems.append(f"{section.spec}: {where} no lee Settings.{section.prop}")
+        if section.read_binding:
+            # Lectura en la raiz del panel: se exige el binding exacto.
+            if section.read_binding not in panel:
+                problems.append(
+                    f"{section.spec}: falta el binding {section.read_binding!r} en el panel"
+                )
+        else:
+            if not re.search(rf"Settings\.{section.prop}\b", block):
+                problems.append(f"{section.spec}: la fila no lee Settings.{section.prop}")
         if not re.search(rf"Settings\.{section.setter}\s*\(", block):
             problems.append(f"{section.spec}: la fila no invoca Settings.{section.setter}()")
         if not re.search(rf"Q_INVOKABLE[^\n]*\b{section.setter}\s*\(", header):
@@ -234,6 +259,16 @@ class SettingsSectionsTest(unittest.TestCase):
             hits,
             [],
             "SettingsPanel.qml contiene marcadores de dato inventado: " + ", ".join(hits),
+        )
+
+    def test_la_matriz_cubre_las_ocho_secciones_implementadas(self) -> None:
+        """Un `SECTIONS` recortado no puede pasar verde."""
+        specs = {section.spec.split()[0] for section in SECTIONS}
+        expected = {f"7.{index}" for index in range(1, 9)}
+        self.assertEqual(
+            sorted(expected - specs),
+            [],
+            "la matriz perdio filas implementadas en el panel",
         )
 
     def test_las_anclas_del_contrato_apuntan_a_una_sola_fila(self) -> None:
@@ -317,6 +352,30 @@ class MatrizDetectaTest(unittest.TestCase):
         section = Section("7.2 zona horaria", 'label: qsTr("Zona")', "timezone", "setTimezone")
         problems = check_sections(panel, self.HEADER, "# nada\n", (section,))
         self.assertTrue(any("no esta definido" in problem for problem in problems), problems)
+
+    def test_matriz_vacia_no_pasa_verde(self) -> None:
+        problems = check_sections(self._panel(""), self.HEADER, self.CPP, ())
+        self.assertTrue(any("matriz esta vacia" in problem for problem in problems), problems)
+
+    def test_detecta_binding_de_lectura_roto_en_la_raiz(self) -> None:
+        """7.1/7.2 leen un borrador de la raiz: si ese binding cambia, debe fallar."""
+        panel = self._panel(
+            "    property string draftZone: Settings.otraCosa\n"
+            "    OrionIconButton {\n"
+            "        id: applyZone\n"
+            "        onActivated: Settings.setTimezone(settingsPanel.draftZone)\n"
+            "    }"
+        )
+        section = Section(
+            "7.2 zona horaria",
+            "id: applyZone",
+            "timezone",
+            "setTimezone",
+            "panel",
+            "property string draftZone: Settings.timezone",
+        )
+        problems = check_sections(panel, self.HEADER, self.CPP, (section,))
+        self.assertTrue(any("falta el binding" in problem for problem in problems), problems)
 
     def test_detecta_mock_con_fronteras_de_palabra(self) -> None:
         self.assertTrue(mock_hits('text: "TODO: cablear"'))
