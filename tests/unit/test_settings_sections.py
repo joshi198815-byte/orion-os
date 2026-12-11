@@ -502,6 +502,11 @@ SERVICE_ROWS: tuple[ServiceRow, ...] = (
     ServiceRow("P12 brillo", "id: brightnessSection", "hardwareState", ("setBrightness",)),
     # M6 energia: el estado sale de `SystemServices.powerState` (logind/sysfs) y
     # la accion de `SessionManager`, que ya apagaba y reiniciaba el equipo.
+    # M8 teclado y raton: dispositivos reales de /proc/bus/input/devices y
+    # layout real de `localectl`. El setter escribe con `localectl
+    # set-x11-keymap` (por polkit fuera de root) y devuelve false con el stderr
+    # real cuando el sistema lo rechaza.
+    ServiceRow("P15 teclado y raton", "id: inputSection", "inputState", ("setKeyboardLayout",)),
     ServiceRow(
         "P13 energia",
         "id: energySection",

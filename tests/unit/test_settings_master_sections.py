@@ -58,7 +58,12 @@ MASTER_SECTIONS: tuple[MasterSection, ...] = (
     MasterSection(5, "Bluetooth", absent_keywords=("bluetooth",)),
     MasterSection(6, "Energía", rows=("P13",), symbols=("powerState",)),
     MasterSection(7, "Dispositivos", symbols=("hardwareState",)),
-    MasterSection(8, "Teclado y ratón", absent_keywords=("teclado", "ratón", "mouse")),
+    MasterSection(
+        8,
+        "Teclado y ratón",
+        rows=("P15",),
+        symbols=("inputState", "setKeyboardLayout"),
+    ),
     MasterSection(9, "Usuarios", absent_keywords=("usuarios", "contraseña")),
     MasterSection(
         10,

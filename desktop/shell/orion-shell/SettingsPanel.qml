@@ -537,6 +537,44 @@ OrionSurface {
                 font.pixelSize: Theme.fontSizeXs
             }
 
+            // Teclado y ratón (P15): dispositivos reales de /proc/bus/input/devices
+            // y layout real de `localectl`. Los botones escriben por polkit y, si
+            // el sistema rechaza, el mensaje es el stderr del comando.
+            Text {
+                id: inputSection
+                width: parent.width
+                text: SystemServices.inputState.available
+                      ? qsTr("Teclado y ratón · %1/%2").arg(SystemServices.inputState.keyboards)
+                                                       .arg(SystemServices.inputState.pointers)
+                      : qsTr("Teclado y ratón · %1").arg(SystemServices.inputState.detail)
+                color: SystemServices.inputState.available ? Theme.text : Theme.danger
+                wrapMode: Text.WordWrap
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeSm
+            }
+            Text {
+                width: parent.width
+                visible: SystemServices.inputState.layout.length > 0
+                text: qsTr("Distribución actual: %1").arg(SystemServices.inputState.layout)
+                color: Theme.muted
+                wrapMode: Text.WordWrap
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeXs
+            }
+            Row {
+                width: parent.width
+                spacing: Theme.spacingS
+
+                OrionButton {
+                    text: qsTr("Teclado ES")
+                    onActivated: SystemServices.setKeyboardLayout("es")
+                }
+                OrionButton {
+                    text: qsTr("Teclado US")
+                    onActivated: SystemServices.setKeyboardLayout("us")
+                }
+            }
+
             Text {
                 width: parent.width
                 visible: Settings.lastError.length > 0

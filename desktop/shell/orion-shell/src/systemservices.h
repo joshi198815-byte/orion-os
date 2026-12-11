@@ -9,6 +9,7 @@
 //   audio    : `wpctl` (PipeWire) → `pactl` (PulseAudio) → socket en /run/user
 //   energía  : /sys/class/power_supply/* + `loginctl` (logind)
 //   hardware : /sys/class/backlight/*, /sys/class/thermal/thermal_zone*
+//   entrada  : /proc/bus/input/devices + `localectl` (layout de teclado)
 //
 // Lo que el host no expone se publica como "no disponible" con el motivo, no
 // con un cero que parezca una medición.
@@ -28,6 +29,7 @@ class SystemServices : public QObject
     Q_PROPERTY(QVariantMap audioState READ audioState NOTIFY changed)
     Q_PROPERTY(QVariantMap powerState READ powerState NOTIFY changed)
     Q_PROPERTY(QVariantMap hardwareState READ hardwareState NOTIFY changed)
+    Q_PROPERTY(QVariantMap inputState READ inputState NOTIFY changed)
 
     // Qué puede hacer este host (herramienta ausente / sin hardware).
     Q_PROPERTY(QStringList capabilities READ capabilities NOTIFY changed)
@@ -42,6 +44,7 @@ public:
     QVariantMap audioState() const { return m_audio; }
     QVariantMap powerState() const { return m_power; }
     QVariantMap hardwareState() const { return m_hardware; }
+    QVariantMap inputState() const { return m_input; }
     QStringList capabilities() const { return m_capabilities; }
     QString lastError() const { return m_lastError; }
     QString lastAction() const { return m_lastAction; }
@@ -54,6 +57,7 @@ public:
     Q_INVOKABLE bool toggleAudioMute();
     Q_INVOKABLE bool adjustAudioVolume(int deltaPercent);
     Q_INVOKABLE bool setBrightness(int percent);
+    Q_INVOKABLE bool setKeyboardLayout(const QString &layout);
 
     // Diagnóstico: qué comandos/archivos usó la última lectura.
     Q_INVOKABLE QString diagnostic() const { return m_diagnostic; }
@@ -66,6 +70,7 @@ private:
     void readAudio();
     void readPower();
     void readHardware();
+    void readInput();
     QStringList buildCapabilities() const;
 
     void fail(const QString &action, const QString &reason);
@@ -75,6 +80,7 @@ private:
     QVariantMap m_audio;
     QVariantMap m_power;
     QVariantMap m_hardware;
+    QVariantMap m_input;
     QStringList m_capabilities;
 
     QString m_lastError;

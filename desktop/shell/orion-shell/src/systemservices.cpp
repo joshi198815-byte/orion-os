@@ -96,6 +96,7 @@ void SystemServices::refresh()
     readAudio();
     readPower();
     readHardware();
+    readInput();
     m_capabilities = buildCapabilities();
     emit changed();
 }
@@ -432,6 +433,95 @@ void SystemServices::readHardware()
     m_hardware = state;
 }
 
+// --- Entrada: teclado y ratón -------------------------------------------------
+
+void SystemServices::readInput()
+{
+    QVariantMap state;
+    state.insert(QStringLiteral("available"), false);
+    state.insert(QStringLiteral("keyboards"), 0);
+    state.insert(QStringLiteral("pointers"), 0);
+    state.insert(QStringLiteral("devices"), QStringList());
+    state.insert(QStringLiteral("layout"), QString());
+    state.insert(QStringLiteral("layoutTool"), QString());
+    state.insert(QStringLiteral("detail"), QStringLiteral("sin dispositivos de entrada declarados"));
+
+    // Fuente del kernel, sin comandos externos: cada bloque trae
+    // `N: Name="..."` y `H: Handlers=... kbd mouse ...`.
+    bool ok = false;
+    const QString table = readTextFile(QStringLiteral("/proc/bus/input/devices"), &ok);
+    if (!ok) {
+        state.insert(QStringLiteral("detail"), QStringLiteral("/proc/bus/input/devices ilegible"));
+        m_input = state;
+        return;
+    }
+
+    QStringList devices;
+    QString name;
+    QString handlers;
+    int keyboards = 0;
+    int pointers = 0;
+    const auto flush = [&]() {
+        if (name.isEmpty())
+            return;
+        devices << (handlers.isEmpty() ? name : QStringLiteral("%1 (%2)").arg(name, handlers));
+        // El tipo lo decide el handler del kernel, no el nombre del producto.
+        if (handlers.contains(QStringLiteral("kbd")))
+            ++keyboards;
+        if (handlers.contains(QStringLiteral("mouse")))
+            ++pointers;
+        name.clear();
+        handlers.clear();
+    };
+    for (const QString &raw : table.split(QLatin1Char('\n'))) {
+        const QString line = raw.trimmed();
+        if (line.startsWith(QStringLiteral("N: Name="))) {
+            flush();
+            name = line.mid(9).remove(QLatin1Char('"'));
+        } else if (line.startsWith(QStringLiteral("H: Handlers="))) {
+            handlers = line.mid(13).trimmed();
+        } else if (line.isEmpty()) {
+            flush();
+        }
+    }
+    flush();
+
+    QString layout;
+    QString layoutTool;
+    if (!programPath(QStringLiteral("localectl")).isEmpty()) {
+        QString out;
+        QString err;
+        if (run(QStringLiteral("localectl"), {QStringLiteral("status")}, &out, &err)) {
+            for (const QString &raw : out.split(QLatin1Char('\n'))) {
+                const QString line = raw.trimmed();
+                if (line.startsWith(QStringLiteral("X11 Layout:"))) {
+                    const QString value = line.mid(11).trimmed();
+                    if (!value.isEmpty())
+                        layout = value;
+                } else if (line.startsWith(QStringLiteral("VC Keymap:")) && layout.isEmpty()) {
+                    layout = line.mid(10).trimmed();
+                }
+            }
+            layoutTool = QStringLiteral("localectl");
+        }
+    }
+
+    const bool available = keyboards > 0 || pointers > 0;
+    state.insert(QStringLiteral("available"), available);
+    state.insert(QStringLiteral("keyboards"), keyboards);
+    state.insert(QStringLiteral("pointers"), pointers);
+    state.insert(QStringLiteral("devices"), devices);
+    state.insert(QStringLiteral("layout"), layout);
+    state.insert(QStringLiteral("layoutTool"), layoutTool);
+    state.insert(QStringLiteral("detail"),
+                 available
+                     ? QStringLiteral("%1 teclado(s) y %2 puntero(s) en /proc/bus/input/devices")
+                           .arg(keyboards)
+                           .arg(pointers)
+                     : QStringLiteral("sin teclado ni puntero en /proc/bus/input/devices"));
+    m_input = state;
+}
+
 QStringList SystemServices::buildCapabilities() const
 {
     QStringList caps;
@@ -587,6 +677,43 @@ bool SystemServices::setBrightness(int percent)
         return false;
     }
     succeed(QStringLiteral("brillo %1% (brightnessctl)").arg(percent));
+    refresh();
+    return true;
+}
+
+bool SystemServices::setKeyboardLayout(const QString &layout)
+{
+    const QString wanted = layout.trimmed();
+    if (wanted.isEmpty() || wanted.contains(QLatin1Char(' '))) {
+        fail(QStringLiteral("teclado"),
+             QStringLiteral("layout \"%1\" no es un identificador válido").arg(layout));
+        return false;
+    }
+    if (programPath(QStringLiteral("localectl")).isEmpty()) {
+        fail(QStringLiteral("teclado"), QStringLiteral("localectl no está instalado en este host"));
+        return false;
+    }
+
+    // localectl escribe /etc/default/keyboard y /etc/X11/xorg.conf.d: fuera de
+    // root el kernel lo rechaza, así que se pide por polkit y se informa el
+    // stderr real del rechazo en vez de dar el cambio por hecho.
+    const bool needsPolkit = ::getuid() != 0 && !programPath(QStringLiteral("pkexec")).isEmpty();
+    const QString program = needsPolkit ? QStringLiteral("pkexec") : QStringLiteral("localectl");
+    QStringList args;
+    if (needsPolkit)
+        args << QStringLiteral("localectl");
+    args << QStringLiteral("set-x11-keymap") << wanted;
+
+    QString out;
+    QString err;
+    if (!run(program, args, &out, &err)) {
+        fail(QStringLiteral("teclado %1").arg(wanted),
+             err.isEmpty()
+                 ? QStringLiteral("%1 set-x11-keymap %2 falló sin stderr").arg(program, wanted)
+                 : err);
+        return false;
+    }
+    succeed(QStringLiteral("teclado: layout %1").arg(wanted));
     refresh();
     return true;
 }
