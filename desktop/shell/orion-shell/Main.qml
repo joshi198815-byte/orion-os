@@ -219,7 +219,13 @@ Item {
             anchors.fill: parent
             source: AssetPaths.wallpaperFor(Settings.wallpaper)
             fillMode: Image.PreserveAspectCrop
-            asynchronous: true
+            // NO asincrono a proposito: con `asynchronous: true` el primer frame
+            // se pinta con la superficie vacia y el fondo aparece despues. Medido
+            // con `tools/graphical/visual-diff.py` sobre la captura a 1920x1080:
+            // el escritorio salia plano (#050A18, bordes=0.0000, colorfulness=5.6)
+            // mientras el SVG base pesa 1329 bytes y tarda menos que un frame.
+            // La asincronia no ahorraba nada y costaba la carrera.
+            asynchronous: false
             smooth: true
             // Si el JPG no esta instalado se usa la base SVG del paquete
             // Desktop Visual Final (no se inventa un fondo).
