@@ -644,33 +644,109 @@ def section_refresh_problems(cpp: str, main_qml: str) -> list[str]:
     if not re.search(r"SystemServices\.refreshSections\s*\(\s*\)", main_qml):
         problems.append("Main.qml no refresca las secciones al abrir el panel")
     problems.extend(updates_async_problems(cpp))
+    problems.extend(updates_failure_state_problems(cpp))
     return problems
 
 
-def updates_async_problems(cpp: str) -> list[str]:
-    """`refreshUpdates()` no puede esperar `apt-get update` en el hilo del GUI.
-
-    Regresion real de 109917e: `waitForFinished(120000)` congelaba el shell
-    entero (sin repintar ni cancelar) mientras pkexec pedia credenciales.
-    """
-    match = re.search(r"bool SystemServices::refreshUpdates\(\)\s*\{(.*?)\n\}", cpp, re.S)
-    if not match:
-        return ["no se encontro SystemServices::refreshUpdates() en systemservices.cpp"]
-    body = match.group(1)
-    # Los comentarios explican justamente que NO se usa waitForFinished(): hay
-    # que juzgar el codigo, no el texto que lo documenta.
-    code = "\n".join(
-        line for line in body.split("\n") if not line.strip().startswith("//")
+def _function_body(cpp: str, name: str) -> str | None:
+    """Cuerpo de `SystemServices::<name>(...)`, delimitado por su primer `}` en columna 0."""
+    match = re.search(
+        r"SystemServices::" + re.escape(name) + r"\([^)]*\)\s*\n?\s*\{(.*?)\n\}",
+        cpp,
+        re.S,
     )
+    return match.group(1) if match else None
+
+
+def _strip_comments(body: str) -> str:
+    """Quita comentarios de linea, incluso los de cola (`... // texto`).
+
+    Sin esto, un comentario que explica por que NO se usa `waitForFinished`
+    hace fallar el chequeo aunque el codigo sea correcto.
+    """
+    return "\n".join(line.split("//")[0].rstrip() for line in body.split("\n"))
+
+
+def updates_async_problems(cpp: str) -> list[str]:
+    """Ni `apt-get update` ni el conteo pueden esperarse en el hilo del GUI.
+
+    Regresion real de 109917e (`waitForFinished(120000)` en `refreshUpdates`) y
+    del mismo patron en `readUpdates` (`waitForFinished(8000)`, que se disparaba
+    al abrir el panel y justo despues de refrescar): en ambos casos el shell
+    quedaba sin repintar y sin poder cancelar.
+    """
     problems: list[str] = []
-    if "waitForFinished" in code:
+
+    refresh = _function_body(cpp, "refreshUpdates")
+    if refresh is None:
+        problems.append("no se encontro SystemServices::refreshUpdates()")
+    else:
+        code = _strip_comments(refresh)
+        if "waitForFinished" in code:
+            problems.append(
+                "refreshUpdates() espera el proceso en el hilo del GUI (waitForFinished)"
+            )
+        if not re.search(r"&QProcess::finished", code):
+            problems.append(
+                "refreshUpdates() no conecta QProcess::finished: no publicaria el resultado"
+            )
+
+    # El puntero de `refreshUpdates` se limpia en finishUpdates(); se exige que
+    # ese cuerpo lo haga, no que la cadena aparezca en cualquier parte del archivo.
+    finish = _function_body(cpp, "finishUpdates")
+    if finish is None:
+        problems.append("no se encontro SystemServices::finishUpdates()")
+    elif not re.search(r"m_updatesProcess\s*=\s*nullptr", _strip_comments(finish)):
         problems.append(
-            "refreshUpdates() espera el proceso en el hilo del GUI (waitForFinished)"
+            "finishUpdates() no limpia m_updatesProcess: updatesRefreshing quedaria en true"
         )
-    if not re.search(r"&QProcess::finished", code):
-        problems.append("refreshUpdates() no conecta QProcess::finished: no publicaria el resultado")
-    if not re.search(r"m_updatesProcess\s*=\s*nullptr", cpp):
-        problems.append("nadie limpia m_updatesProcess: updatesRefreshing quedaria en true")
+
+    scan = _function_body(cpp, "readUpdates")
+    if scan is None:
+        problems.append("no se encontro SystemServices::readUpdates()")
+    else:
+        code = _strip_comments(scan)
+        if "waitForFinished" in code:
+            problems.append(
+                "readUpdates() espera el proceso en el hilo del GUI (waitForFinished)"
+            )
+        if not re.search(r"&QProcess::finished", code):
+            problems.append("readUpdates() no conecta QProcess::finished: nunca publicaria el conteo")
+        clears = len(re.findall(r"m_scanProcess\s*=\s*nullptr", code))
+        if clears < 2:
+            problems.append(
+                f"readUpdates() limpia m_scanProcess en {clears} camino(s): "
+                "el error de arranque o el timeout lo dejarian trabado"
+            )
+    return problems
+
+
+def updates_failure_state_problems(cpp: str) -> list[str]:
+    """Un fallo o timeout no puede dejar el panel mostrando "el sistema esta al dia"."""
+    helper = _function_body(cpp, "updatesUnavailable")
+    if helper is None:
+        return ["no existe updatesUnavailable(): el fallo no publicaria estado honesto"]
+    code = _strip_comments(helper)
+    problems: list[str] = []
+    if not re.search(r'insert\(QStringLiteral\("available"\),\s*false\)', code):
+        problems.append("updatesUnavailable() no marca available=false")
+    if not re.search(r'insert\(QStringLiteral\("detail"\),\s*detail\)', code):
+        problems.append("updatesUnavailable() no publica el motivo en detail")
+
+    # Los caminos de fallo deben pasar por el helper, no por fail() directo:
+    # fail() solo toca lastError y dejaria updatesState con el conteo viejo.
+    for name in ("finishUpdates", "readUpdates"):
+        body = _function_body(cpp, name)
+        if body is None:
+            continue
+        body_code = _strip_comments(body)
+        if re.search(r'\bfail\(QStringLiteral\("actualizaciones"\)', body_code):
+            problems.append(
+                f"{name} llama fail() directo en un camino de fallo: "
+                "updatesState seguiria mostrando el conteo viejo"
+            )
+        if "updatesUnavailable(" not in body_code:
+            problems.append(f"{name} no publica estado honesto al fallar (updatesUnavailable)")
     return problems
 
 
@@ -811,6 +887,43 @@ class ServiceSectionsTest(unittest.TestCase):
         self.assertTrue(
             any("refresh() llama readUpdates()" in p for p in problems), problems
         )
+
+    def test_el_contrato_detecta_el_conteo_sincrono(self) -> None:
+        """readUpdates() no puede volver a esperar apt-get en el hilo del GUI."""
+        roto = self.cpp.replace(
+            "    process->start(aptGet,\n"
+            '                   {QStringLiteral("-s"), QStringLiteral("-q"), '
+            'QStringLiteral("upgrade")});',
+            "    process->waitForFinished(8000);\n"
+            "    process->start(aptGet, {});",
+        )
+        self.assertNotEqual(roto, self.cpp, "no se pudo inyectar la regresion del conteo")
+        problems = updates_async_problems(roto)
+        self.assertTrue(
+            any("readUpdates() espera el proceso" in p for p in problems), problems
+        )
+
+    def test_el_contrato_exige_estado_honesto_al_fallar(self) -> None:
+        """Si el fallo deja de publicar available=false, el panel mentiria."""
+        roto = self.cpp.replace(
+            '    state.insert(QStringLiteral("available"), false);\n'
+            '    state.insert(QStringLiteral("detail"), detail);',
+            '    state.insert(QStringLiteral("detail"), detail);',
+        )
+        self.assertNotEqual(roto, self.cpp, "no se pudo inyectar la regresion de estado")
+        problems = updates_failure_state_problems(roto)
+        self.assertTrue(
+            any("no marca available=false" in p for p in problems), problems
+        )
+
+    def test_el_contrato_ignora_comentarios_de_cola(self) -> None:
+        """Un comentario que menciona waitForFinished no puede hacer fallar el check."""
+        con_comentario = self.cpp.replace(
+            "    if (m_scanProcess)\n        return;",
+            "    if (m_scanProcess)\n        return; // no usa waitForFinished a proposito",
+        )
+        self.assertNotEqual(con_comentario, self.cpp, "no se pudo inyectar el comentario")
+        self.assertEqual(updates_async_problems(con_comentario), [])
 
 
 if __name__ == "__main__":

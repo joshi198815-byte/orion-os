@@ -121,6 +121,11 @@ private:
     // Cierre del `apt-get update` asincrono: un solo camino para exito, fallo y
     // timeout, para que `updatesRefreshing` nunca quede en true.
     void finishUpdates(QProcess *process, bool ok, const QString &stderrText);
+    // mtime del ultimo `apt-get update`, con fallback al directorio de listas.
+    QString updatesStamp() const;
+    // Publica un estado honesto cuando el conteo no se pudo hacer. Sin esto el
+    // panel seguiria diciendo "el sistema esta al dia" tras un fallo o timeout.
+    void updatesUnavailable(const QString &detail, const QString &reason);
 
     void fail(const QString &action, const QString &reason);
     void succeed(const QString &action);
@@ -141,6 +146,12 @@ private:
     // el shell se cierra con el refresco a medias, se destruye con el.
     QProcess *m_updatesProcess = nullptr;
     bool m_updatesTimedOut = false;
+    // `apt-get -s upgrade` en vuelo: el CONTEO tambien es asincrono.
+    QProcess *m_scanProcess = nullptr;
+    bool m_scanTimedOut = false;
+    // El refresco termino bien y falta publicar el exito con el conteo nuevo:
+    // reportarlo antes daria el numero viejo.
+    bool m_updatesReportPending = false;
 
     QString m_lastError;
     QString m_lastAction;
