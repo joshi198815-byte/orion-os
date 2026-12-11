@@ -434,12 +434,14 @@ OrionSurface {
 
                 OrionButton {
                     text: qsTr("Suspender")
-                    enabled: SystemServices.capabilities.indexOf("sesión: logind") >= 0
+                    // El verbo va por `systemctl` (SessionManager), no por la
+                    // deteccion de `loginctl` de SystemServices: gatear con
+                    // `capabilities` mataba el boton en un host con systemctl y
+                    // sin loginctl. El fallo se informa por `lastError`.
                     onActivated: SessionManager.suspend()
                 }
                 OrionButton {
                     text: qsTr("Apagar")
-                    enabled: SystemServices.capabilities.indexOf("sesión: logind") >= 0
                     onActivated: SessionManager.powerOff()
                 }
             }

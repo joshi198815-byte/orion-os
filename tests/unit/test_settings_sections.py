@@ -475,6 +475,11 @@ class ServiceRow:
     # escriben al sistema y pueden repartirse entre dos objetos QML.
     owner: str = "SystemServices"
     reader: str = "SystemServices"
+    # Verbos que el backend tiene que aceptar en su allowlist cerrada. Hoy solo
+    # `SessionManager`: sin esto, sacar "suspend" de `allowedVerbs()` dejaba
+    # `suspend()` compilando, el contrato verde y el boton muerto en runtime
+    # ("verbo systemctl no permitido").
+    verbs: tuple[str, ...] = ()
 
 
 # Matriz de servicios vigente (P10-P13 del panel).
@@ -495,6 +500,7 @@ SERVICE_ROWS: tuple[ServiceRow, ...] = (
         "powerState",
         ("suspend", "powerOff"),
         "SessionManager",
+        verbs=("suspend", "poweroff"),
     ),
 )
 
@@ -544,6 +550,12 @@ def check_service_rows(
             if not re.search(rf"\b{re.escape(row.owner)}::{setter}\s*\(", owner_cpp):
                 problems.append(
                     f"{row.spec}: {setter} no esta definido en el .cpp de {row.owner}"
+                )
+        for verb in row.verbs:
+            # El verbo tiene que estar en la allowlist que el .cpp declara.
+            if not re.search(rf'QStringLiteral\("{re.escape(verb)}"\)', owner_cpp):
+                problems.append(
+                    f"{row.spec}: el verbo {verb!r} no esta en la allowlist de {row.owner}"
                 )
 
     for duplicate in _duplicate_anchors(rows):
@@ -626,6 +638,32 @@ class ServiceSectionsTest(unittest.TestCase):
         self.assertTrue(
             any("suspend no esta definido en el .cpp de SessionManager" in p for p in problems),
             problems,
+        )
+
+    def test_detecta_verbo_fuera_de_la_allowlist(self) -> None:
+        """`suspend()` existe pero sin el verbo el boton muere en runtime."""
+        panel = (
+            "Item {\n    Text {\n        id: energySection\n"
+            "        text: SystemServices.powerState.detail\n"
+            "        onClicked: SessionManager.suspend()\n    }\n}\n"
+        )
+        row = ServiceRow(
+            "P13 energia",
+            "id: energySection",
+            "powerState",
+            ("suspend",),
+            "SessionManager",
+            verbs=("suspend",),
+        )
+        # Header y .cpp reales, pero la allowlist solo con reboot/poweroff.
+        cpp_sin_suspend = read(SESSION_CPP).replace(
+            'QStringLiteral("suspend")', 'QStringLiteral("reboot")'
+        )
+        problems = check_service_rows(
+            panel, self.header, self.cpp, (row,), {"SessionManager": (read(SESSION_H), cpp_sin_suspend)}
+        )
+        self.assertTrue(
+            any("no esta en la allowlist de SessionManager" in p for p in problems), problems
         )
 
     def test_detecta_energia_que_no_usa_al_session_manager(self) -> None:
