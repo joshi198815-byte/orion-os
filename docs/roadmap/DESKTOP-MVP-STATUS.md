@@ -806,3 +806,80 @@ Números de la corrida de hoy (**2026-12-07**), no heredados del 2026-12-02:
 in-guest son las de la corrida 2026-12-07T20:21:48Z documentada en
 `docs/evidence/desktop-mvp/p6-dock/`, y las de build/smoke son la última corrida
 registrada, marcada como tal.
+
+---
+
+## Re-medición 2026-12-11 (FASE 0 del plan maestro)
+
+La tabla de arriba es del 2026-12-07 y se conserva como historia. Esto es lo
+medido hoy, en esta sesión, con los logs en `.jarvis/logs/`.
+
+```
+python .jarvis/scripts/verify-fast.py
+  → MODULOS=7 · Test Files 7 passed (7) · Tests 144 passed (144) · UNITTEST_EXIT=0
+python -m unittest discover -s tests -t . -v
+  → Ran 608 tests in 102.604s · OK (skipped=10) · T01_EXIT=0
+wsl bash tools/testing/orion-desktop-cpp-tests.sh
+  → 7 binarios, TEST_EXIT_*=0 en todos, RESULTADO=PASS fallos=0 · T02_EXIT=0
+wsl bash tools/testing/orion-shell-screenshots.sh + ...-res.sh
+  → BUILD_SCRIPT_EXIT=0 · capturas 1280x800, 1024x768 y 1920x1080 · T04_EXIT=0
+```
+
+**Correcciones a la tabla, sostenidas por código de hoy (no por inercia):**
+
+- **#6 Gestión de ventanas** — la nota «falta taskbar/lista completa» ya no
+  aplica: `Taskbar.qml` existe (`CMakeLists.txt:87`) y está instanciada en
+  `TopBar.qml:74`, consumiendo `skipTaskbar` real de KWin
+  (`kwin/orion-windows/contents/code/main.js:159,193`). Sigue sin la prueba
+  in-guest con dos ventanas, así que **no** se sube a IMPLEMENTADO: pasa a
+  «cableada, pendiente de evidencia in-guest».
+- **#9 Controles rápidos** — las dependencias que faltaban ya están declaradas:
+  `wireplumber` (`wpctl`), `pulseaudio-utils` (`pactl`) y `pipewire-pulse` en
+  `platform/system-base/config/packages-graphical.txt:132-138`, y la ruta de
+  `brightnessctl` documentada en `config/90-orion-backlight.rules:2`. Lo que
+  falta no es empaquetar sino la sonda in-guest que mueva volumen y brillo.
+- **#15 Inter** — `fonts-inter` está en `packages-graphical.txt:158` y
+  `config/fontconfig/60-orion-inter.conf` promueve `Inter` con fallback a Noto
+  Sans y DejaVu Sans. Falta el `fc-match` in-guest.
+- **Brecha nueva, 5.3 del maestro (Dock configurable)** — `settingsservice`
+  expone **solo** `dockAutohide` (`src/settingsservice.h:33,73`,
+  `src/settingsservice.cpp:373`). No existen posición, tamaño ni espaciado.
+  El Dock no cumple 5.3 todavía.
+- **Brecha nueva, 5.5 del maestro (Widget ORIÓN)** — no hay ningún `.qml` de
+  asistente entre los 24 de `desktop/shell/orion-shell/`. No existe.
+- **#14 y #7** — sin cambio: la cobertura de escalado sigue siendo Xvfb y falta
+  el frame in-guest del selector de escritorios.
+
+Criterio mantenido: nada sube de categoría por tener archivo; solo por prueba y
+evidencia. Las filas #6, #9 y #15 se quedan donde están hasta la sonda in-guest.
+
+### Cierre parcial de la brecha 5.3 (Dock configurable) — 2026-12-11, esta sesión
+
+La brecha descrita arriba quedó cerrada en código, no en evidencia in-guest:
+
+- `src/settingsservice.{h,cpp}`: `dockScale` (70–160 %) y `dockSpacing` (50–200 %)
+  como `Q_PROPERTY` + `Q_INVOKABLE setDockScale/setDockSpacing`, recortadas con
+  `qBound` y persistidas en `settings.json` (claves `dockScale`, `dockSpacing`).
+  El setter devuelve el valor realmente aplicado para que la UI no muestre uno
+  que el backend rechazó.
+- `Dock.qml:45-47`: `barHeight`, `itemSize` e `itemSpacing` se derivan una sola
+  vez de `Theme.*` × factor; las superficies layer-shell, el contenido, los
+  separadores y la zona de revelado usan esos valores. Ya no queda ningún
+  `height: Theme.dockHeight` fijo en el dock.
+- `SettingsPanel.qml:282-302`: dos `OrionSliderRow` cableados a los setters.
+- `OrionSliderRow.qml`: **bug real corregido** — el panel fijaba `from`/`to`/
+  `stepSize` y la fila no las declaraba (propiedad inexistente en QML, el
+  deslizador quedaba 0..100). Ahora son `property real` y se enlazan al `Slider`.
+
+Verificación de esta sesión:
+
+```
+python -m unittest tests.unit.test_settings_service -v        → 26 passed (exit=0)
+python -m unittest tests.unit.test_{design_system,desktop_mvp,dock_favorites,overlay_surface,layer_surface}
+                                                              → 75 passed (exit=0)
+wsl bash tools/lab/build-shell-wsl.sh                         → RC=0, orion-shell enlazado (84/84)
+```
+
+Pendiente para subir de categoría: frame in-guest con el dock a 70 % y a 160 %
+en la imagen reconstruida; hasta entonces esto es «implementado y probado por
+test», no «con evidencia in-guest».

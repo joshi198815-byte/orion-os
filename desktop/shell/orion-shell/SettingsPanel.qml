@@ -276,6 +276,31 @@ OrionSurface {
                 onActivated: Settings.setDockAutohide(!Settings.dockAutohide)
             }
 
+            // 5.3 del maestro: tamaño y espaciado del dock. Los valores fuera de
+            // rango los recorta el backend y lo dice por lastError; la fila
+            // muestra el valor REALMENTE aplicado, no el que se pidió.
+            OrionSliderRow {
+                width: parent.width
+                label: qsTr("Tamaño del dock")
+                detail: qsTr("%1 % de lo oficial").arg(Math.round(Settings.dockScale * 100))
+                from: 70
+                to: 160
+                stepSize: 5
+                value: Math.round(Settings.dockScale * 100)
+                onMoved: Settings.setDockScale(value / 100)
+            }
+
+            OrionSliderRow {
+                width: parent.width
+                label: qsTr("Espaciado del dock")
+                detail: qsTr("%1 % de lo oficial").arg(Math.round(Settings.dockSpacing * 100))
+                from: 50
+                to: 200
+                stepSize: 10
+                value: Math.round(Settings.dockSpacing * 100)
+                onMoved: Settings.setDockSpacing(value / 100)
+            }
+
             // --- Servicios del sistema (PARTE 2) ------------------------------
             // Red, audio, energía y brillo leídos del host por SystemServices.
             // Cada fila muestra el dato real; si el host no expone el servicio,

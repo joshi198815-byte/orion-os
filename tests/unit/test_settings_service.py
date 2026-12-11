@@ -33,6 +33,7 @@ MAIN_QML = SHELL / "Main.qml"
 QUICK = SHELL / "QuickSettings.qml"
 TOPBAR = SHELL / "TopBar.qml"
 DOCK = SHELL / "Dock.qml"
+SLIDER = SHELL / "OrionSliderRow.qml"
 
 # Propiedades que la UI lee y que deben existir como Q_PROPERTY.
 PROPERTIES = [
@@ -45,6 +46,8 @@ PROPERTIES = [
     "time24h",
     "animationsEnabled",
     "dockAutohide",
+    "dockScale",
+    "dockSpacing",
     "lastError",
     "lastAction",
     "capabilities",
@@ -59,6 +62,8 @@ INVOKABLES = [
     "setTime24h",
     "setAnimationsEnabled",
     "setDockAutohide",
+    "setDockScale",
+    "setDockSpacing",
     "preferencesPath",
     "isValidHostname",
 ]
@@ -221,6 +226,51 @@ class SettingsConsumptionTest(unittest.TestCase):
         dock = read(DOCK)
         self.assertIn("Settings.dockAutohide", dock)
         self.assertRegex(dock, r"onExited:\s*if \(Settings\.dockAutohide\)")
+
+    def test_dock_aplica_tamano_y_espaciado_reales(self):
+        """5.3: el dock deriva su geometria de la preferencia, no de una constante.
+
+        Si `Theme.dockHeight` quedara fijo, el ajuste del panel seria decorativo.
+        """
+        dock = read(DOCK)
+        for token in ["Settings.dockScale", "Settings.dockSpacing"]:
+            with self.subTest(token=token):
+                self.assertIn(token, dock)
+        self.assertNotRegex(dock, r"height:\s*Theme\.dockHeight\b",
+                            "el dock debe usar la altura derivada, no el token fijo")
+
+    def test_dock_escala_y_espaciado_acotados_y_persistidos(self):
+        source = read(SOURCE)
+        for token in ["kDockScaleMin", "kDockScaleMax", "kDockSpacingMin",
+                      "kDockSpacingMax", "qBound"]:
+            with self.subTest(token=token):
+                self.assertIn(token, source)
+        for key in ["dockScale", "dockSpacing"]:
+            with self.subTest(key=key):
+                # Sin escritura y lectura no sobrevive al reinicio de la sesion.
+                self.assertIn('object.insert(QStringLiteral("%s")' % key, source)
+                self.assertIn('object.contains(QStringLiteral("%s")' % key, source)
+
+    def test_deslizador_declara_rango_y_paso(self):
+        """Regresion: `from`/`to`/`stepSize` se fijaban en SettingsPanel sin que
+        OrionSliderRow las declarara -> propiedad inexistente en QML y rango 0..100."""
+        slider = read(SLIDER)
+        for prop in ["property real from", "property real to", "property real stepSize"]:
+            with self.subTest(prop=prop):
+                self.assertIn(prop, slider)
+        for binding in ["from: row.from", "to: row.to", "stepSize: row.stepSize"]:
+            with self.subTest(binding=binding):
+                self.assertIn(binding, slider)
+
+    def test_panel_ajusta_el_dock_con_el_rango_del_backend(self):
+        panel = read(PANEL)
+        for call in ["Settings.setDockScale", "Settings.setDockSpacing"]:
+            with self.subTest(call=call):
+                self.assertIn(call, panel)
+        # El rango del deslizador no puede salirse del que recorta el backend.
+        for bound in ["from: 70", "to: 160", "from: 50", "to: 200"]:
+            with self.subTest(bound=bound):
+                self.assertIn(bound, panel)
 
     def test_paneles_usan_el_sistema_de_diseno(self):
         panel = read(PANEL)

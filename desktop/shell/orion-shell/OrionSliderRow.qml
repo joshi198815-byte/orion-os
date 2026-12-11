@@ -13,6 +13,12 @@ Column {
     property bool enabledControl: true
     property string detail: ""
     property string trailingGlyph: ""
+    // Rango y paso del control. El consumidor fija estos valores (p. ej. el
+    // tamano del dock va de 70 a 160 %); sin declararlos, fijarlos en QML era
+    // un error de propiedad inexistente y el deslizador quedaba con 0..100 fijo.
+    property real from: 0
+    property real to: 100
+    property real stepSize: 1
 
     signal moved(real value)
     signal trailingActivated()
@@ -65,8 +71,9 @@ Column {
         id: slider
 
         width: row.width
-        from: 0
-        to: 100
+        from: row.from
+        to: row.to
+        stepSize: row.stepSize
         value: row.value
         enabled: row.enabledControl
         opacity: row.enabledControl ? 1.0 : 0.45

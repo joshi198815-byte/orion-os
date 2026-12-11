@@ -31,6 +31,11 @@ class SettingsService : public QObject
     Q_PROPERTY(bool time24h READ time24h NOTIFY changed)
     Q_PROPERTY(bool animationsEnabled READ animationsEnabled NOTIFY changed)
     Q_PROPERTY(bool dockAutohide READ dockAutohide NOTIFY changed)
+    // 5.3 del maestro: tamano y espaciado del dock son preferencia del usuario,
+    // no constante de diseno. Los tokens de Theme.qml siguen siendo la base y
+    // estos factores la modulan (1.0 = diseno oficial).
+    Q_PROPERTY(qreal dockScale READ dockScale NOTIFY changed)
+    Q_PROPERTY(qreal dockSpacing READ dockSpacing NOTIFY changed)
 
     // --- Diagnóstico honesto -------------------------------------------------
     // Motivo exacto de la última operación fallida. La UI lo muestra en rojo;
@@ -54,6 +59,8 @@ public:
     bool time24h() const { return m_time24h; }
     bool animationsEnabled() const { return m_animations; }
     bool dockAutohide() const { return m_dockAutohide; }
+    qreal dockScale() const { return m_dockScale; }
+    qreal dockSpacing() const { return m_dockSpacing; }
 
     QString lastError() const { return m_lastError; }
     QString lastAction() const { return m_lastAction; }
@@ -71,6 +78,11 @@ public:
     Q_INVOKABLE void setTime24h(bool enabled);
     Q_INVOKABLE void setAnimationsEnabled(bool enabled);
     Q_INVOKABLE void setDockAutohide(bool enabled);
+    // Devuelven el valor realmente aplicado. Fuera de rango se recorta y se
+    // informa por lastError: aceptar 4.0 dejaria el dock mas alto que la
+    // pantalla y la superficie layer-shell se cerraria.
+    Q_INVOKABLE qreal setDockScale(qreal scale);
+    Q_INVOKABLE qreal setDockSpacing(qreal spacing);
 
     // Ruta del archivo de preferencias; el test de contrato la verifica.
     Q_INVOKABLE QString preferencesPath() const;
@@ -106,6 +118,8 @@ private:
     bool m_time24h = true;
     bool m_animations = true;
     bool m_dockAutohide = true;
+    qreal m_dockScale = 1.0;
+    qreal m_dockSpacing = 1.0;
 
     QString m_lastError;
     QString m_lastAction;

@@ -29,6 +29,16 @@
 #include <QTextStream>
 
 namespace {
+// 5.3 del maestro: el dock es configurable, pero dentro de limites. Un factor
+// fuera de estos rangos deja el dock mas alto que el area util o lo vuelve
+// ilegible; la superficie layer-shell se cerraria y con ella la sesion.
+constexpr qreal kDockScaleMin = 0.70;
+constexpr qreal kDockScaleMax = 1.60;
+constexpr qreal kDockSpacingMin = 0.50;
+constexpr qreal kDockSpacingMax = 2.00;
+} // namespace
+
+namespace {
 
 constexpr int kCommandTimeoutMs = 4000;
 
@@ -321,6 +331,14 @@ void SettingsService::loadPreferences()
         m_animations = object.value(QStringLiteral("animations")).toBool(true);
     if (object.contains(QStringLiteral("dockAutohide")))
         m_dockAutohide = object.value(QStringLiteral("dockAutohide")).toBool(true);
+    if (object.contains(QStringLiteral("dockScale")))
+        m_dockScale = qBound(kDockScaleMin,
+                             object.value(QStringLiteral("dockScale")).toDouble(1.0),
+                             kDockScaleMax);
+    if (object.contains(QStringLiteral("dockSpacing")))
+        m_dockSpacing = qBound(kDockSpacingMin,
+                               object.value(QStringLiteral("dockSpacing")).toDouble(1.0),
+                               kDockSpacingMax);
 }
 
 bool SettingsService::savePreferences()
@@ -333,6 +351,8 @@ bool SettingsService::savePreferences()
     object.insert(QStringLiteral("time24h"), m_time24h);
     object.insert(QStringLiteral("animations"), m_animations);
     object.insert(QStringLiteral("dockAutohide"), m_dockAutohide);
+    object.insert(QStringLiteral("dockScale"), m_dockScale);
+    object.insert(QStringLiteral("dockSpacing"), m_dockSpacing);
 
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly)) {
@@ -378,6 +398,50 @@ void SettingsService::setDockAutohide(bool enabled)
     savePreferences();
     succeed(enabled ? QStringLiteral("dock con autoocultar") : QStringLiteral("dock siempre visible"));
     emit changed();
+}
+
+qreal SettingsService::setDockScale(qreal scale)
+{
+    const qreal applied = qBound(kDockScaleMin, scale, kDockScaleMax);
+    if (applied != scale) {
+        fail(QStringLiteral("tamaño del dock"),
+             QStringLiteral("fuera de rango: se aplicó %1 (permitido %2..%3)")
+                 .arg(applied, 0, 'f', 2)
+                 .arg(kDockScaleMin, 0, 'f', 2)
+                 .arg(kDockScaleMax, 0, 'f', 2));
+    }
+    if (m_dockScale == applied) {
+        emit changed();
+        return applied;
+    }
+    m_dockScale = applied;
+    savePreferences();
+    if (applied == scale)
+        succeed(QStringLiteral("tamaño del dock al %1 %").arg(qRound(applied * 100)));
+    emit changed();
+    return applied;
+}
+
+qreal SettingsService::setDockSpacing(qreal spacing)
+{
+    const qreal applied = qBound(kDockSpacingMin, spacing, kDockSpacingMax);
+    if (applied != spacing) {
+        fail(QStringLiteral("espaciado del dock"),
+             QStringLiteral("fuera de rango: se aplicó %1 (permitido %2..%3)")
+                 .arg(applied, 0, 'f', 2)
+                 .arg(kDockSpacingMin, 0, 'f', 2)
+                 .arg(kDockSpacingMax, 0, 'f', 2));
+    }
+    if (m_dockSpacing == applied) {
+        emit changed();
+        return applied;
+    }
+    m_dockSpacing = applied;
+    savePreferences();
+    if (applied == spacing)
+        succeed(QStringLiteral("espaciado del dock al %1 %").arg(qRound(applied * 100)));
+    emit changed();
+    return applied;
 }
 
 // --- Diagnóstico -------------------------------------------------------------

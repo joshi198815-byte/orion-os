@@ -38,12 +38,20 @@ OrionSurface {
     property string activationError: ""
     property bool revealed: true
 
+    // 5.3 del maestro: el dock es configurable. Theme.* sigue siendo el diseno
+    // oficial (factor 1.0); Settings lo modula. Se derivan aca una sola vez para
+    // que las superficies layer-shell, el contenido y los botones no puedan
+    // quedar con tamanos distintos entre si.
+    readonly property int barHeight: Math.max(36, Math.round(Theme.dockHeight * Settings.dockScale))
+    readonly property int itemSize: Math.max(24, Math.round(Theme.dockItemSize * Settings.dockScale))
+    readonly property int itemSpacing: Math.max(0, Math.round(Theme.spacingXs * Settings.dockSpacing))
+
     // Ancho SIEMPRE > 0: una superficie layer-shell con ancho 0 hace que KWin
     // cierre la conexion (`the layer surface has a width of 0`) y con ella la
     // sesion completa.
     width: Math.max(Theme.scale(240), Math.min(contentRow.width + Theme.spacingM * 2,
                                   Math.max(320, Theme.outputWidth) - Theme.spacingL * 2))
-    height: Theme.dockHeight
+    height: barHeight
     opacity: revealed ? 1.0 : 0.0
     visible: opacity > 0.01
 
@@ -79,7 +87,7 @@ OrionSurface {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         width: parent.width + Theme.spacingL * 4
-        height: Theme.dockHeight + Theme.spacingL
+        height: dock.barHeight + Theme.spacingL
         hoverEnabled: true
         acceptedButtons: Qt.NoButton
         onEntered: dock.revealed = true
@@ -138,11 +146,11 @@ OrionSurface {
     Row {
         id: contentRow
         anchors.centerIn: parent
-        spacing: Theme.spacingXs
+        spacing: dock.itemSpacing
 
         OrionIconButton {
             glyph: Theme.glyph.apps
-            buttonSize: Theme.dockItemSize
+            buttonSize: dock.itemSize
             tooltip: qsTr("Menú ORION")
             onActivated: dock.launcherRequested()
         }
@@ -150,7 +158,7 @@ OrionSurface {
         Rectangle {
             visible: dock.pinnedCount + dock.runningCount > 0
             width: 1
-            height: Theme.dockHeight - Theme.spacingM * 2
+            height: Math.max(1, dock.barHeight - Theme.spacingM * 2)
             anchors.verticalCenter: parent.verticalCenter
             color: Theme.divider
         }
@@ -215,7 +223,7 @@ OrionSurface {
         Rectangle {
             visible: dock.pinnedCount > 0 && dock.runningCount > 0
             width: 1
-            height: Theme.dockHeight - Theme.spacingM * 2
+            height: Math.max(1, dock.barHeight - Theme.spacingM * 2)
             anchors.verticalCenter: parent.verticalCenter
             color: Theme.divider
         }
@@ -229,8 +237,8 @@ OrionSurface {
                 required property var modelData
 
                 visible: dock.pinnedCount + index < dock.maxItems
-                width: Theme.dockItemSize
-                height: Theme.dockItemSize
+                width: dock.itemSize
+                height: dock.itemSize
 
                 OrionIconButton {
                     anchors.fill: parent
@@ -258,14 +266,14 @@ OrionSurface {
         Rectangle {
             visible: dock.pinnedCount + dock.runningCount > 0
             width: 1
-            height: Theme.dockHeight - Theme.spacingM * 2
+            height: Math.max(1, dock.barHeight - Theme.spacingM * 2)
             anchors.verticalCenter: parent.verticalCenter
             color: Theme.divider
         }
 
         OrionIconButton {
             glyph: Theme.glyph.orion
-            buttonSize: Theme.dockItemSize
+            buttonSize: dock.itemSize
             tooltip: qsTr("ORIÓN (asistente no conectado)")
             onActivated: dock.orionRequested()
         }
