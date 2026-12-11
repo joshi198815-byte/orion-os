@@ -402,45 +402,54 @@ void SettingsService::setDockAutohide(bool enabled)
 
 qreal SettingsService::setDockScale(qreal scale)
 {
+    // Un solo camino de salida: el valor se aplica (recortado) ANTES de reportar,
+    // asi la UI que reacciona a `changed()` nunca lee el estado viejo y no hay
+    // dos emisiones para una misma operacion.
     const qreal applied = qBound(kDockScaleMin, scale, kDockScaleMax);
-    if (applied != scale) {
+    const bool clamped = applied != scale;
+    const bool modified = m_dockScale != applied;
+
+    if (modified) {
+        m_dockScale = applied;
+        savePreferences();
+    }
+
+    if (clamped) {
         fail(QStringLiteral("tamaño del dock"),
-             QStringLiteral("fuera de rango: se aplicó %1 (permitido %2..%3)")
-                 .arg(applied, 0, 'f', 2)
-                 .arg(kDockScaleMin, 0, 'f', 2)
-                 .arg(kDockScaleMax, 0, 'f', 2));
-    }
-    if (m_dockScale == applied) {
-        emit changed();
-        return applied;
-    }
-    m_dockScale = applied;
-    savePreferences();
-    if (applied == scale)
+             QStringLiteral("fuera de rango: se aplicó %1 % (permitido %2..%3 %)")
+                 .arg(qRound(applied * 100))
+                 .arg(qRound(kDockScaleMin * 100))
+                 .arg(qRound(kDockScaleMax * 100)));
+    } else if (modified) {
         succeed(QStringLiteral("tamaño del dock al %1 %").arg(qRound(applied * 100)));
-    emit changed();
+    } else {
+        emit changed();
+    }
     return applied;
 }
 
 qreal SettingsService::setDockSpacing(qreal spacing)
 {
     const qreal applied = qBound(kDockSpacingMin, spacing, kDockSpacingMax);
-    if (applied != spacing) {
+    const bool clamped = applied != spacing;
+    const bool modified = m_dockSpacing != applied;
+
+    if (modified) {
+        m_dockSpacing = applied;
+        savePreferences();
+    }
+
+    if (clamped) {
         fail(QStringLiteral("espaciado del dock"),
-             QStringLiteral("fuera de rango: se aplicó %1 (permitido %2..%3)")
-                 .arg(applied, 0, 'f', 2)
-                 .arg(kDockSpacingMin, 0, 'f', 2)
-                 .arg(kDockSpacingMax, 0, 'f', 2));
-    }
-    if (m_dockSpacing == applied) {
-        emit changed();
-        return applied;
-    }
-    m_dockSpacing = applied;
-    savePreferences();
-    if (applied == spacing)
+             QStringLiteral("fuera de rango: se aplicó %1 % (permitido %2..%3 %)")
+                 .arg(qRound(applied * 100))
+                 .arg(qRound(kDockSpacingMin * 100))
+                 .arg(qRound(kDockSpacingMax * 100)));
+    } else if (modified) {
         succeed(QStringLiteral("espaciado del dock al %1 %").arg(qRound(applied * 100)));
-    emit changed();
+    } else {
+        emit changed();
+    }
     return applied;
 }
 

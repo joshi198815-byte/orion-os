@@ -77,7 +77,14 @@ Column {
         value: row.value
         enabled: row.enabledControl
         opacity: row.enabledControl ? 1.0 : 0.45
-        onMoved: row.moved(value)
+        onMoved: {
+            row.moved(value)
+            // El consumidor puede recortar el valor (el backend acota el tamano
+            // del dock). Arrastrar rompe el binding de `value`, asi que se
+            // re-sincroniza aqui: sin esto el control quedaria mostrando el
+            // numero que el puntero pidio y no el que el sistema aplico.
+            slider.value = row.value
+        }
 
         // Pista y tirador con tokens del sistema de diseno. Sin estas dos
         // propiedades el aspecto del Slider lo decide el estilo de turno

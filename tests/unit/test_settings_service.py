@@ -251,6 +251,34 @@ class SettingsConsumptionTest(unittest.TestCase):
                 self.assertIn('object.insert(QStringLiteral("%s")' % key, source)
                 self.assertIn('object.contains(QStringLiteral("%s")' % key, source)
 
+    def test_deslizador_resincroniza_el_valor_recortado(self):
+        """Review 2026-12-11: arrastrar rompe el binding de `value` en Slider.
+
+        Si el consumidor recorta (el backend acota el tamano del dock a 70..160 %),
+        sin re-sincronizar el control seguia mostrando el numero pedido y no el
+        aplicado. `SettingsPanel` afirma que muestra el valor real: esto lo sostiene.
+        """
+        slider = read(SLIDER)
+        moved = slider.split("onMoved:", 1)
+        self.assertEqual(len(moved), 2, "OrionSliderRow debe tener un onMoved")
+        body = moved[1][:400]
+        self.assertIn("row.moved(value)", body)
+        self.assertRegex(body, r"slider\.value\s*=\s*row\.value")
+
+    def test_setters_del_dock_emiten_una_sola_vez_y_reportan_lo_aplicado(self):
+        source = read(SOURCE)
+        for name in ["setDockScale", "setDockSpacing"]:
+            with self.subTest(setter=name):
+                start = source.index("SettingsService::%s(" % name)
+                end = source.index("\n}\n", start)
+                body = source[start:end]
+                # Un unico camino de salida hacia la UI: si hay dos `emit changed()`
+                # sueltos la UI puede leer un estado intermedio.
+                self.assertEqual(body.count("emit changed();"), 1,
+                                 "%s debe emitir changed() una sola vez" % name)
+                self.assertIn("return applied;", body)
+                self.assertIn("qBound", body)
+
     def test_deslizador_declara_rango_y_paso(self):
         """Regresion: `from`/`to`/`stepSize` se fijaban en SettingsPanel sin que
         OrionSliderRow las declarara -> propiedad inexistente en QML y rango 0..100."""
