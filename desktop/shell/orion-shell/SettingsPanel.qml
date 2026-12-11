@@ -522,6 +522,27 @@ OrionSurface {
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeXs
             }
+
+            // --- Información de ORION (M14) ---------------------------------
+            // Solo lectura: versión del shell (context property `OrionVersion`,
+            // main.cpp:478) y kernel real (systemservices.cpp:390). El nombre de
+            // la imagen no lo expone el backend, así que no se muestra inventado.
+            Text {
+                id: orionInfo
+                width: parent.width
+                text: qsTr("ORION %1").arg(OrionVersion)
+                color: Theme.text
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeXs
+            }
+
+            Text {
+                width: parent.width
+                text: qsTr("Kernel · %1").arg(SystemServices.hardwareState.kernel)
+                color: Theme.muted
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeXs
+            }
         }
     }
 }

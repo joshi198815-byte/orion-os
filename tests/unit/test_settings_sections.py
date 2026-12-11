@@ -45,13 +45,17 @@ class Section:
     spec: str
     anchor: str
     prop: str
-    setter: str
+    # `setter` vacio = fila de solo lectura (M14): se exige `source` en su lugar.
+    setter: str = ""
     # 7.1 y 7.2 editan un borrador (`draftName`/`draftZone`) declarado en la
     # raiz del panel; la lectura vive ahi, no dentro de la fila. `read_binding`
     # fija esa declaracion EXACTA: buscar el nombre "en cualquier parte del
     # panel" dejaria pasar la fila aunque su binding se hubiera roto.
     read_scope: str = "block"  # "block" | "panel"
     read_binding: str = ""
+    # Texto exacto que debe leerse dentro de la fila cuando es de solo lectura
+    # (ej. `OrionVersion`). Nunca se acepta texto escrito a mano.
+    source: str = ""
 
 
 # Matriz vigente. Si se agrega una seccion al panel, entra aca con su setter.
@@ -83,6 +87,9 @@ SECTIONS: tuple[Section, ...] = (
     ),
     Section("P7 tamano del dock", 'label: qsTr("Tamaño del dock")', "dockScale", "setDockScale"),
     Section("P8 espaciado del dock", 'label: qsTr("Espaciado del dock")', "dockSpacing", "setDockSpacing"),
+    # Solo lectura: no se configura nada, pero lo que muestra son valores reales
+    # (`OrionVersion` de main.cpp:478 y el kernel de systemservices.cpp:390).
+    Section("P9 informacion de orion", "id: orionInfo", "", "", "block", "", "OrionVersion"),
 )
 
 # Dato inventado. Con fronteras de palabra: `placeholderText` es un control
@@ -181,6 +188,14 @@ def check_sections(
         if block is None:
             problems.append(f"{section.spec}: la fila no existe en el panel ({section.anchor!r})")
             continue
+        if not section.setter:
+            # Fila de solo lectura: no hay nada que configurar, pero lo que
+            # muestra tiene que salir de una fuente real del shell.
+            if not section.source:
+                problems.append(f"{section.spec}: fila de solo lectura sin fuente declarada")
+            elif section.source not in block:
+                problems.append(f"{section.spec}: la fila no lee {section.source}")
+            continue
         if section.prop not in properties:
             problems.append(f"{section.spec}: {section.prop} no es Q_PROPERTY del backend")
         if section.read_binding:
@@ -261,10 +276,10 @@ class SettingsSectionsTest(unittest.TestCase):
             "SettingsPanel.qml contiene marcadores de dato inventado: " + ", ".join(hits),
         )
 
-    def test_la_matriz_cubre_las_ocho_secciones_implementadas(self) -> None:
+    def test_la_matriz_cubre_las_nueve_secciones_implementadas(self) -> None:
         """Un `SECTIONS` recortado no puede pasar verde."""
         specs = {section.spec.split()[0] for section in SECTIONS}
-        expected = {f"P{index}" for index in range(1, 9)}
+        expected = {f"P{index}" for index in range(1, 10)}
         self.assertEqual(
             sorted(expected - specs),
             [],
@@ -376,6 +391,23 @@ class MatrizDetectaTest(unittest.TestCase):
         )
         problems = check_sections(panel, self.HEADER, self.CPP, (section,))
         self.assertTrue(any("falta el binding" in problem for problem in problems), problems)
+
+    def test_fila_de_solo_lectura_exige_fuente_real(self) -> None:
+        """Una fila informativa sin binding seria texto escrito a mano."""
+        panel = self._panel(
+            '    Text {\n        id: orionInfo\n        text: qsTr("ORION 1.0")\n    }'
+        )
+        section = Section("P9 informacion", "id: orionInfo", "", "", "block", "", "OrionVersion")
+        problems = check_sections(panel, self.HEADER, self.CPP, (section,))
+        self.assertTrue(any("no lee OrionVersion" in problem for problem in problems), problems)
+
+    def test_fila_de_solo_lectura_con_fuente_valida_no_reporta(self) -> None:
+        panel = self._panel(
+            '    Text {\n        id: orionInfo\n'
+            '        text: qsTr("ORION %1").arg(OrionVersion)\n    }'
+        )
+        section = Section("P9 informacion", "id: orionInfo", "", "", "block", "", "OrionVersion")
+        self.assertEqual(check_sections(panel, self.HEADER, self.CPP, (section,)), [])
 
     def test_detecta_mock_con_fronteras_de_palabra(self) -> None:
         self.assertTrue(mock_hits('text: "TODO: cablear"'))
