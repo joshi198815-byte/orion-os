@@ -586,6 +586,20 @@ propagación de stderr, panel empaquetado, consumo en barra y dock);
 captura `docs/evidence/desktop-mvp/settings/*-configuracion.png` del modo
 `orion-shell --screenshot`.
 
+**Evidencia in-guest (refrescada 2026-12-11T00:12Z).**
+`docs/evidence/desktop-mvp/settings/in-guest/verdict.txt` dice
+`SETTINGS_VERDICT=PANEL_ABIERTO` / `SETTINGS_COLLECT=OK` sobre
+`frame-settings.png` (640x480) capturado con
+`tools/lab/refresh-settings-evidence.sh` y el shell del repo
+(`SET_SHELL_BIN=/var/tmp/orion-shell-build/orion-shell`). El serial del guest
+(`guest-settings.txt`, `serial-settings.txt`) registra
+`PANEL_STATE=syncOverlay wanted=true visible=false settings=true` →
+`OVERLAY_VISIBLE=1 PANEL_OPEN=1`, y los valores pintados
+(`hostnamectl`/`timedatectl`/`zone.tab`) coinciden con lo leído en el guest.
+Reemplaza la evidencia del 2026-12-09, que probaba un panel anterior a
+`6fcb2d4`. Detalle del intento fallido y de la guarda que impide pisar
+evidencia válida en `docs/roadmap/SETTINGS-EVIDENCE-2026-12-10.md`.
+
 **Deuda (resuelta en T5, 2026-12-08).** Las escrituras privilegiadas dependían de
 polkit y de una sesión que lo autorizara. Medido in-guest
 (`docs/evidence/desktop-mvp/t2-t5/guest-t5.txt`): la sesión del escritorio **no
