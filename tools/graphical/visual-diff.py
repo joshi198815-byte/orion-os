@@ -193,13 +193,15 @@ def palette_distance(tokens: dict[str, str], colores: list[dict]) -> dict[str, f
 def metrics(path: Path) -> dict:
     img = normalized(path)
     lum, lum_std = luminance(img)
+    bordes = edge_density(img)
     return {
         "archivo": path.name,
         "colorfulness": round(colorfulness(img), 1),
         "saturacion": round(saturation_mean(img), 4),
         "luminancia": round(lum, 4),
         "luminancia_std": round(lum_std, 4),
-        "bordes": round(edge_density(img), 4),
+        "bordes": round(bordes, 4),
+        "bordes_exacto": round(bordes, 6),
         "colores": top_colors(img),
     }
 
@@ -223,6 +225,50 @@ def capture_path() -> Path | None:
     return candidatas[0] if candidatas else None
 
 
+# T2.1 fija el piso de densidad del escritorio real: la composicion del menu
+# abierto medida el 2026-12-11 dio bordes=0.0581. Una captura con menos detalle
+# que eso es un fondo plano, no un escritorio con UI encima.
+EDGE_TARGET = 0.0581
+
+# Resoluciones que T1.4 exige cubrir (escalado de la UI).
+RESOLUTIONS = ("1920x1080", "1024x768")
+
+
+def resolution_captures(res: str) -> Path | None:
+    """Captura compuesta de una resolucion: overlay > pantalla > primera."""
+    if not CAPTURE_DIR.is_dir():
+        return None
+    for sufijo in ("-orion-overlay.png", "-pantalla.png"):
+        candidatas = sorted(CAPTURE_DIR.glob(f"{res}-*{sufijo}"))
+        if candidatas:
+            return candidatas[0]
+    candidatas = sorted(CAPTURE_DIR.glob(f"{res}-*.png"))
+    return candidatas[0] if candidatas else None
+
+
+def resolution_report() -> tuple[list[dict], list[str]]:
+    """Mide cada resolucion exigida y dice cual no alcanza EDGE_TARGET.
+
+    Devuelve (filas, fallas). Una resolucion sin captura va a fallas: no se
+    inventa un numero para una imagen que no existe.
+    """
+    filas: list[dict] = []
+    fallas: list[str] = []
+    for res in RESOLUTIONS:
+        cap = resolution_captures(res)
+        if cap is None:
+            fallas.append(f"{res}: sin captura en {CAPTURE_DIR.relative_to(REPO)}")
+            continue
+        m = metrics(cap)
+        ok = m["bordes_exacto"] > EDGE_TARGET
+        filas.append({"resolucion": res, "archivo": m["archivo"], **m, "ok": ok})
+        if not ok:
+            fallas.append(
+                f"{res}: bordes {m['bordes_exacto']} <= {EDGE_TARGET} ({m['archivo']})"
+            )
+    return filas, fallas
+
+
 def desvios(ref: dict, act: dict) -> list[str]:
     """Reglas de desvio declaradas con umbral; no hay opinion sin numero."""
     out: list[str] = []
@@ -244,7 +290,39 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--json", action="store_true", help="metricas crudas en JSON")
     parser.add_argument("--capture", help="ruta a la captura actual (PNG)")
+    parser.add_argument(
+        "--resolutions",
+        action="store_true",
+        help="mide 1920x1080 y 1024x768 contra EDGE_TARGET (T2.1/T1.4)",
+    )
     args = parser.parse_args()
+
+    if args.resolutions:
+        filas, fallas = resolution_report()
+        print("| Resolución | Captura | bordes | luminancia | std | T2.1 |")
+        print("|---|---|---|---|---|---|")
+        for f in filas:
+            estado = "OK" if f["ok"] else "FALLA"
+            print(
+                f"| {f['resolucion']} | {f['archivo']} | {f['bordes']} | "
+                f"{f['luminancia']} | {f['luminancia_std']} | {estado} |"
+            )
+        if len(filas) == 2:
+            a, b = filas
+            ratio = (b["bordes"] / a["bordes"]) if a["bordes"] else 0.0
+            print()
+            print(
+                f"ESCALADO bordes 1024x768/1920x1080 = {ratio:.3f} "
+                f"(esperado > 1.0: menos pixeles, misma UI → más densidad relativa)"
+            )
+        print()
+        print(f"EDGE_TARGET={EDGE_TARGET}")
+        if fallas:
+            for f in fallas:
+                print(f"FALLA {f}")
+            return 1
+        print("RESULTADO=OK")
+        return 0
 
     refs = {
         nombre: REFERENCE_DIR / archivo

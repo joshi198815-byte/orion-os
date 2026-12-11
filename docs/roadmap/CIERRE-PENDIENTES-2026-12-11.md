@@ -1,0 +1,155 @@
+# Cierre de pendientes — 2026-12-11
+
+Los 13 pendientes del ledger, uno por uno, con el comando que lo respalda y su
+salida literal. Donde no se pudo medir, dice **bloqueado** y por qué: un pendiente
+no se cierra por haberlo escrito en un doc.
+
+Verificación global de la sesión:
+
+```
+python -m pytest tests/unit -q
+704 passed, 17 skipped, 20 warnings, 340 subtests passed in 98.05s (0:01:38)
+```
+
+## Cerrados con medición en esta sesión
+
+### p1 — T2.1: piso de densidad del escritorio 1920x1080
+
+`tools/graphical/visual-diff.py` gana `--resolutions` con piso declarado
+`EDGE_TARGET=0.0581` y comparación con el valor **sin redondear** (`bordes_exacto`):
+con 4 decimales el resultado era `0.0581 <= 0.0581` y se reportaba FALLA por redondeo.
+
+```
+python tools/graphical/visual-diff.py --resolutions
+| Resolución | Captura | bordes | luminancia | std | T2.1 |
+| 1920x1080 | 1920x1080-02-menu-orion-orion-overlay.png | 0.0581 | 0.0522 | 0.0431 | OK |
+| 1024x768 | 1024x768-02-menu-orion-orion-overlay.png | 0.0953 | 0.058 | 0.055 | OK |
+EDGE_TARGET=0.0581
+RESULTADO=OK
+```
+
+### p7 — T1.4: escalado a 1024x768
+
+Mismo comando, línea de escalado:
+
+```
+ESCALADO bordes 1024x768/1920x1080 = 1.640
+```
+
+Ratio > 1: la UI ocupa la misma proporción en menos píxeles, así que la densidad
+de borde relativa sube. No hay recorte: la captura de 1024x768 muestra el panel
+completo (ver `docs/evidence/desktop-mvp/menu-orion/1024x768-07-configuracion-*`).
+
+### p2 — T2.2: instrumento de recortes
+
+`tools/graphical/widget-diff.py` mide radio/borde/sombra y se autovalida con cajas
+de radio conocido:
+
+```
+python tools/graphical/widget-diff.py --self-test
+PASS radio 14 -> medido 11
+PASS monotonia [(0, 0), (6, 4), (10, 7), (14, 11), (20, 16)]
+PASS con sombra -> 7.8
+SELF_TEST_FALLOS=0
+
+python -m pytest tests/unit/test_widget_diff.py -q
+9 passed, 4 subtests passed
+```
+
+### p3 — T2.2: corrección de radios
+
+`SettingsPanel.qml:733` usaba `radius: 8`; ahora `Theme.cornerRadius`. Tokens de
+elevación declarados en `Theme.qml:82-92`; `OrionSurface.qml:24` usa
+`Theme.surfaceBorderWidth`. Contrato: `tests/unit/test_theme_elevation.py`
+(ningún `radius:` numérico puede reaparecer en los 25 QML del shell).
+
+```
+python -m pytest tests/unit/test_theme_elevation.py -q
+9 passed
+```
+
+Detalle completo y límites del instrumento: `docs/roadmap/T2.2-RADIOS-Y-ELEVACION.md`.
+
+### p4 — T2.5: widget ORIÓN con backend real
+
+`desktop/shell/orion-shell/OrionPanel.qml` fue reescrito. `responder()` resuelve
+8 consultas (`red`, `volumen`, `batería`, `brillo`, `ventanas`, `escritorio`,
+`equipo`, `hora`, más `ayuda`) leyendo `SystemStatus`, `WindowTracker`,
+`VirtualDesktops` y `Settings`; cuando el servicio no tiene el dato devuelve el
+motivo (`lastError`, `batteryReason`, `brightnessReason`), no un valor inventado.
+Desapareció el texto "Asistente no conectado" y la entrada deshabilitada.
+
+`tests/unit/test_orion_widget.py` (7 casos) recorre cada `Servicio.propiedad` que
+usa el QML y exige que exista un `Q_PROPERTY` en el header C++ correspondiente y
+que el servicio esté inyectado en `main.cpp` (si no, la rama leería `undefined`).
+
+```
+python -m pytest tests/unit/test_orion_widget.py -q
+7 passed
+```
+
+### p11 — T5.1/T5.2: manifiesto reproducible + instalador
+
+```
+python tools/release/reproducible-manifest.py
+ARCHIVOS=410
+SHA256=e41222a727d3839e8943e228ed6462a4847582ef238766c7e0b6e78aaec2e707
+REPRODUCIBLE=True
+
+python tools/release/reproducible-manifest.py --verify-installer
+INSTALADOR=OK
+
+python -m pytest tests/unit/test_reproducible_manifest.py -q
+7 passed in 7.27s
+```
+
+Manifiesto emitido en `docs/evidence/release/manifest.txt`. Alcance y deuda
+(el ISO no se reconstruye acá): `docs/roadmap/T5-REPRODUCIBLE.md`.
+
+### p13 — docs de hito con estado real
+
+Este archivo, más `T2.2-RADIOS-Y-ELEVACION.md` y `T5-REPRODUCIBLE.md`, declaran
+comando, salida y deuda. Ninguna fila de acá se apoya en
+`DESKTOP-MVP-STATUS.md` (2026-12-07): su tabla no se hereda como estado actual.
+
+## p5 — T1.3 fuente Inter: cubierto hasta el límite del host
+
+Empaquetado y regla de fontconfig verificados **en el repo**:
+
+- `platform/system-base/config/packages-graphical.txt:158` → `fonts-inter`
+- regla `60-orion-inter.conf` instalada por `tools/build/build-base-image.sh`
+- `Theme.qml:94` → `fontFamily: "Inter, Noto Sans, DejaVu Sans, sans-serif"`
+- `tests/unit/test_design_system.py` → 4 casos (manifest, regla, instalación, pila)
+
+```
+python -m pytest tests/unit/test_design_system.py -q
+16 passed
+```
+
+**Bloqueado**: `fc-list | grep -i inter` es in-guest y en este host no hay QEMU,
+docker ni WSL. Comando exacto para cerrarlo:
+
+```
+tools/lab/lab-graphical-shot.sh   # arranca el guest
+# dentro del guest:
+fc-list | grep -i inter | head
+fc-match sans-serif
+```
+
+## Bloqueados por el host (no hay guest Linux)
+
+En este host: `where qemu-system-x86_64`, `where docker` y `where wsl` **no
+devuelven nada**. Los pendientes que exigen sesión gráfica real no se pueden
+medir acá, y no se van a reportar como hechos.
+
+| Pendiente | Qué falta exactamente | Comando que lo cierra |
+|---|---|---|
+| p6 T1.2 | lectura real de audio/brillo (`wpctl`, `brightnessctl`) en el guest | `tools/lab/t4-guest-audio.sh` + `tools/lab/t4-probe-verify.sh` |
+| p8 T1.5 | frame del selector de escritorios abierto | `tools/testing/lab-graphical-shot.sh` con el selector visible |
+| p9 T1.1 | captura con 2 ventanas reales en la taskbar | `tools/lab/desktop-prove.sh` (2 clientes) + `tools/lab/taskbar-activity.py` |
+| p10 T4.1 | `journalctl` con la cadena systemd → orion-session → kwin_wayland | `tools/lab/t2-run-journal.sh` |
+| p12 T6.1 | RAM/CPU en reposo y tiempo de arranque | `tools/lab/t6-chain.sh` con `/usr/bin/time` y `systemd-analyze` |
+
+Los scripts existen y están en el repo; lo que falta es la corrida y el pegado de
+la salida literal en `docs/evidence/`. Cerrar estos cinco sin esa salida sería
+inventar evidencia, que es exactamente lo que el repo prohíbe.

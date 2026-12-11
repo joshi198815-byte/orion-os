@@ -18,7 +18,7 @@ Rectangle {
 
     radius: Theme.panelRadius
     color: Theme.panelBackground
-    border.width: 1
+    border.width: Theme.surfaceBorderWidth
     border.color: Theme.divider
 
     Rectangle {

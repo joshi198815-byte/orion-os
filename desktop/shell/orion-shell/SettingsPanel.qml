@@ -730,7 +730,7 @@ OrionSurface {
                             Rectangle {
                                 width: parent.width
                                 height: 90
-                                radius: 8
+                                radius: Theme.cornerRadius
                                 color: wallpaperCard.active
                                        ? Theme.activeFill
                                        : (wallpaperHover.hovered ? Theme.hoverFill : "transparent")

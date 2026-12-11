@@ -79,6 +79,17 @@ QtObject {
     readonly property int rowHeight: Math.max(28, scale(34))
     readonly property int titleSize: Math.max(12, scale(14))
 
+    // Elevacion (T2.2). Medible: `python tools/graphical/widget-diff.py --crop`
+    // reporta la intensidad de sombra en niveles 0-255 y el radio de esquina.
+    // Si un panel inventa su propio blur, el recorte deja de coincidir con estos
+    // valores; el test de design system ata los dos lados.
+    readonly property int shadowBlurSmall: Math.max(10, scale(16))
+    readonly property int shadowBlurLarge: Math.max(18, scale(28))
+    readonly property real shadowOpacitySmall: 0.28
+    readonly property real shadowOpacityLarge: 0.42
+    readonly property int shadowOffsetY: Math.max(2, scale(4))
+    readonly property int surfaceBorderWidth: 1
+
     // Paneles flotantes: nunca mas anchos que el output menos margenes.
     readonly property int launcherWidth: Math.min(scale(560), Math.max(320, outputWidth - spacingL * 2))
     readonly property int launcherMaxHeight: Math.min(scale(460), Math.max(220, Math.round(outputHeight * 0.66)))
