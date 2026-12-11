@@ -19,6 +19,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QStringList>
 #include <QUrl>
 
 class AssetPaths : public QObject
@@ -28,6 +29,10 @@ class AssetPaths : public QObject
     Q_PROPERTY(QUrl wallpaper READ wallpaper CONSTANT)
     Q_PROPERTY(QUrl symbol READ symbol CONSTANT)
     Q_PROPERTY(QUrl appIcon READ appIcon CONSTANT)
+    // T2.3 (5.1): variantes de fondo. Se enumeran los archivos que existen de
+    // verdad en la carpeta del fondo base; no hay lista inventada, y agregar una
+    // variante es copiar un archivo, no tocar código.
+    Q_PROPERTY(QStringList wallpapers READ wallpapers CONSTANT)
     Q_PROPERTY(QString source READ source CONSTANT)
     Q_PROPERTY(bool resolved READ resolved CONSTANT)
 
@@ -38,6 +43,10 @@ public:
     QUrl wallpaper() const;
     QUrl symbol() const;
     QUrl appIcon() const;
+    QStringList wallpapers() const;
+    // URL del fondo pedido. Si la variante no existe devuelve el base: el
+    // escritorio nunca queda con una imagen rota por un nombre invalido.
+    Q_INVOKABLE QUrl wallpaperFor(const QString &variant) const;
     QString source() const { return m_source; }
     bool resolved() const { return m_resolved; }
 

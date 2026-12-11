@@ -699,6 +699,71 @@ OrionSurface {
                 font.pixelSize: Theme.fontSizeXs
             }
 
+            // Fondo de escritorio (P22, T2.3 / 5.1): las variantes son los archivos
+            // que existen en la carpeta de fondos, no una lista escrita a mano.
+            // Cada tarjeta muestra el fondo real y elegirla la persiste; el
+            // escritorio y la pantalla de bloqueo la aplican al instante.
+            Column {
+                id: wallpaperSection
+                width: parent.width
+                spacing: Theme.spacingXs
+                visible: AssetPaths.wallpapers.length > 0
+                Text {
+                    width: parent.width
+                    text: qsTr("Fondo de escritorio · %1").arg(Settings.wallpaper)
+                    color: Theme.text
+                    wrapMode: Text.WordWrap
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSizeSm
+                }
+                Flow {
+                    width: parent.width
+                    spacing: Theme.spacingS
+                    Repeater {
+                        model: AssetPaths.wallpapers
+                        Column {
+                            id: wallpaperCard
+                            required property string modelData
+                            readonly property bool active: Settings.wallpaper === modelData
+                            width: 168
+                            spacing: 4
+                            Rectangle {
+                                width: parent.width
+                                height: 90
+                                radius: 8
+                                color: wallpaperCard.active
+                                       ? Theme.activeFill
+                                       : (wallpaperHover.hovered ? Theme.hoverFill : "transparent")
+                                border.width: wallpaperCard.active ? 2 : 1
+                                border.color: wallpaperCard.active ? Theme.accent : Theme.divider
+                                Image {
+                                    anchors.fill: parent
+                                    anchors.margins: wallpaperCard.active ? 5 : 4
+                                    source: AssetPaths.wallpaperFor(wallpaperCard.modelData)
+                                    fillMode: Image.PreserveAspectCrop
+                                    asynchronous: true
+                                    cache: true
+                                }
+                                HoverHandler {
+                                    id: wallpaperHover
+                                }
+                                TapHandler {
+                                    onTapped: Settings.setWallpaper(wallpaperCard.modelData)
+                                }
+                            }
+                            Text {
+                                width: parent.width
+                                text: wallpaperCard.modelData.replace("ORION_OS_Wallpaper_", "")
+                                color: wallpaperCard.active ? Theme.text : Theme.muted
+                                elide: Text.ElideRight
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontSizeXs
+                            }
+                        }
+                    }
+                }
+            }
+
             // Dispositivos (P21, M7 / 8.1): inventario de CPU, RAM, GPU y discos
             // leido de /proc/cpuinfo, /proc/meminfo, /sys/class/drm y /sys/block,
             // mas el panel (/sys/class/backlight) y el sensor termico. Solo

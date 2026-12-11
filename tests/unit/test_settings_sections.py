@@ -122,6 +122,14 @@ SECTIONS: tuple[Section, ...] = (
             "SystemServices.hardwareState.kernel",
         ),
     ),
+    # T2.3 (5.1): selector de fondo. Las variantes se enumeran de la carpeta de
+    # fondos (`AssetPaths.wallpapers`); elegir una persiste en las preferencias.
+    Section(
+        "P22 fondo de escritorio",
+        "id: wallpaperSection",
+        "wallpaper",
+        "setWallpaper",
+    ),
 )
 
 # Dato inventado. Con fronteras de palabra: `placeholderText` es un control

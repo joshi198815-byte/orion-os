@@ -18,7 +18,7 @@ Rectangle {
 
     Image {
         anchors.fill: parent
-        source: Theme.wallpaper
+        source: AssetPaths.wallpaperFor(Settings.wallpaper)
         fillMode: Image.PreserveAspectCrop
         opacity: 0.18
         asynchronous: true

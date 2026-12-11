@@ -319,6 +319,36 @@ QString SettingsService::preferencesPath() const
     return base + QStringLiteral("/settings.json");
 }
 
+namespace {
+
+// T2.3: una variante de fondo es un NOMBRE, no una ruta. Barras, `..` o vacio
+// permitirian salir de la carpeta de fondos o pedir un archivo arbitrario.
+bool isSafeWallpaperName(const QString &name)
+{
+    return !name.isEmpty() && !name.contains(QLatin1Char('/'))
+           && !name.contains(QLatin1Char('\\')) && !name.contains(QStringLiteral(".."));
+}
+
+} // namespace
+
+// Devuelve la variante realmente aplicada (la anterior si se rechaza).
+QString SettingsService::setWallpaper(const QString &variant)
+{
+    const QString wanted = variant.trimmed();
+    if (!isSafeWallpaperName(wanted)) {
+        fail(QStringLiteral("fondo"),
+             QStringLiteral("nombre de fondo invalido: %1").arg(variant));
+        return m_wallpaper;
+    }
+    if (m_wallpaper == wanted)
+        return m_wallpaper;
+    m_wallpaper = wanted;
+    savePreferences();
+    succeed(QStringLiteral("fondo: %1").arg(wanted));
+    emit changed();
+    return m_wallpaper;
+}
+
 void SettingsService::loadPreferences()
 {
     QFile file(preferencesPath());
@@ -351,6 +381,11 @@ void SettingsService::loadPreferences()
         if (kDockPositions.contains(stored))
             m_dockPosition = stored;
     }
+    if (object.contains(QStringLiteral("wallpaper"))) {
+        const QString stored = object.value(QStringLiteral("wallpaper")).toString().trimmed();
+        if (isSafeWallpaperName(stored))
+            m_wallpaper = stored;
+    }
 }
 
 bool SettingsService::savePreferences()
@@ -366,6 +401,7 @@ bool SettingsService::savePreferences()
     object.insert(QStringLiteral("dockScale"), m_dockScale);
     object.insert(QStringLiteral("dockSpacing"), m_dockSpacing);
     object.insert(QStringLiteral("dockPosition"), m_dockPosition);
+    object.insert(QStringLiteral("wallpaper"), m_wallpaper);
 
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly)) {

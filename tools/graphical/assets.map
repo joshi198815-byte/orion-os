@@ -30,9 +30,17 @@ desktop/ORION_OS_Brand_Kit/01_Logos/ORION_OS_Logo_Principal_800px.png|/usr/share
 desktop/ORION_OS_Brand_Kit/01_Logos/ORION_OS_Logo_Principal_1200px.png|/usr/share/orion/assets/logos/ORION_OS_Logo_Principal_1200px.png
 desktop/ORION_OS_Brand_Kit/01_Logos/ORION_OS_Logo_Principal_1600px.png|/usr/share/orion/assets/logos/ORION_OS_Logo_Principal_1600px.png
 
-# --- Fondo de escritorio oficial (Desktop Visual Final 1.0) ------------------
+# --- Fondos de escritorio -----------------------------------------------------
+# El fondo base (SVG) y las variantes viven en la misma carpeta porque el shell
+# enumera esa carpeta: una variante nueva es un archivo nuevo, no una linea de
+# codigo. Las variantes se generan desde las referencias con
+# tools/graphical/make-wallpapers.py (recorte centrado 1920x1080, sin deformar).
 desktop/ORION_OS_Desktop_Visual_Final/assets/ORION_OS_Wallpaper_Base.svg|/usr/share/orion/assets/wallpapers/ORION_OS_Wallpaper_Base.svg
 desktop/ORION_OS_Brand_Kit/03_Sistema/ORION_OS_Wallpaper_1920x1080.jpg|/usr/share/orion/assets/wallpapers/ORION_OS_Wallpaper_1920x1080.jpg
+desktop/ORION_OS_Desktop_Visual_Final/assets/ORION_OS_Wallpaper_Espacial.jpg|/usr/share/orion/assets/wallpapers/ORION_OS_Wallpaper_Espacial.jpg
+desktop/ORION_OS_Desktop_Visual_Final/assets/ORION_OS_Wallpaper_Amanecer.jpg|/usr/share/orion/assets/wallpapers/ORION_OS_Wallpaper_Amanecer.jpg
+desktop/ORION_OS_Desktop_Visual_Final/assets/ORION_OS_Wallpaper_Identidad.jpg|/usr/share/orion/assets/wallpapers/ORION_OS_Wallpaper_Identidad.jpg
+desktop/ORION_OS_Desktop_Visual_Final/assets/ORION_OS_Wallpaper_Interfaz.jpg|/usr/share/orion/assets/wallpapers/ORION_OS_Wallpaper_Interfaz.jpg
 
 # --- Splash de arranque ------------------------------------------------------
 desktop/ORION_OS_Brand_Kit/03_Sistema/ORION_OS_Boot_Splash_1920x1080.png|/usr/share/orion/assets/boot/ORION_OS_Boot_Splash_1920x1080.png

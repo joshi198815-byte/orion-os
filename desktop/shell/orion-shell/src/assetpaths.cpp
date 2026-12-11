@@ -106,6 +106,24 @@ QString AssetPaths::findInRoots(const QString &relative)
     return QString();
 }
 
+// Extensiones que el shell puede mostrar como fondo. El Brand Kit entrega SVG;
+// los PNG/JPG estan aceptados porque una foto de usuario tambien es un fondo.
+QStringList wallpaperExtensions()
+{
+    return {QStringLiteral("*.svg"), QStringLiteral("*.png"), QStringLiteral("*.jpg")};
+}
+
+// Carpeta real donde vive el fondo base: `assets/wallpapers` en la imagen
+// instalada, `desktop/ORION_OS_Desktop_Visual_Final/assets` en el monorepo.
+// Se deduce del propio fondo base para no duplicar la lista de raices.
+QString wallpapersDir(const QUrl &base)
+{
+    const QString local = base.toLocalFile();
+    if (local.isEmpty())
+        return QString();
+    return QFileInfo(local).absolutePath();
+}
+
 QUrl AssetPaths::wallpaper() const
 {
     const QString installed = findInRoots(QStringLiteral("wallpapers/ORION_OS_Wallpaper_Base.svg"));
@@ -115,6 +133,42 @@ QUrl AssetPaths::wallpaper() const
         QString::fromLatin1(kRepoWallpaper));
     return fileUrl(isFile(repo) ? repo : m_root.toLocalFile()
                                             + QStringLiteral("/wallpapers/ORION_OS_Wallpaper_Base.svg"));
+}
+
+QStringList AssetPaths::wallpapers() const
+{
+    const QDir dir(wallpapersDir(wallpaper()));
+    QStringList names;
+    if (!dir.exists())
+        return names;
+    const QFileInfoList files =
+        dir.entryInfoList(wallpaperExtensions(), QDir::Files, QDir::Name);
+    for (const QFileInfo &info : files) {
+        const QString stem = info.completeBaseName();
+        if (!stem.isEmpty() && !names.contains(stem))
+            names << stem;
+    }
+    return names;
+}
+
+QUrl AssetPaths::wallpaperFor(const QString &variant) const
+{
+    const QString stem = variant.trimmed();
+    // El nombre viene de un archivo, no de una ruta: se rechaza cualquier cosa
+    // que intente salir de la carpeta de fondos.
+    const bool safe = !stem.isEmpty() && !stem.contains(QLatin1Char('/'))
+                      && !stem.contains(QLatin1Char('\\'))
+                      && !stem.contains(QStringLiteral(".."));
+    if (safe) {
+        const QDir dir(wallpapersDir(wallpaper()));
+        for (const QString &pattern : wallpaperExtensions()) {
+            const QString ext = QString(pattern).mid(1); // "*.svg" -> ".svg"
+            const QString candidate = dir.filePath(stem + ext);
+            if (QFileInfo(candidate).isFile())
+                return QUrl::fromLocalFile(candidate);
+        }
+    }
+    return wallpaper();
 }
 
 QUrl AssetPaths::symbol() const

@@ -247,6 +247,35 @@ int main(int argc, char **argv)
               "JSON corrupto: se reescribe un archivo valido");
     }
 
+    // --- 7. Fondo de escritorio (T2.3 / 5.1) -------------------------------
+    // La variante se persiste y se relee; y un nombre con ruta se rechaza, porque
+    // el fondo se resuelve contra una carpeta y `../` saldria de ella.
+    {
+        SettingsService settings;
+        const QString before = settings.wallpaper();
+        check(before == QStringLiteral("ORION_OS_Wallpaper_Base"),
+              "fondo: default es el Brand Kit base");
+
+        check(settings.setWallpaper(QStringLiteral("Atardecer")) == QStringLiteral("Atardecer"),
+              "fondo: setWallpaper aplica la variante");
+        check(settings.wallpaper() == QStringLiteral("Atardecer"),
+              "fondo: la variante queda en memoria");
+
+        const QVariant rejected = settings.setWallpaper(QStringLiteral("../../etc/passwd"));
+        check(rejected.toString() == QStringLiteral("Atardecer"),
+              "fondo: rechaza traversal y devuelve la anterior");
+        check(settings.wallpaper() == QStringLiteral("Atardecer"),
+              "fondo: el traversal no cambia el estado");
+        check(!settings.lastError().isEmpty(), "fondo: el rechazo deja motivo en lastError");
+
+        check(settings.setWallpaper(QStringLiteral("   ")) == QStringLiteral("Atardecer"),
+              "fondo: rechaza un nombre vacio");
+
+        SettingsService restarted;
+        check(restarted.wallpaper() == QStringLiteral("Atardecer"),
+              "fondo: la variante sobrevive al reinicio del shell");
+    }
+
     std::printf("\nFALLOS=%d\n", g_failures);
     return g_failures == 0 ? 0 : 1;
 }

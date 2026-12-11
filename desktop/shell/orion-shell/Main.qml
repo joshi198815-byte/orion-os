@@ -217,7 +217,7 @@ Item {
         Image {
             id: wallpaperImage
             anchors.fill: parent
-            source: Theme.wallpaper
+            source: AssetPaths.wallpaperFor(Settings.wallpaper)
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             smooth: true

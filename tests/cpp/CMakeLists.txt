@@ -103,6 +103,24 @@ add_executable(test-settings-service
 target_include_directories(test-settings-service PRIVATE ${ORION_SHELL_DIR}/src)
 target_link_libraries(test-settings-service PRIVATE Qt6::Core)
 
+# Enumeracion de fondos del shell (T2.3 / 5.1): corre contra la carpeta REAL de
+# assets del monorepo. Verifica que el selector del panel tenga las 5 entradas,
+# que cada una resuelva a un archivo existente dentro de la carpeta y que un
+# nombre invalido caiga al fondo base en vez de romper el escritorio.
+get_filename_component(ORION_ASSET_REPO_DIR "${ORION_SHELL_DIR}/../../.." REALPATH)
+if(NOT EXISTS "${ORION_ASSET_REPO_DIR}/desktop/ORION_OS_Desktop_Visual_Final/assets")
+    message(FATAL_ERROR "no encuentro la carpeta de fondos en ${ORION_ASSET_REPO_DIR}")
+endif()
+add_executable(test-assetpaths
+    test_assetpaths.cpp
+    ${ORION_SHELL_DIR}/src/assetpaths.cpp
+    ${ORION_SHELL_DIR}/src/assetpaths.h
+)
+target_include_directories(test-assetpaths PRIVATE ${ORION_SHELL_DIR}/src)
+target_link_libraries(test-assetpaths PRIVATE Qt6::Core)
+target_compile_definitions(test-assetpaths PRIVATE
+    ORION_REPO_ROOT="${ORION_ASSET_REPO_DIR}")
+
 # M12 (actualizaciones): el `.cpp` que corre el shell se COMPILA aca para que un
 # error de sintaxis o un include faltante no llegue a la imagen. No se ejecuta:
 # el conteo depende del apt del host y seria un test no determinista.

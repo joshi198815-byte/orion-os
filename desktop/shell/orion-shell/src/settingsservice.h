@@ -30,6 +30,9 @@ class SettingsService : public QObject
     // --- Preferencias del shell (persistidas por el propio shell) ------------
     Q_PROPERTY(bool time24h READ time24h NOTIFY changed)
     Q_PROPERTY(bool animationsEnabled READ animationsEnabled NOTIFY changed)
+    // T2.3 (5.1): variante de fondo elegida. Se guarda el nombre del archivo sin
+    // extension; el shell lo resuelve contra los fondos que existen en disco.
+    Q_PROPERTY(QString wallpaper READ wallpaper NOTIFY changed)
     Q_PROPERTY(bool dockAutohide READ dockAutohide NOTIFY changed)
     // 5.3 del maestro: tamano y espaciado del dock son preferencia del usuario,
     // no constante de diseno. Los tokens de Theme.qml siguen siendo la base y
@@ -62,6 +65,7 @@ public:
 
     bool time24h() const { return m_time24h; }
     bool animationsEnabled() const { return m_animations; }
+    QString wallpaper() const { return m_wallpaper; }
     bool dockAutohide() const { return m_dockAutohide; }
     qreal dockScale() const { return m_dockScale; }
     qreal dockSpacing() const { return m_dockSpacing; }
@@ -83,6 +87,9 @@ public:
     Q_INVOKABLE void setTime24h(bool enabled);
     Q_INVOKABLE void setAnimationsEnabled(bool enabled);
     Q_INVOKABLE void setDockAutohide(bool enabled);
+    // Devuelve la variante realmente aplicada. Un nombre con barras, `..` o vacío
+    // se rechaza con motivo en lastError: el fondo se resuelve contra una carpeta.
+    Q_INVOKABLE QString setWallpaper(const QString &variant);
     // Devuelve la posicion REALMENTE aplicada ("bottom" o "top"). Un valor
     // fuera de la allowlist no cambia nada y deja el motivo en lastError.
     Q_INVOKABLE QString setDockPosition(const QString &position);
@@ -125,6 +132,7 @@ private:
 
     bool m_time24h = true;
     bool m_animations = true;
+    QString m_wallpaper = QStringLiteral("ORION_OS_Wallpaper_Base");
     bool m_dockAutohide = true;
     qreal m_dockScale = 1.0;
     qreal m_dockSpacing = 1.0;
