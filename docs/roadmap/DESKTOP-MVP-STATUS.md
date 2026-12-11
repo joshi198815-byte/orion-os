@@ -600,6 +600,15 @@ Reemplaza la evidencia del 2026-12-09, que probaba un panel anterior a
 `6fcb2d4`. Detalle del intento fallido y de la guarda que impide pisar
 evidencia válida en `docs/roadmap/SETTINGS-EVIDENCE-2026-12-10.md`.
 
+Guarda ejecutable: `tests/unit/test_evidence_in_guest.py` (11 comprobaciones).
+Falla la suite si la evidencia versionada vuelve a ser un frame de consola
+(`frame-settings.png`/`dock-ventanas.png` por debajo de 25 KB), si
+`verdict.txt` no dice `PANEL_ABIERTO` o arrastra `NO_SESSION`, o si el
+veredicto del Dock no trae `DESKTOP=PASS` con la banda `DOCK=` dentro del
+frame. La guarda cubre el mismo agujero que el `NO_SESSION` de este documento:
+una corrida sin sesión ya no puede reemplazar la evidencia buena sin que los
+tests lo digan.
+
 **Deuda (resuelta en T5, 2026-12-08).** Las escrituras privilegiadas dependían de
 polkit y de una sesión que lo autorizara. Medido in-guest
 (`docs/evidence/desktop-mvp/t2-t5/guest-t5.txt`): la sesión del escritorio **no
