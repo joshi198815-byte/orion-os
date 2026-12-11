@@ -98,6 +98,26 @@ def shell_code() -> str:
     return "\n".join(parts)
 
 
+def backend_surface() -> str:
+    """Superficie del backend C++: nombres de archivo y declaraciones expuestas.
+
+    Es lo que delata que una seccion declarada **ausente** dejo de estarlo sin
+    agregar fila al panel: aparece un `bluetoothservice.h` o un
+    `Q_PROPERTY(... btState ...)`. No se mira el QML porque ahi las palabras
+    clave viven en `qsTr()` y dan falsos positivos.
+    """
+    parts: list[str] = []
+    for path in sorted((SHELL / "src").rglob("*")):
+        if path.suffix in (".h", ".cpp"):
+            parts.append(path.name)
+            parts.extend(
+                line
+                for line in read(path).splitlines()
+                if "Q_PROPERTY" in line or "Q_INVOKABLE" in line or "Q_SLOT" in line
+            )
+    return "\n".join(parts)
+
+
 def panel_labels(panel: str) -> list[str]:
     return re.findall(r'label:\s*qsTr\("([^"]*)"\)', panel)
 
@@ -108,6 +128,7 @@ def master_problems(
     code: str,
     panel: str,
     panel_specs: set[str],
+    backend: str = "",
 ) -> list[str]:
     """Problemas del mapa. Lista vacia = el mapa coincide con el codigo de hoy."""
     problems: list[str] = []
@@ -153,6 +174,11 @@ def master_problems(
                     problems.append(
                         f"{tag}: se declara ausente pero el panel ya tiene {hit!r}"
                     )
+                if keyword in backend.casefold():
+                    problems.append(
+                        f"{tag}: se declara ausente pero el backend ya expone "
+                        f"{keyword!r}: el mapa esta desactualizado"
+                    )
 
     for spec, tags in sorted(owners.items()):
         if len(tags) > 1:
@@ -179,6 +205,7 @@ class MasterSectionsTest(unittest.TestCase):
 
         cls.master_text = read(MASTER)
         cls.code = shell_code()
+        cls.backend = backend_surface()
         cls.panel = read(PANEL)
         cls.panel_specs = {
             section.spec.split()[0] for section in panel_contract.SECTIONS
@@ -186,7 +213,7 @@ class MasterSectionsTest(unittest.TestCase):
 
     def test_el_mapa_cumple_el_contrato(self) -> None:
         problems = master_problems(
-            MASTER_SECTIONS, self.master_text, self.code, self.panel, self.panel_specs
+            MASTER_SECTIONS, self.master_text, self.code, self.panel, self.panel_specs, self.backend
         )
         self.assertEqual(
             problems, [], "fallos del mapa T3.2:\n" + "\n".join(problems)
@@ -210,15 +237,44 @@ class MasterSectionsTest(unittest.TestCase):
             "cada seccion del maestro debe caer en exactamente un estado",
         )
 
-    def test_una_seccion_sin_backend_no_puede_declarar_fila(self) -> None:
-        fake = MasterSection(5, "Bluetooth", rows=("P1",))
-        problems = master_problems(
-            (fake,), self.master_text, self.code, self.panel, self.panel_specs
+    def test_una_seccion_ausente_no_puede_declarar_fila(self) -> None:
+        """Regla aislada: M5 no tiene backend, asi que no puede reclamar una fila.
+
+        Se altera solo M5 sobre el mapa completo para que el maestro siga
+        coincidiendo: si el test fallara por el mismatch de nombres no estaria
+        probando la regla de atribucion.
+        """
+        altered = tuple(
+            MasterSection(section.number, section.name, rows=("P1",))
+            if section.number == 5
+            else section
+            for section in MASTER_SECTIONS
         )
-        self.assertTrue(any("no coincide con el maestro" in p for p in problems), problems)
+        problems = master_problems(
+            altered, self.master_text, self.code, self.panel, self.panel_specs, self.backend
+        )
+        self.assertFalse(
+            any("no coincide con el maestro" in p for p in problems),
+            f"el maestro no deberia divergir: {problems}",
+        )
+        self.assertTrue(
+            any("P1 se atribuye a varias secciones" in p for p in problems),
+            problems,
+        )
+
+    def test_seccion_ausente_que_gana_backend_deja_de_ser_ausente(self) -> None:
+        """Si aparece Bluetooth en el backend, el mapa no puede seguir diciendo ausente."""
+        convulsa = self.backend + "\nbluetoothservice.h\nQ_PROPERTY(QVariantMap btState READ btState)"
+        problems = master_problems(
+            MASTER_SECTIONS, self.master_text, self.code, self.panel, self.panel_specs, convulsa
+        )
+        self.assertTrue(
+            any("M5 Bluetooth" in p and "mapa esta desactualizado" in p for p in problems),
+            problems,
+        )
 
     def test_matriz_vacia_no_pasa_verde(self) -> None:
-        problems = master_problems((), self.master_text, self.code, self.panel, set())
+        problems = master_problems((), self.master_text, self.code, self.panel, set(), self.backend)
         self.assertTrue(any("mapa esta vacio" in p for p in problems), problems)
 
     def test_el_master_del_repo_declara_catorce_secciones(self) -> None:
