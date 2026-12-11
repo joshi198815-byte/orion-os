@@ -621,6 +621,79 @@ OrionSurface {
                 onClicked: SystemServices.refreshUpdates()
             }
 
+            // Bluetooth (P17, M5): adaptadores de /sys/class/bluetooth y estado de
+            // rfkill. El boton escribe con `rfkill block|unblock` por polkit; si el
+            // adaptador sigue bloqueado por hardware, se dice.
+            Text {
+                id: bluetoothSection
+                width: parent.width
+                text: qsTr("Bluetooth · %1").arg(SystemServices.bluetoothState.detail)
+                color: SystemServices.bluetoothState.available ? Theme.text : Theme.muted
+                wrapMode: Text.WordWrap
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeSm
+            }
+            Row {
+                spacing: Theme.spacingSm
+                visible: SystemServices.bluetoothState.available
+                OrionButton {
+                    text: qsTr("Encender")
+                    enabled: !SystemServices.bluetoothState.enabled
+                    onClicked: SystemServices.setBluetoothEnabled(true)
+                }
+                OrionButton {
+                    text: qsTr("Apagar")
+                    enabled: SystemServices.bluetoothState.enabled
+                    onClicked: SystemServices.setBluetoothEnabled(false)
+                }
+            }
+
+            // Usuarios (P18, M9): cuentas humanas de /etc/passwd (UID 1000-59999
+            // con shell real) y sesiones abiertas segun logind. Solo lectura: crear
+            // o borrar cuentas no es algo que el panel haga hoy.
+            Text {
+                id: accountsSection
+                width: parent.width
+                text: qsTr("Usuarios · %1").arg(SystemServices.accountsState.detail)
+                color: SystemServices.accountsState.available ? Theme.text : Theme.muted
+                wrapMode: Text.WordWrap
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeSm
+            }
+
+            // Seguridad y privacidad (P19, M10): AppArmor del kernel, cortafuegos
+            // ufw y polkit. Lo que el host no expone se informa como tal.
+            Text {
+                id: securitySection
+                width: parent.width
+                text: qsTr("Seguridad · %1").arg(SystemServices.securityState.detail)
+                color: SystemServices.securityState.available ? Theme.text : Theme.muted
+                wrapMode: Text.WordWrap
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeSm
+            }
+
+            // Aplicaciones (P20, M11): entradas .desktop instaladas, sin las
+            // NoDisplay=true.
+            Text {
+                id: applicationsSection
+                width: parent.width
+                text: qsTr("Aplicaciones · %1").arg(SystemServices.applicationsState.detail)
+                color: SystemServices.applicationsState.available ? Theme.text : Theme.muted
+                wrapMode: Text.WordWrap
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeSm
+            }
+            Text {
+                width: parent.width
+                visible: SystemServices.applicationsState.apps.length > 0
+                text: SystemServices.applicationsState.apps.join(" · ")
+                color: Theme.muted
+                wrapMode: Text.WordWrap
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeXs
+            }
+
             Text {
                 width: parent.width
                 text: qsTr("Este host puede cambiar: %1").arg(Settings.capabilities.join(" · "))

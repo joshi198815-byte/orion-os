@@ -55,7 +55,12 @@ MASTER_SECTIONS: tuple[MasterSection, ...] = (
         symbols=("audioState", "toggleAudioMute", "adjustAudioVolume"),
     ),
     MasterSection(4, "Red e Internet", rows=("P10",), symbols=("networkState", "setNetworkEnabled")),
-    MasterSection(5, "Bluetooth", absent_keywords=("bluetooth",)),
+    MasterSection(
+        5,
+        "Bluetooth",
+        rows=("P17",),
+        symbols=("bluetoothState", "setBluetoothEnabled"),
+    ),
     MasterSection(6, "Energía", rows=("P13",), symbols=("powerState",)),
     MasterSection(7, "Dispositivos", symbols=("hardwareState",)),
     MasterSection(
@@ -64,13 +69,14 @@ MASTER_SECTIONS: tuple[MasterSection, ...] = (
         rows=("P15",),
         symbols=("inputState", "setKeyboardLayout"),
     ),
-    MasterSection(9, "Usuarios", absent_keywords=("usuarios", "contraseña")),
+    MasterSection(9, "Usuarios", rows=("P18",), symbols=("accountsState",)),
     MasterSection(
         10,
         "Seguridad y privacidad",
-        absent_keywords=("seguridad", "privacidad"),
+        rows=("P19",),
+        symbols=("securityState",),
     ),
-    MasterSection(11, "Aplicaciones", absent_keywords=("aplicaciones",)),
+    MasterSection(11, "Aplicaciones", rows=("P20",), symbols=("applicationsState",)),
     MasterSection(
         12,
         "Actualizaciones",
@@ -232,18 +238,19 @@ class MasterSectionsTest(unittest.TestCase):
             problems, [], "fallos del mapa T3.2:\n" + "\n".join(problems)
         )
 
-    def test_el_mapa_discrimina_los_tres_estados(self) -> None:
-        """Un mapa que marca todo igual no mide nada."""
+    def test_el_mapa_discrimina_los_estados(self) -> None:
+        """Un mapa que marca todo igual no mide nada.
+
+        Al cerrar T3.2 (2026-12-11) las 14 secciones tienen backend: `ausentes=0`
+        es el resultado del avance, no un mapa vacio. Lo que se exige es que el
+        mapa siga distinguiendo cubiertas de parciales y que cada seccion caiga
+        en exactamente un estado.
+        """
         cubiertas = [s for s in MASTER_SECTIONS if s.rows]
         parciales = [s for s in MASTER_SECTIONS if not s.rows and s.symbols]
         ausentes = [s for s in MASTER_SECTIONS if not s.rows and not s.symbols]
-        for name, group in (
-            ("cubiertas", cubiertas),
-            ("parciales", parciales),
-            ("ausentes", ausentes),
-        ):
-            with self.subTest(estado=name):
-                self.assertGreater(len(group), 0, f"no hay secciones {name}")
+        self.assertGreater(len(cubiertas), 0, "no hay secciones cubiertas")
+        self.assertGreater(len(parciales), 0, "no hay secciones parciales")
         self.assertEqual(
             len(cubiertas) + len(parciales) + len(ausentes),
             14,
@@ -258,7 +265,9 @@ class MasterSectionsTest(unittest.TestCase):
         probando la regla de atribucion.
         """
         altered = tuple(
-            MasterSection(section.number, section.name, rows=("P1",))
+            MasterSection(
+                section.number, section.name, rows=("P1",), symbols=("systemSummary",)
+            )
             if section.number == 5
             else section
             for section in MASTER_SECTIONS
@@ -276,13 +285,18 @@ class MasterSectionsTest(unittest.TestCase):
         )
 
     def test_seccion_ausente_que_gana_backend_deja_de_ser_ausente(self) -> None:
-        """Si aparece Bluetooth en el backend, el mapa no puede seguir diciendo ausente."""
-        convulsa = self.backend + "\nbluetoothservice.h\nQ_PROPERTY(QVariantMap btState READ btState)"
+        """Si el backend expone la senal, la seccion no puede seguir declarandose ausente."""
+        altered = tuple(
+            MasterSection(7, "Dispositivos", absent_keywords=("hardwarestate",))
+            if section.number == 7
+            else section
+            for section in MASTER_SECTIONS
+        )
         problems = master_problems(
-            MASTER_SECTIONS, self.master_text, self.code, self.panel, self.panel_specs, convulsa
+            altered, self.master_text, self.code, self.panel, self.panel_specs, self.backend
         )
         self.assertTrue(
-            any("M5 Bluetooth" in p and "mapa esta desactualizado" in p for p in problems),
+            any("M7 Dispositivos" in p and "mapa esta desactualizado" in p for p in problems),
             problems,
         )
 

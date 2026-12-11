@@ -34,6 +34,13 @@ class SystemServices : public QObject
     // apt (`apt-get -s upgrade`), no de un contador fijo; `updatedAt` es el
     // mtime del ultimo `apt-get update` en disco.
     Q_PROPERTY(QVariantMap updatesState READ updatesState NOTIFY changed)
+    // M5/M9/M10/M11 del maestro: las cuatro secciones que faltaban. Igual que el
+    // resto: cada clave sale de una fuente real del host (sysfs, /etc/passwd,
+    // kernel, *.desktop) y lo que no existe se publica como no disponible.
+    Q_PROPERTY(QVariantMap bluetoothState READ bluetoothState NOTIFY changed)
+    Q_PROPERTY(QVariantMap accountsState READ accountsState NOTIFY changed)
+    Q_PROPERTY(QVariantMap securityState READ securityState NOTIFY changed)
+    Q_PROPERTY(QVariantMap applicationsState READ applicationsState NOTIFY changed)
 
     // Qué puede hacer este host (herramienta ausente / sin hardware).
     Q_PROPERTY(QStringList capabilities READ capabilities NOTIFY changed)
@@ -50,6 +57,10 @@ public:
     QVariantMap hardwareState() const { return m_hardware; }
     QVariantMap inputState() const { return m_input; }
     QVariantMap updatesState() const { return m_updates; }
+    QVariantMap bluetoothState() const { return m_bluetooth; }
+    QVariantMap accountsState() const { return m_accounts; }
+    QVariantMap securityState() const { return m_security; }
+    QVariantMap applicationsState() const { return m_applications; }
     QStringList capabilities() const { return m_capabilities; }
     QString lastError() const { return m_lastError; }
     QString lastAction() const { return m_lastAction; }
@@ -67,6 +78,10 @@ public:
     // root) y vuelve a contarlos. false = el motivo queda en lastError, que es
     // el stderr real del comando.
     Q_INVOKABLE bool refreshUpdates();
+    // M5: enciende/apaga el adaptador con `rfkill block|unblock bluetooth`
+    // (por pkexec fuera de root). Sin adaptador o sin rfkill devuelve false con
+    // el motivo en lastError.
+    Q_INVOKABLE bool setBluetoothEnabled(bool enabled);
 
     // Diagnóstico: qué comandos/archivos usó la última lectura.
     Q_INVOKABLE QString diagnostic() const { return m_diagnostic; }
@@ -81,6 +96,10 @@ private:
     void readHardware();
     void readInput();
     void readUpdates();
+    void readBluetooth();
+    void readAccounts();
+    void readSecurity();
+    void readApplications();
     QStringList buildCapabilities() const;
 
     void fail(const QString &action, const QString &reason);
@@ -92,6 +111,10 @@ private:
     QVariantMap m_hardware;
     QVariantMap m_input;
     QVariantMap m_updates;
+    QVariantMap m_bluetooth;
+    QVariantMap m_accounts;
+    QVariantMap m_security;
+    QVariantMap m_applications;
     QStringList m_capabilities;
 
     QString m_lastError;

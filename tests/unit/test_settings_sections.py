@@ -488,6 +488,11 @@ class ServiceRow:
     # `suspend()` compilando, el contrato verde y el boton muerto en runtime
     # ("verbo systemctl no permitido").
     verbs: tuple[str, ...] = ()
+    # Fila de solo lectura: muestra estado real pero no escribe. Se exige igual
+    # que lea la `Q_PROPERTY` de su backend; lo unico que no se puede pedir es un
+    # setter, porque no hay ninguno (crear cuentas, cambiar el cortafuegos o
+    # instalar apps no son acciones de este panel hoy).
+    readonly: bool = False
 
 
 # Matriz de servicios vigente (P10-P13 del panel).
@@ -519,6 +524,27 @@ SERVICE_ROWS: tuple[ServiceRow, ...] = (
     # (`apt-get -s upgrade`, sin root) y el refresco del indice va por polkit
     # (`apt-get update`). Si el sistema lo rechaza, el mensaje es el stderr real.
     ServiceRow("P16 actualizaciones", "id: updatesSection", "updatesState", ("refreshUpdates",)),
+    # M5 bluetooth: adaptadores de /sys/class/bluetooth + estado de rfkill. El
+    # setter escribe con `rfkill block|unblock bluetooth` (por pkexec fuera de
+    # root) y devuelve false si el adaptador sigue bloqueado por hardware.
+    ServiceRow(
+        "P17 bluetooth",
+        "id: bluetoothSection",
+        "bluetoothState",
+        ("setBluetoothEnabled",),
+    ),
+    # M9/M10/M11: filas de solo lectura. Sus datos salen de /etc/passwd+logind,
+    # del kernel/ufw/polkit y de los *.desktop instalados; no hay setter porque
+    # el panel no crea cuentas, no cambia el cortafuegos ni instala apps.
+    ServiceRow("P18 usuarios", "id: accountsSection", "accountsState", (), readonly=True),
+    ServiceRow("P19 seguridad", "id: securitySection", "securityState", (), readonly=True),
+    ServiceRow(
+        "P20 aplicaciones",
+        "id: applicationsSection",
+        "applicationsState",
+        (),
+        readonly=True,
+    ),
 )
 
 
@@ -552,7 +578,7 @@ def check_service_rows(
             problems.append(f"{row.spec}: {row.prop} no es Q_PROPERTY de systemservices.h")
         if not re.search(rf"{re.escape(row.reader)}\.{row.prop}\b", block):
             problems.append(f"{row.spec}: la fila no lee {row.reader}.{row.prop}")
-        if not row.setters:
+        if not row.setters and not row.readonly:
             problems.append(f"{row.spec}: fila de servicios sin setter declarado")
         backend = backends.get(row.owner)
         if backend is None:

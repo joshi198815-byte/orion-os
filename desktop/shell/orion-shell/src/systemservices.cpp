@@ -21,6 +21,9 @@
 #include <QProcess>
 #include <QFileInfo>
 #include <QDateTime>
+#include <QDir>
+#include <QStandardPaths>
+#include <pwd.h>
 #include <unistd.h>
 
 namespace {
@@ -103,6 +106,10 @@ void SystemServices::refresh()
     readHardware();
     readInput();
     readUpdates();
+    readBluetooth();
+    readAccounts();
+    readSecurity();
+    readApplications();
     m_capabilities = buildCapabilities();
     emit changed();
 }
@@ -661,6 +668,271 @@ bool SystemServices::refreshUpdates()
                 .arg(m_updates.value(QStringLiteral("count")).toInt()));
     emit changed();
     return true;
+}
+
+// --- Bluetooth (M5) ----------------------------------------------------------
+//
+// Fuentes: /sys/class/bluetooth/* (un directorio por adaptador que el kernel
+// tiene arriba) y `rfkill list bluetooth` (soft/hard block). Un adaptador sin
+// `Soft blocked: no` esta apagado de verdad: no se puede reportar "encendido"
+// solo porque el kernel lo vea.
+void SystemServices::readBluetooth()
+{
+    QVariantMap state;
+    QStringList adapters;
+    const QDir sysClass(QStringLiteral("/sys/class/bluetooth"));
+    if (sysClass.exists())
+        adapters = sysClass.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
+
+    bool blocked = false;
+    bool haveRfkill = false;
+    const QString rfkill = QStandardPaths::findExecutable(QStringLiteral("rfkill"));
+    if (!rfkill.isEmpty()) {
+        QProcess process;
+        process.start(rfkill, {QStringLiteral("list"), QStringLiteral("bluetooth")});
+        if (process.waitForFinished(3000) && process.exitStatus() == QProcess::NormalExit) {
+            haveRfkill = true;
+            const QStringList lines = QString::fromUtf8(process.readAllStandardOutput()).split(QLatin1Char('\n'));
+            for (const QString &line : lines) {
+                if (line.contains(QStringLiteral("blocked: yes")))
+                    blocked = true;
+            }
+        }
+    }
+
+    state.insert(QStringLiteral("adapters"), adapters);
+    state.insert(QStringLiteral("adapterCount"), adapters.size());
+    state.insert(QStringLiteral("enabled"), !adapters.isEmpty() && !blocked);
+    state.insert(QStringLiteral("blocked"), blocked);
+    if (adapters.isEmpty() && !haveRfkill) {
+        state.insert(QStringLiteral("available"), false);
+        state.insert(QStringLiteral("detail"),
+                     QStringLiteral("sin adaptador Bluetooth y sin rfkill en este host"));
+    } else if (adapters.isEmpty()) {
+        state.insert(QStringLiteral("available"), false);
+        state.insert(QStringLiteral("detail"), QStringLiteral("sin adaptador Bluetooth"));
+    } else if (blocked) {
+        state.insert(QStringLiteral("available"), true);
+        state.insert(QStringLiteral("detail"),
+                     QStringLiteral("%1 adaptador(es) apagado(s) por rfkill").arg(adapters.size()));
+    } else {
+        state.insert(QStringLiteral("available"), true);
+        state.insert(QStringLiteral("detail"),
+                     QStringLiteral("%1 adaptador(es) encendido(s)").arg(adapters.size()));
+    }
+    m_bluetooth = state;
+}
+
+bool SystemServices::setBluetoothEnabled(bool enabled)
+{
+    QString program = QStandardPaths::findExecutable(QStringLiteral("rfkill"));
+    if (program.isEmpty()) {
+        fail(QStringLiteral("bluetooth"),
+             QStringLiteral("rfkill no esta instalado: no hay forma de encender el adaptador"));
+        return false;
+    }
+
+    QStringList arguments{enabled ? QStringLiteral("unblock") : QStringLiteral("block"),
+                          QStringLiteral("bluetooth")};
+    if (::geteuid() != 0) {
+        const QString pkexec = QStandardPaths::findExecutable(QStringLiteral("pkexec"));
+        if (pkexec.isEmpty()) {
+            fail(QStringLiteral("bluetooth"),
+                 QStringLiteral("se necesita root y no hay pkexec para pedirlo"));
+            return false;
+        }
+        arguments.prepend(program);
+        program = pkexec;
+    }
+
+    QProcess process;
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    env.insert(QStringLiteral("LC_ALL"), QStringLiteral("C"));
+    process.setProcessEnvironment(env);
+    process.start(program, arguments);
+    if (!process.waitForFinished(15000) || process.exitStatus() != QProcess::NormalExit
+        || process.exitCode() != 0) {
+        const QString err = QString::fromUtf8(process.readAllStandardError()).trimmed();
+        fail(QStringLiteral("bluetooth"),
+             err.isEmpty() ? QStringLiteral("rfkill no confirmo el cambio") : err);
+        return false;
+    }
+
+    readBluetooth();
+    if (enabled && !m_bluetooth.value(QStringLiteral("enabled")).toBool()) {
+        // rfkill devolvio 0 pero el adaptador sigue bloqueado (hard block): se
+        // dice, en vez de publicar un "encendido" que no ocurrio.
+        fail(QStringLiteral("bluetooth"),
+             QStringLiteral("el adaptador sigue bloqueado por el hardware"));
+        return false;
+    }
+    succeed(QStringLiteral("bluetooth %1").arg(enabled ? QStringLiteral("encendido")
+                                                       : QStringLiteral("apagado")));
+    emit changed();
+    return true;
+}
+
+// --- Usuarios (M9) -----------------------------------------------------------
+//
+// Fuente: /etc/passwd (cuentas humanas = UID 1000-59999 con shell real, no
+// nologin/false) + `loginctl list-sessions` para sesiones abiertas. No se toca
+// /etc/shadow: sin root no es legible y no hace falta para configurar cuentas.
+void SystemServices::readAccounts()
+{
+    QVariantMap state;
+    QStringList humans;
+    QFile passwdFile(QStringLiteral("/etc/passwd"));
+    if (passwdFile.open(QIODevice::ReadOnly)) {
+        for (const QByteArray &raw : passwdFile.readAll().split('\n')) {
+            const QString line = QString::fromUtf8(raw).trimmed();
+            if (line.isEmpty() || line.startsWith(QLatin1Char('#')))
+                continue;
+            const QStringList fields = line.split(QLatin1Char(':'));
+            if (fields.size() < 7)
+                continue;
+            bool ok = false;
+            const int uid = fields.at(2).toInt(&ok);
+            if (!ok || uid < 1000 || uid >= 60000)
+                continue;
+            const QString shell = fields.at(6);
+            if (shell.endsWith(QStringLiteral("nologin")) || shell.endsWith(QStringLiteral("false")))
+                continue;
+            humans << fields.at(0);
+        }
+    }
+
+    QString current;
+    if (const struct passwd *me = ::getpwuid(::getuid()))
+        current = QString::fromUtf8(me->pw_name);
+
+    int sessions = -1;
+    QProcess process;
+    process.start(QStringLiteral("loginctl"),
+                  {QStringLiteral("list-sessions"), QStringLiteral("--no-legend")});
+    if (process.waitForFinished(3000) && process.exitStatus() == QProcess::NormalExit
+        && process.exitCode() == 0) {
+        sessions = 0;
+        const QStringList lines =
+            QString::fromUtf8(process.readAllStandardOutput()).split(QLatin1Char('\n'));
+        for (const QString &line : lines) {
+            if (!line.trimmed().isEmpty())
+                ++sessions;
+        }
+    }
+
+    state.insert(QStringLiteral("available"), !humans.isEmpty());
+    state.insert(QStringLiteral("count"), humans.size());
+    state.insert(QStringLiteral("users"), humans.mid(0, 8));
+    state.insert(QStringLiteral("current"), current);
+    state.insert(QStringLiteral("sessions"), sessions);
+    state.insert(QStringLiteral("detail"),
+                 humans.isEmpty()
+                     ? QStringLiteral("no se pudo leer /etc/passwd")
+                     : QStringLiteral("%1 cuenta(s) humana(s), sesion actual: %2")
+                           .arg(humans.size())
+                           .arg(current.isEmpty() ? QStringLiteral("desconocida") : current));
+    m_accounts = state;
+}
+
+// --- Seguridad y privacidad (M10) --------------------------------------------
+//
+// Tres controles que el host SI expone sin privilegios: AppArmor (parámetro del
+// kernel), firewall ufw (/etc/ufw/ufw.conf) y polkit (pkexec en PATH). Los que
+// no existen se informan como "no expuesto", no como "desactivado": son cosas
+// distintas.
+void SystemServices::readSecurity()
+{
+    QVariantMap state;
+    QStringList checks;
+
+    bool apparmorKnown = false;
+    bool apparmorOn = false;
+    QFile apparmor(QStringLiteral("/sys/module/apparmor/parameters/enabled"));
+    if (apparmor.open(QIODevice::ReadOnly)) {
+        apparmorKnown = true;
+        apparmorOn = QString::fromUtf8(apparmor.readAll()).trimmed().toUpper() == QStringLiteral("Y");
+        checks << (apparmorOn ? QStringLiteral("AppArmor activo")
+                              : QStringLiteral("AppArmor inactivo"));
+    } else {
+        checks << QStringLiteral("AppArmor no expuesto por el kernel");
+    }
+
+    bool firewallKnown = false;
+    bool firewallOn = false;
+    QFile ufw(QStringLiteral("/etc/ufw/ufw.conf"));
+    if (ufw.open(QIODevice::ReadOnly)) {
+        firewallKnown = true;
+        for (const QByteArray &raw : ufw.readAll().split('\n')) {
+            const QString line = QString::fromUtf8(raw).trimmed();
+            if (line.startsWith(QStringLiteral("ENABLED=")))
+                firewallOn = line.endsWith(QStringLiteral("yes"));
+        }
+        checks << (firewallOn ? QStringLiteral("cortafuegos ufw activo")
+                              : QStringLiteral("cortafuegos ufw inactivo"));
+    } else {
+        checks << QStringLiteral("ufw no instalado");
+    }
+
+    const bool polkit = !QStandardPaths::findExecutable(QStringLiteral("pkexec")).isEmpty();
+    checks << (polkit ? QStringLiteral("polkit disponible")
+                      : QStringLiteral("polkit ausente: sin elevacion grafica"));
+
+    state.insert(QStringLiteral("available"), apparmorKnown || firewallKnown || polkit);
+    state.insert(QStringLiteral("apparmor"), apparmorKnown ? apparmorOn : QVariant());
+    state.insert(QStringLiteral("firewall"), firewallKnown ? firewallOn : QVariant());
+    state.insert(QStringLiteral("polkit"), polkit);
+    state.insert(QStringLiteral("checks"), checks);
+    state.insert(QStringLiteral("detail"), checks.join(QStringLiteral(" · ")));
+    m_security = state;
+}
+
+// --- Aplicaciones (M11) ------------------------------------------------------
+//
+// Fuente: los *.desktop que el sistema tiene instalados (/usr/share/applications,
+// /usr/local/share y el del usuario). Se descartan los NoDisplay=true: no son
+// aplicaciones que el usuario pueda abrir desde Configuración.
+void SystemServices::readApplications()
+{
+    QVariantMap state;
+    QStringList names;
+
+    QStringList dirs{QStringLiteral("/usr/share/applications"),
+                     QStringLiteral("/usr/local/share/applications"),
+                     QDir::homePath() + QStringLiteral("/.local/share/applications")};
+    for (const QString &dirPath : dirs) {
+        const QDir dir(dirPath);
+        if (!dir.exists())
+            continue;
+        const QStringList entries =
+            dir.entryList({QStringLiteral("*.desktop")}, QDir::Files, QDir::Name);
+        for (const QString &entry : entries) {
+            QFile file(dir.filePath(entry));
+            if (!file.open(QIODevice::ReadOnly))
+                continue;
+            QString name;
+            bool hidden = false;
+            for (const QByteArray &raw : file.readAll().split('\n')) {
+                const QString line = QString::fromUtf8(raw).trimmed();
+                if (line == QStringLiteral("[Desktop Entry]"))
+                    continue;
+                if (line.startsWith(QStringLiteral("NoDisplay=true")))
+                    hidden = true;
+                else if (line.startsWith(QStringLiteral("Name=")) && name.isEmpty())
+                    name = line.mid(5).trimmed();
+            }
+            if (!hidden && !name.isEmpty())
+                names << name;
+        }
+    }
+
+    state.insert(QStringLiteral("available"), !names.isEmpty());
+    state.insert(QStringLiteral("count"), names.size());
+    state.insert(QStringLiteral("apps"), names.mid(0, 10));
+    state.insert(QStringLiteral("detail"),
+                 names.isEmpty()
+                     ? QStringLiteral("sin entradas .desktop en este host")
+                     : QStringLiteral("%1 aplicaciones instaladas").arg(names.size()));
+    m_applications = state;
 }
 
 QStringList SystemServices::buildCapabilities() const
