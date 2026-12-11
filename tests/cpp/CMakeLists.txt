@@ -103,6 +103,16 @@ add_executable(test-settings-service
 target_include_directories(test-settings-service PRIVATE ${ORION_SHELL_DIR}/src)
 target_link_libraries(test-settings-service PRIVATE Qt6::Core)
 
+# M12 (actualizaciones): el `.cpp` que corre el shell se COMPILA aca para que un
+# error de sintaxis o un include faltante no llegue a la imagen. No se ejecuta:
+# el conteo depende del apt del host y seria un test no determinista.
+add_library(orion-systemservices-objects OBJECT
+    ${ORION_SHELL_DIR}/src/systemservices.cpp
+    ${ORION_SHELL_DIR}/src/systemservices.h
+)
+target_include_directories(orion-systemservices-objects PRIVATE ${ORION_SHELL_DIR}/src)
+target_link_libraries(orion-systemservices-objects PRIVATE Qt6::Core)
+
 # Servicio orion-hardware (T7): MISMO backend y adaptador que corren en la
 # imagen, ejercitados contra un sysfs falso en un QTemporaryDir y contra la
 # interfaz D-Bus real dentro de un bus privado. La ruta se deriva de

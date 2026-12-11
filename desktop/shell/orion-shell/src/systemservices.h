@@ -30,6 +30,10 @@ class SystemServices : public QObject
     Q_PROPERTY(QVariantMap powerState READ powerState NOTIFY changed)
     Q_PROPERTY(QVariantMap hardwareState READ hardwareState NOTIFY changed)
     Q_PROPERTY(QVariantMap inputState READ inputState NOTIFY changed)
+    // M12 del maestro: actualizaciones. `count` sale de la simulacion real de
+    // apt (`apt-get -s upgrade`), no de un contador fijo; `updatedAt` es el
+    // mtime del ultimo `apt-get update` en disco.
+    Q_PROPERTY(QVariantMap updatesState READ updatesState NOTIFY changed)
 
     // Qué puede hacer este host (herramienta ausente / sin hardware).
     Q_PROPERTY(QStringList capabilities READ capabilities NOTIFY changed)
@@ -45,6 +49,7 @@ public:
     QVariantMap powerState() const { return m_power; }
     QVariantMap hardwareState() const { return m_hardware; }
     QVariantMap inputState() const { return m_input; }
+    QVariantMap updatesState() const { return m_updates; }
     QStringList capabilities() const { return m_capabilities; }
     QString lastError() const { return m_lastError; }
     QString lastAction() const { return m_lastAction; }
@@ -58,6 +63,10 @@ public:
     Q_INVOKABLE bool adjustAudioVolume(int deltaPercent);
     Q_INVOKABLE bool setBrightness(int percent);
     Q_INVOKABLE bool setKeyboardLayout(const QString &layout);
+    // M12: refresca el indice de paquetes (`apt-get update` por pkexec fuera de
+    // root) y vuelve a contarlos. false = el motivo queda en lastError, que es
+    // el stderr real del comando.
+    Q_INVOKABLE bool refreshUpdates();
 
     // Diagnóstico: qué comandos/archivos usó la última lectura.
     Q_INVOKABLE QString diagnostic() const { return m_diagnostic; }
@@ -71,6 +80,7 @@ private:
     void readPower();
     void readHardware();
     void readInput();
+    void readUpdates();
     QStringList buildCapabilities() const;
 
     void fail(const QString &action, const QString &reason);
@@ -81,6 +91,7 @@ private:
     QVariantMap m_power;
     QVariantMap m_hardware;
     QVariantMap m_input;
+    QVariantMap m_updates;
     QStringList m_capabilities;
 
     QString m_lastError;

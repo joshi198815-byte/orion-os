@@ -18,6 +18,11 @@
 
 #include <unistd.h>
 
+#include <QProcess>
+#include <QFileInfo>
+#include <QDateTime>
+#include <unistd.h>
+
 namespace {
 
 constexpr int kTimeoutMs = 4000;
@@ -97,6 +102,7 @@ void SystemServices::refresh()
     readPower();
     readHardware();
     readInput();
+    readUpdates();
     m_capabilities = buildCapabilities();
     emit changed();
 }
@@ -520,6 +526,141 @@ void SystemServices::readInput()
                            .arg(pointers)
                      : QStringLiteral("sin teclado ni puntero en /proc/bus/input/devices"));
     m_input = state;
+}
+
+// --- Actualizaciones (M12) ---------------------------------------------------
+//
+// Dos fuentes reales, ninguna inventada por nosotros:
+//   conteo : `apt-get -s -q upgrade` (simulacion: no instala nada y no necesita
+//            root). Cada linea "Inst <paquete>" es un paquete que apt aplicaria
+//            HOY con el indice que hay en disco.
+//   indice : mtime de /var/lib/apt/periodic/update-success-stamp (lo escribe
+//            `apt-get update`), con fallback al directorio /var/lib/apt/lists.
+// Si apt no existe se publica available=false con el motivo: un "0 pendientes"
+// se leeria como "el sistema esta al dia", que seria mentira.
+void SystemServices::readUpdates()
+{
+    QVariantMap state;
+    QString updatedAt;
+    for (const QString &stamp : {QStringLiteral("/var/lib/apt/periodic/update-success-stamp"),
+                                 QStringLiteral("/var/lib/apt/lists")}) {
+        const QFileInfo info(stamp);
+        if (info.exists()) {
+            updatedAt = info.lastModified().toString(Qt::ISODate);
+            break;
+        }
+    }
+
+    const QString aptGet = QStandardPaths::findExecutable(QStringLiteral("apt-get"));
+    if (aptGet.isEmpty()) {
+        state.insert(QStringLiteral("available"), false);
+        state.insert(QStringLiteral("count"), 0);
+        state.insert(QStringLiteral("pending"), QStringList());
+        state.insert(QStringLiteral("updatedAt"), updatedAt);
+        state.insert(QStringLiteral("detail"),
+                     QStringLiteral("apt-get no esta instalado en este host"));
+        state.insert(QStringLiteral("reason"), QStringLiteral("sin apt-get"));
+        m_updates = state;
+        return;
+    }
+
+    QProcess process;
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    env.insert(QStringLiteral("LC_ALL"), QStringLiteral("C"));
+    env.insert(QStringLiteral("LANG"), QStringLiteral("C"));
+    process.setProcessEnvironment(env);
+    process.start(aptGet, {QStringLiteral("-s"), QStringLiteral("-q"), QStringLiteral("upgrade")});
+
+    if (!process.waitForFinished(8000) || process.exitStatus() != QProcess::NormalExit
+        || process.exitCode() != 0) {
+        process.kill();
+        const QString err = QString::fromUtf8(process.readAllStandardError()).trimmed();
+        state.insert(QStringLiteral("available"), false);
+        state.insert(QStringLiteral("count"), 0);
+        state.insert(QStringLiteral("pending"), QStringList());
+        state.insert(QStringLiteral("updatedAt"), updatedAt);
+        state.insert(QStringLiteral("detail"),
+                     err.isEmpty() ? QStringLiteral("apt-get -s upgrade no respondio")
+                                   : err.split(QLatin1Char('\n')).first());
+        state.insert(QStringLiteral("reason"), QStringLiteral("apt-get -s upgrade fallo"));
+        m_updates = state;
+        return;
+    }
+
+    QStringList pending;
+    const QString output = QString::fromUtf8(process.readAllStandardOutput());
+    for (const QString &line : output.split(QLatin1Char('\n'))) {
+        const QString trimmed = line.trimmed();
+        if (!trimmed.startsWith(QStringLiteral("Inst ")))
+            continue;
+        const QStringList fields = trimmed.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+        if (fields.size() >= 2)
+            pending << fields.at(1);
+    }
+
+    const int total = pending.size();
+    state.insert(QStringLiteral("available"), true);
+    state.insert(QStringLiteral("count"), total);
+    // La fila del panel no lista cientos de nombres: se muestran los primeros.
+    state.insert(QStringLiteral("pending"), pending.mid(0, 12));
+    state.insert(QStringLiteral("detail"),
+                 total == 0 ? QStringLiteral("el sistema esta al dia")
+                            : QStringLiteral("%1 paquetes por actualizar").arg(total));
+    state.insert(QStringLiteral("updatedAt"), updatedAt);
+    state.insert(QStringLiteral("reason"), QString());
+    m_updates = state;
+}
+
+bool SystemServices::refreshUpdates()
+{
+    const QString aptGet = QStandardPaths::findExecutable(QStringLiteral("apt-get"));
+    if (aptGet.isEmpty()) {
+        fail(QStringLiteral("actualizaciones"),
+             QStringLiteral("apt-get no esta instalado en este host"));
+        return false;
+    }
+
+    QString program = aptGet;
+    QStringList arguments{QStringLiteral("update")};
+    if (::geteuid() != 0) {
+        // Fuera de root el indice no se puede escribir: se pide por polkit y, si
+        // no hay pkexec, se dice en vez de fallar en silencio.
+        const QString pkexec = QStandardPaths::findExecutable(QStringLiteral("pkexec"));
+        if (pkexec.isEmpty()) {
+            fail(QStringLiteral("actualizaciones"),
+                 QStringLiteral("se necesita root y no hay pkexec para pedirlo"));
+            return false;
+        }
+        program = pkexec;
+        arguments.prepend(aptGet);
+    }
+
+    QProcess process;
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    env.insert(QStringLiteral("LC_ALL"), QStringLiteral("C"));
+    env.insert(QStringLiteral("LANG"), QStringLiteral("C"));
+    process.setProcessEnvironment(env);
+    process.start(program, arguments);
+
+    if (!process.waitForFinished(120000)) {
+        process.kill();
+        fail(QStringLiteral("actualizaciones"),
+             QStringLiteral("apt-get update no termino en 120 s"));
+        return false;
+    }
+    if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
+        const QString err = QString::fromUtf8(process.readAllStandardError()).trimmed();
+        fail(QStringLiteral("actualizaciones"),
+             err.isEmpty() ? QStringLiteral("apt-get update fallo sin stderr")
+                           : err.split(QLatin1Char('\n')).first());
+        return false;
+    }
+
+    readUpdates();
+    succeed(QStringLiteral("indice de paquetes actualizado: %1 pendientes")
+                .arg(m_updates.value(QStringLiteral("count")).toInt()));
+    emit changed();
+    return true;
 }
 
 QStringList SystemServices::buildCapabilities() const

@@ -585,6 +585,42 @@ OrionSurface {
                 font.pixelSize: Theme.fontSizeXs
             }
 
+            // Actualizaciones (M12): conteo real de `apt-get -s upgrade` (simulacion
+            // sin root) y antiguedad del indice en disco. El boton refresca con
+            // `apt-get update` por polkit; si el sistema lo rechaza, el motivo que
+            // se muestra es el stderr real del comando.
+            Text {
+                id: updatesSection
+                width: parent.width
+                text: qsTr("Actualizaciones · %1").arg(SystemServices.updatesState.detail)
+                color: SystemServices.updatesState.available ? Theme.text : Theme.danger
+                wrapMode: Text.WordWrap
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeSm
+            }
+            Text {
+                width: parent.width
+                visible: SystemServices.updatesState.updatedAt.length > 0
+                text: qsTr("Índice de paquetes: %1").arg(SystemServices.updatesState.updatedAt)
+                color: Theme.muted
+                wrapMode: Text.WordWrap
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeXs
+            }
+            Text {
+                width: parent.width
+                visible: SystemServices.updatesState.pending.length > 0
+                text: qsTr("Pendientes: %1").arg(SystemServices.updatesState.pending.join(" · "))
+                color: Theme.muted
+                wrapMode: Text.WordWrap
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeXs
+            }
+            OrionButton {
+                text: qsTr("Buscar actualizaciones")
+                onClicked: SystemServices.refreshUpdates()
+            }
+
             Text {
                 width: parent.width
                 text: qsTr("Este host puede cambiar: %1").arg(Settings.capabilities.join(" · "))

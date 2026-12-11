@@ -515,6 +515,10 @@ SERVICE_ROWS: tuple[ServiceRow, ...] = (
         "SessionManager",
         verbs=("suspend", "poweroff"),
     ),
+    # M12 actualizaciones: el conteo sale de la simulacion real de apt
+    # (`apt-get -s upgrade`, sin root) y el refresco del indice va por polkit
+    # (`apt-get update`). Si el sistema lo rechaza, el mensaje es el stderr real.
+    ServiceRow("P16 actualizaciones", "id: updatesSection", "updatesState", ("refreshUpdates",)),
 )
 
 

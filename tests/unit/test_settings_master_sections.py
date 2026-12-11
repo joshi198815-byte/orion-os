@@ -71,7 +71,12 @@ MASTER_SECTIONS: tuple[MasterSection, ...] = (
         absent_keywords=("seguridad", "privacidad"),
     ),
     MasterSection(11, "Aplicaciones", absent_keywords=("aplicaciones",)),
-    MasterSection(12, "Actualizaciones", absent_keywords=("actualizaciones", "actualizar")),
+    MasterSection(
+        12,
+        "Actualizaciones",
+        rows=("P16",),
+        symbols=("updatesState", "refreshUpdates"),
+    ),
     MasterSection(13, "Sistema", rows=("P1", "P2", "P3"), symbols=("systemSummary", "availableTimezones")),
     MasterSection(14, "Información de ORION", rows=("P9",), symbols=("OrionVersion",)),
 )
