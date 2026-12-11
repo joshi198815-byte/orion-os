@@ -74,3 +74,8 @@ Thumbs.db
 # arbol (ver tools/lab/t1-recapture.sh). Si alguna corrida vieja dejo copias
 # dentro del repo, no se versionan.
 docs/evidence/**/prev-run-*/
+
+# Insumos de diseno locales (moodboard y ZIP ya extraidos en desktop/): no se
+# versionan. La fuente rectora de texto (REALARQUITECTURA.MD) y el plan si.
+real arquitectura/*.zip
+real arquitectura/*.png
