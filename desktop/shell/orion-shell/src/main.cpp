@@ -236,6 +236,13 @@ int runControlCommand(int argc, char *argv[])
             word = QStringLiteral("desktops");
         else if (std::strcmp(arg, "--toggle-settings") == 0)
             word = QStringLiteral("settings");
+        // Idempotentes: el toggle se cierra solo si el mismo comando se entrega
+        // dos veces (ack perdido + reintento). La evidencia in-guest y los
+        // atajos usan `--open-settings` para no depender del estado previo.
+        else if (std::strcmp(arg, "--open-settings") == 0)
+            word = QStringLiteral("settings-open");
+        else if (std::strcmp(arg, "--close-settings") == 0)
+            word = QStringLiteral("settings-close");
         else
             continue;
 

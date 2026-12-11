@@ -1,13 +1,7 @@
 PPM=/var/tmp/orion-lab/logs/shots/desk-3.ppm
 SIZE=1280x800
-NOISE=1.721%
-TOPBAR=0y..72y peak=14.55%(y14) xnoise=8.5
-DOCK=696y..800y peak=2.82%(y754) xnoise=1.6
-MID=240y..496y peak=32.24% vs TOP=222%
-FAIL=DOCK_AUSENTE(peak=2.82% ruido=1.72%: sin iconos en el 13% inferior)
-FAIL=CENTRO_OCUPADO(centro=32.24% > 50% del TopBar=14.55%: patron de consola)
-DESKTOP=FAIL
---- re-evaluacion T1 (serie 5c) ---
-FRAME_BASE=FAIL (frame sin puntero: el Dock se auto-oculta)
-T1_DOCK=CAPTURADO DOCK_peak=2.82% dock_dots=48
-DESKTOP=PASS_DOCK_VENTANA
+NOISE=0.939%
+TOPBAR=0y..72y peak=37.40%(y14) xnoise=39.8
+DOCK=696y..800y peak=2.82%(y754) xnoise=3.0
+MID=240y..496y peak=0.94% vs TOP=3%
+DESKTOP=PASS

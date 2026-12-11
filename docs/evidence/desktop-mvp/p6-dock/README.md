@@ -5,7 +5,31 @@ pipeline versionado `tools/lab/desktop-prove.sh` (sonda `orion-p6-dock.service`
 dentro del guest). Esta corrida es la que sostiene T1; las anteriores quedaron
 archivadas como `prev-run-*`.
 
-## Corrida que sostiene esta evidencia (2026-12-07T1939Z)
+## Corrida vigente (2026-12-11T0055Z)
+
+| dato | valor |
+|---|---|
+| fecha (UTC) | 2026-12-11T00:55:21Z (captura) → 00:55:24Z (cierre, `desk-prove-rerun.log`) |
+| runner | `bash tools/lab/desktop-prove.sh` (log `/var/tmp/orion-lab/logs/desk-prove-rerun.log`) |
+| resultado | `DESKTOP=PASS SESSION=UP_POR_MARCAS` · `T1_DOCK=CAPTURADO DOCK_peak=2.82% dots=48 marcas_tracked=1` |
+| ventanas reales | `kate` (`/etc/os-release`) + `konsole` (`: sleep — Konsole`), abiertas por `orion-p6-dock.service` |
+| captura | screendump QMP del frame `desk-p6-1` (1280x800, virtio-vga `xres=1280,yres=800`) 7 s después de `windows_tracked` |
+| taskbar | 5 entradas visibles, con `os-release — Kate` y `: sleep — Konsole` activas |
+| dock | 2 indicadores de app activos (`DOTS_BLOBS=2`, `DOT_X=613..666`) |
+| marcas serie | `probe_start` 1796950334 · `tracker_pre` 1796950420 · `windows_opened` 1796950443 · **`windows_tracked` 1796950514** |
+| corte de marcas | `CUTOFF=1796950521` (`MARKS_POSTERIORES_IGNORADAS=0`) |
+
+Veredicto de luminancia del frame base (`dock-frame-verdict.txt`): `DOCK=696y..800y
+peak=2.82%(y754)` · `MID=240y..496y peak=0.94% vs TOP=3%` · `DESKTOP=PASS`. A
+diferencia de la corrida de diciembre 7, el centro ya no está ocupado (kate no
+está maximizada) y el frame base pasa por sí mismo.
+
+Los 30 PPM de la serie P5 que esta corrida dejó en
+`p5-escritorios/in-guest/` **no se versionan**: son frames intermedios, no
+evidencia; la evidencia P5 versionada es la de `p5-frame-verdict.txt` y
+`serial-marks.txt`, que se conservan intactos.
+
+## Corrida anterior (2026-12-07T1939Z, archivada en `prev-run-*`)
 
 | dato | valor |
 |---|---|
@@ -123,3 +147,4 @@ la imagen sigue teniendo `/usr/local/bin/orion-p6-dock.sh`.
 - `prev-run-2026-12-07T1921Z/` — corrida 18:49Z + re-evaluación que la declaró AUSENTE.
 - `prev-run-2026-12-07T1932Z-orden/` — intento con la serie todavía adelantada a la marca (AUSENTE por orden).
 - `prev-run-2026-12-07T1938Z-layout/` — corrida CAPTURADO escrita en `in-guest/in-guest/` (bug de layout del snapshot).
+- `prev-run-2026-12-11T0015Z/` y `prev-run-2026-12-11T0040Z/` — corridas del mismo día anteriores a la vigente (sonda sin marcas en serial / sin runtime QML).

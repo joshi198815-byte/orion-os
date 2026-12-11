@@ -23,6 +23,10 @@ exec >"$OUT" 2>&1
 
 SERMARK=/dev/ttyS0
 mark() { printf 'P6MARK %s t=%s\n' "$1" "$(date +%s)" >"$SERMARK" 2>/dev/null || true; }
+# Marca de arranque: sin ella no se puede distinguir "la sonda esta esperando"
+# de "el unit no corrio nunca". Medido 2026-12-11T00:44Z: 0 P6MARK a los 180 s
+# con orion-session ya iniciada y /var/log/orion-p6-dock.txt ausente.
+mark probe_start
 
 export DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/1000/bus"
 TRACKER=org.orion.WindowTracker
@@ -72,7 +76,7 @@ for i in $(seq 1 90); do
         echo "bus_sesion=OK i=$i"
         break
     fi
-    [ $((i % 10)) -eq 0 ] && echo "esperando bus de sesion i=$i"
+    [ $((i % 10)) -eq 0 ] && { echo "esperando bus de sesion i=$i"; mark "wait_bus i=$i"; }
     sleep 2
 done
 [ "$KWIN_OK" -eq 1 ] || echo "bus_sesion=FALLA"

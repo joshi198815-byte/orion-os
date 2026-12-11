@@ -188,11 +188,16 @@ Item {
         }
         // Configuracion por linea de comandos: `orion-shell --toggle-settings`
         // abre el panel en la sesion viva (lo usa la evidencia in-guest y sirve
-        // para atarlo a un atajo sin tocar el codigo).
+        // para atarlo a un atajo sin tocar el codigo). `--open-settings` es
+        // idempotente: dos entregas del toggle dejaban el panel cerrado.
         function onToggleSettings() {
             const wasOpen = root.settingsOpen;
             root.closeOverlays();
             root.settingsOpen = !wasOpen;
+        }
+        function onSetSettingsOpen(open) {
+            root.closeOverlays();
+            root.settingsOpen = open;
         }
     }
 

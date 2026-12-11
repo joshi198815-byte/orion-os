@@ -49,14 +49,24 @@ OUT=/var/log/orion/settings-probe.txt
 mkdir -p /var/log/orion
 : >"$OUT"
 emit() { printf '%s\n' "$*" >>"$OUT"; }
+# La marca de veredicto va a la consola Y a ttyS0. El kernel arranca con
+# `console=tty0 console=ttyS0`, y /dev/console resuelve solo al PRIMERO, asi
+# que la marca nunca llegaba al serial que lee el runner (medido 2026-12-10:
+# sonda ejecutada, orion-shell pintando 6 ventanas, y SETTINGS_PROBE ausente de
+# serial-c.log -> VERDICT=UNKNOWN).
+mark() {
+    printf '%s\n' "$*" >>"$OUT"
+    for dev in /dev/console /dev/ttyS0; do
+        [ -e "$dev" ] && printf 'SETTINGS_PROBE %s\n' "$*" >"$dev" 2>/dev/null
+    done
+}
 emit "PROBE_START=$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
 for _ in $(seq 1 60); do
     [ -S /run/user/1000/wayland-0 ] && break
     sleep 2
 done
 if [ ! -S /run/user/1000/wayland-0 ]; then
-    emit "VERDICT=NO_SESSION"
-    printf 'SETTINGS_PROBE VERDICT=NO_SESSION\n' >/dev/console 2>/dev/null
+    mark "VERDICT=NO_SESSION"
     exit 1
 fi
 emit "SESSION=wayland-0 presente"
@@ -95,7 +105,7 @@ for _try in $(seq 1 15); do
         XDG_RUNTIME_DIR=/run/user/1000 \
         WAYLAND_DISPLAY=wayland-0 \
         DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus \
-        /usr/bin/orion-shell --toggle-settings >>"$OUT" 2>&1
+        /usr/bin/orion-shell --open-settings >>"$OUT" 2>&1
     rc=$?
     emit "TOGGLE_TRY=$_try RC=$rc"
     [ "$rc" -eq 0 ] && { toggle_ok=1; break; }
@@ -123,7 +133,10 @@ emit "-- logs del shell --"
 SHELL_LOG=/home/orion/.local/state/orion/shell-stderr.log
 if [ -f "$SHELL_LOG" ]; then
     emit "LOG=$SHELL_LOG ($(stat -c %s "$SHELL_LOG")B)"
-    grep -aiE 'qml|warning|error|overlay|layer|settings' "$SHELL_LOG" | tail -40 >>"$OUT"
+    SHELL_LOG_TAIL_TMP=/tmp/orion-settings-shelllog.txt
+grep -aiE 'qml|warning|error|overlay|layer|settings|configuracion' "$SHELL_LOG" \
+    | tail -40 >"$SHELL_LOG_TAIL_TMP" 2>/dev/null
+cat "$SHELL_LOG_TAIL_TMP" >>"$OUT" 2>/dev/null
 else
     emit "LOG_AUSENTE=$SHELL_LOG"
 fi
@@ -132,8 +145,30 @@ for f in /run/user/1000/orion-shell-stderr.log /tmp/orion-shell-stderr.log; do
 done
 emit "-- journal de la sesion --"
 journalctl -b -u 'orion-session@orion.service' --no-pager 2>&1 | tail -40 >>"$OUT"
-emit "VERDICT=PANEL_ABIERTO"
-printf 'SETTINGS_PROBE VERDICT=PANEL_ABIERTO\n' >/dev/console 2>/dev/null
+# Veredicto MEDIDO, no asumido. Dos correcciones sobre la version anterior:
+#  - `grep -ciE 'settings|configuracion'` sobre el log contaba las 6 lineas de
+#    ventana del shell (siempre 6) y daba PANEL_ABIERTO sin panel en pantalla.
+#  - el panel vive en la superficie Overlay, asi que la prueba real es que el
+#    shell haya registrado `syncOverlay ... settings=true` (lo escribe Main.qml
+#    en shell-stderr.log) y que esa superficie este `visible=1`.
+PANEL_STATE=$(grep -ao 'syncOverlay wanted=[a-z]* visible=[a-z]* settings=[a-z]*' \
+    "$SHELL_LOG" 2>/dev/null | tail -1)
+emit "PANEL_STATE=${PANEL_STATE:-ausente}"
+PANEL_OPEN=0
+case "$PANEL_STATE" in
+    *settings=true*) PANEL_OPEN=1 ;;
+esac
+# El ultimo estado del Overlay en el listado de ventanas del shell.
+OVERLAY_VIS=$(grep -a 'titulo=ORION Overlay' "$SHELL_LOG" 2>/dev/null | tail -1 \
+    | sed -n 's/.* visible=\([0-9]\).*/\1/p')
+emit "OVERLAY_VISIBLE=${OVERLAY_VIS:-?}"
+[ "${OVERLAY_VIS:-0}" = "1" ] || PANEL_OPEN=0
+emit "PANEL_OPEN=$PANEL_OPEN"
+if [ "$PANEL_OPEN" -eq 1 ]; then
+    mark "VERDICT=PANEL_ABIERTO"
+else
+    mark "VERDICT=PANEL_NO_VISIBLE"
+fi
 exit 0
 GUEST
     chmod 0755 "$MNT/usr/local/bin/orion-settings-probe.sh"
@@ -164,6 +199,34 @@ UNIT
         install -m 0755 "$SET_SHELL_BIN" "$MNT/usr/bin/orion-shell"
         say "   orion-shell stageado desde $SET_SHELL_BIN"
     fi
+    # La imagen del lab se armo sin la capa grafica completa: sin
+    # /usr/share/orion/{assets,kwin} el shell no puede pintar fondo ni publicar
+    # ventanas y la captura sale en negro (medido 2026-12-10: "Cannot open
+    # .../ORION_OS_Wallpaper_Base.svg", "no se encontro el script de KWin").
+    # Se stagean desde el repo, igual que el binario del shell.
+    local staged=0 src dst
+    if [ -d "$REPO/desktop/shell/orion-shell/kwin/orion-windows" ]; then
+        install -d "$MNT/usr/share/orion/kwin" "$MNT/usr/share/kwin/scripts"
+        rm -rf "$MNT/usr/share/orion/kwin/orion-windows" \
+               "$MNT/usr/share/kwin/scripts/orion-windows"
+        cp -a "$REPO/desktop/shell/orion-shell/kwin/orion-windows" \
+              "$MNT/usr/share/orion/kwin/"
+        cp -a "$REPO/desktop/shell/orion-shell/kwin/orion-windows" \
+              "$MNT/usr/share/kwin/scripts/"
+        staged=$((staged + 1))
+        say "   publicador de ventanas stageado (orion-windows)"
+    fi
+    if [ -f "$REPO/tools/graphical/assets.map" ]; then
+        while IFS='|' read -r src dst; do
+            case "$src" in ''|'#'*) continue ;; esac
+            [ -f "$REPO/$src" ] || continue
+            install -d "$MNT$(dirname "$dst")"
+            install -m 0644 "$REPO/$src" "$MNT$dst"
+            staged=$((staged + 1))
+        done <"$REPO/tools/graphical/assets.map"
+        say "   assets del brand kit stageados (assets.map)"
+    fi
+    say "   archivos stageados: $staged"
     umount "$MNT" 2>/dev/null
     sync
     [ -f "$IMG.sha256" ] && printf '%s  %s\n' \

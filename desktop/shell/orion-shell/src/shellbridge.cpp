@@ -31,11 +31,13 @@ QString controlSocketPath()
     return QDir::tempPath() + QLatin1Char('/') + QString::fromLatin1(kSocketName);
 }
 
-const QStringList &allowedWords()
+QStringList allowedWords()
 {
     static const QStringList words{QStringLiteral("launcher"), QStringLiteral("session"),
                                    QStringLiteral("orion"), QStringLiteral("desktops"),
-                                   QStringLiteral("settings")};
+                                   QStringLiteral("settings"),
+                                   QStringLiteral("settings-open"),
+                                   QStringLiteral("settings-close")};
     return words;
 }
 } // namespace
@@ -106,6 +108,10 @@ bool ShellBridge::handleWord(const QString &word)
         emit toggleDesktops();
     else if (word == QStringLiteral("settings"))
         emit toggleSettings();
+    else if (word == QStringLiteral("settings-open"))
+        emit setSettingsOpen(true);
+    else if (word == QStringLiteral("settings-close"))
+        emit setSettingsOpen(false);
     return true;
 }
 
@@ -113,6 +119,10 @@ void ShellBridge::publishSessionState(const QString &state)
 {
     emit sessionStateChanged(state);
 }
+
+// Las palabras aceptadas viven en un solo lugar: el namespace anonimo de
+// shellbridge.cpp. Cliente (sendCommand) y servidor (handleWord) usan la misma
+// lista, asi no pueden divergir.
 
 bool ShellBridge::sendCommand(const QString &command)
 {

@@ -1,1 +1,1 @@
-PNG=/mnt/c/ORION OS/docs/evidence/desktop-mvp/p6-dock/dock-ventanas.png SIZE=1280x800 BYTES=140607
+PNG=/mnt/c/ORION OS/docs/evidence/desktop-mvp/p6-dock/dock-ventanas.png SIZE=1280x800 BYTES=114592

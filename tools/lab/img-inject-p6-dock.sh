@@ -61,11 +61,18 @@ TimeoutStartSec=900
 RemainAfterExit=yes
 
 [Install]
-WantedBy=orion-graphical.target
+WantedBy=multi-user.target
 UNIT
+# El unit se engancha a multi-user.target, no a orion-graphical.target: medido
+# 2026-12-11 00:31Z, ese target no se alcanza en el lab (el serial se queda en
+# "Reached target multi-user.target" y la sonda nunca arranca: 0 P6MARK).
+# La sonda ya espera el bus de sesion y el WAYLAND_DISPLAY del compositor por
+# su cuenta, asi que no necesita el target grafico. Mismo enganche que la sonda
+# de Configuracion (settings-evidence.sh), que sí arranca.
+install -d "$MNT/etc/systemd/system/multi-user.target.wants"
 ln -sf ../orion-p6-dock.service \
-    "$MNT/etc/systemd/system/orion-graphical.target.wants/orion-p6-dock.service" \
-    || fail "enlace del unit"
+    "$MNT/etc/systemd/system/multi-user.target.wants/orion-p6-dock.service" \
+    || fail "enlace del unit en multi-user"
 
 say "== sembrando favoritos fijados =="
 DOCK_JSON='{
@@ -83,6 +90,58 @@ for d in "$MNT/home/orion/.config/ORION OS/orion-shell" \
     chown -R 1000:1000 "$MNT/home/orion/.config" 2>/dev/null || true
     say "   dock.json en ${d#$MNT}"
 done
+
+# --- capa grafica: sin ella la sonda abre kate/konsole y la sesion no los
+# publica (el shell no encuentra el script de KWin ni los assets). Misma
+# secuencia que settings-evidence.sh:inject(), medida el 2026-12-10.
+staged=0
+if [ -d "$REPO/desktop/shell/orion-shell/kwin/orion-windows" ]; then
+    install -d "$MNT/usr/share/orion/kwin" "$MNT/usr/share/kwin/scripts"
+    rm -rf "$MNT/usr/share/orion/kwin/orion-windows" \
+           "$MNT/usr/share/kwin/scripts/orion-windows"
+    cp -a "$REPO/desktop/shell/orion-shell/kwin/orion-windows" \
+          "$MNT/usr/share/orion/kwin/"
+    cp -a "$REPO/desktop/shell/orion-shell/kwin/orion-windows" \
+          "$MNT/usr/share/kwin/scripts/"
+    staged=$((staged + 1))
+    say "   publicador de ventanas stageado (orion-windows)"
+fi
+if [ -f "$REPO/tools/graphical/assets.map" ]; then
+    while IFS='|' read -r src dst; do
+        case "$src" in ''|'#'*) continue ;; esac
+        [ -f "$REPO/$src" ] || continue
+        install -d "$MNT$(dirname "$dst")"
+        install -m 0644 "$REPO/$src" "$MNT$dst"
+        staged=$((staged + 1))
+    done <"$REPO/tools/graphical/assets.map"
+    say "   assets del brand kit stageados (assets.map)"
+fi
+if [ -n "${SET_SHELL_BIN:-}" ] && [ -x "${SET_SHELL_BIN}" ]; then
+    install -m 0755 "$SET_SHELL_BIN" "$MNT/usr/bin/orion-shell"
+    say "   orion-shell stageado desde $SET_SHELL_BIN"
+fi
+# El lanzador de sesion tambien: la imagen de build/out-graphical se armo con la
+# version previa al fix de T2 y muere en la linea 122 (`ORION_PIPEWIRE_PID:
+# unbound variable`, set -u) antes de arrancar KWin. Medido en la copia del lab
+# 2026-12-11T00:41Z: session.log muestra el error y systemd cierra la unidad con
+# `Main process exited, code=exited, status=1/FAILURE` -> 0 ventanas, frame en
+# negro (MID_peak=0.00%). Sin esto la sonda P4 nunca ve una app real.
+for s in orion-session orion-session-shell orion-session-fallback; do
+    if [ -f "$REPO/desktop/session/$s" ]; then
+        install -m 0755 "$REPO/desktop/session/$s" "$MNT/usr/bin/$s"
+        staged=$((staged + 1))
+        say "   $s stageado desde desktop/session/"
+    fi
+done
+# El unit que corre ese lanzador tambien vive en el repo.
+if [ -f "$REPO/desktop/session/units/orion-session@.service" ]; then
+    install -m 0644 "$REPO/desktop/session/units/orion-session@.service" \
+        "$MNT/etc/systemd/system/orion-session@.service"
+    staged=$((staged + 1))
+    say "   orion-session@.service stageado desde desktop/session/units/"
+fi
+
+say "   archivos graficos stageados: $staged"
 
 say "sha sonda=$(sha256sum "$MNT/usr/local/bin/orion-p6-dock.sh" | cut -c1-16)"
 ls -l "$MNT/etc/systemd/system/orion-graphical.target.wants/" | sed 's/^/   /'

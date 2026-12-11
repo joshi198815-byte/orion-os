@@ -1,77 +1,12 @@
 frame=/var/tmp/orion-lab/logs/shots/desk-3.ppm
 size=1280x800
-bg_center=#7f848d
-band_count=65
-  FG y=   0- 213 h= 214 mean=#73808e
-  BG y= 214- 239 h=  26 mean=#80858f
-  FG y= 240- 240 h=   1 mean=#737983
-  BG y= 241- 249 h=   9 mean=#7a8089
-  FG y= 250- 250 h=   1 mean=#777d86
-  BG y= 251- 252 h=   2 mean=#797f89
-  FG y= 253- 253 h=   1 mean=#777c86
-  BG y= 254- 260 h=   7 mean=#7a7e87
-  FG y= 261- 261 h=   1 mean=#737d88
-  BG y= 262- 272 h=  11 mean=#818790
-  FG y= 273- 273 h=   1 mean=#848a94
-  BG y= 274- 289 h=  16 mean=#828993
-  FG y= 290- 291 h=   2 mean=#848a94
-  BG y= 292- 298 h=   7 mean=#838891
-  FG y= 299- 304 h=   6 mean=#878c95
-  BG y= 305- 313 h=   9 mean=#7f848d
-  FG y= 314- 320 h=   7 mean=#777c85
-  BG y= 321- 321 h=   1 mean=#7c818a
-  FG y= 322- 325 h=   4 mean=#767a84
-  BG y= 326- 326 h=   1 mean=#7a7f88
-  FG y= 327- 329 h=   3 mean=#868b94
-  BG y= 330- 330 h=   1 mean=#858a93
-  FG y= 331- 334 h=   4 mean=#878c95
-  BG y= 335- 343 h=   9 mean=#80858e
-  FG y= 344- 349 h=   6 mean=#868c95
-  BG y= 350- 358 h=   9 mean=#797e87
-  FG y= 359- 364 h=   6 mean=#868b95
-  BG y= 365- 373 h=   9 mean=#7a7f88
-  FG y= 374- 379 h=   6 mean=#868b95
-  BG y= 380- 388 h=   9 mean=#7d828b
-  FG y= 389- 389 h=   1 mean=#868b94
-  BG y= 390- 390 h=   1 mean=#858a93
-  FG y= 391- 394 h=   4 mean=#868b94
-  BG y= 395- 403 h=   9 mean=#7c808a
-  FG y= 404- 404 h=   1 mean=#868b94
-  BG y= 405- 405 h=   1 mean=#848992
-  FG y= 406- 409 h=   4 mean=#868b94
-  BG y= 410- 418 h=   9 mean=#7a7f88
-  FG y= 419- 423 h=   5 mean=#878b94
-  BG y= 424- 426 h=   3 mean=#81868f
-  FG y= 427- 427 h=   1 mean=#737881
-  BG y= 428- 429 h=   2 mean=#7a7e87
-  FG y= 430- 430 h=   1 mean=#787d86
-  BG y= 431- 432 h=   2 mean=#7a7e87
-  FG y= 433- 434 h=   2 mean=#868a93
-  BG y= 435- 435 h=   1 mean=#858992
-  FG y= 436- 438 h=   3 mean=#868b94
-  BG y= 439- 441 h=   3 mean=#80848d
-  FG y= 442- 448 h=   7 mean=#6e727b
-  BG y= 449- 450 h=   2 mean=#858992
-  FG y= 451- 453 h=   3 mean=#868b93
-  BG y= 454- 456 h=   3 mean=#7f848c
-  FG y= 457- 464 h=   8 mean=#868a93
-  BG y= 465- 465 h=   1 mean=#848891
-  FG y= 466- 468 h=   3 mean=#868b94
-  BG y= 469- 471 h=   3 mean=#7e828b
-  FG y= 472- 478 h=   7 mean=#6b6f78
-  BG y= 479- 481 h=   3 mean=#858a92
-  FG y= 482- 564 h=  83 mean=#868a92
-  BG y= 565- 588 h=  24 mean=#858991
-  FG y= 589- 589 h=   1 mean=#72767f
-  BG y= 590- 600 h=  11 mean=#797f89
-  FG y= 601- 609 h=   9 mean=#606671
-  BG y= 610- 620 h=  11 mean=#7b808a
-  FG y= 621- 799 h= 179 mean=#060e1f
+bg_center=#1a2029
+band_count=3
+  FG y=   0- 224 h= 225 mean=#777d86
+  BG y= 225- 618 h= 394 mean=#191f26
+  FG y= 619- 799 h= 181 mean=#060e1f
 TOPBAR_BAND=PASS
-first_fg_band=y0-213 h=214 mean=#73808e
+first_fg_band=y0-224 h=225 mean=#777d86
 DOCK_BAND=PASS
-  dock y=482-564 h=83 mean=#868a92
-  dock y=589-589 h=1 mean=#72767f
-  dock y=601-609 h=9 mean=#606671
-  dock y=621-799 h=179 mean=#060e1f
-TOP_COLORS=#081828:5057,#f8f8f8:3481,#080818:2859,#080828:2398,#081838:1336
+  dock y=619-799 h=181 mean=#060e1f
+TOP_COLORS=#282828:6129,#081828:3833,#080818:3215,#080828:1861,#081838:1143

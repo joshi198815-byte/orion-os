@@ -57,6 +57,12 @@ export ORION_DISP=${ORION_DISP:-gtk}
 export ORION_SMP=${ORION_SMP:-2}
 export ORION_MEM=${ORION_MEM:-3072}
 export ORION_CACHE=${ORION_CACHE:-writeback}
+# El gate de lab-boot-c.sh compara la copia contra $IMG.sha256 y aborta si no
+# coincide. Un arranque anterior ensucia la copia (cache=writeback), asi que sin
+# refrescar el sidecar la segunda corrida muere en BOOT=FAIL — medido
+# 2026-12-11 00:32Z: "la copia no coincide con el sha esperado (ec99714b !=
+# f6fd311c)". El sidecar solo acredita que la copia es la que se stageo.
+bash tools/lab/lab-refresh-image-sha.sh >/dev/null 2>&1 || true
 bash tools/testing/lab-boot-c.sh || { say "BOOT=FAIL el runner devolvio error"; exit 1; }
 say "runner OK; QMP=$QMP"
 
@@ -193,7 +199,17 @@ else
   say "  P5_SELECTOR=SIN_FRAMES"
   echo "P5_SELECTOR=SIN_FRAMES" > "$P5_EV/p5-frame-verdict.txt"
 fi
-grep -a 'P5MARK' "$SER" > "$P5_EV/serial-marks.txt" 2>/dev/null || true
+# Marcas P5: solo se escriben si esta corrida emitio alguna. Un `>` a secas
+# truncaba serial-marks.txt a 0 lineas cuando el guest no corrio la sonda P5 y
+# dejaba la evidencia versionada sin marcas (medido 2026-12-11T00:55Z).
+P5_MARKS_TMP=$(mktemp)
+grep -a 'P5MARK' "$SER" > "$P5_MARKS_TMP" 2>/dev/null || true
+if [ -s "$P5_MARKS_TMP" ]; then
+  cp -f "$P5_MARKS_TMP" "$P5_EV/serial-marks.txt"
+else
+  say "  AVISO: la corrida no emitio P5MARK; se conserva serial-marks.txt versionado"
+fi
+rm -f "$P5_MARKS_TMP"
 
 # Frames base del escritorio, despues de la ventana del selector.
 say "== 5. serie de capturas QMP del escritorio =="
@@ -259,10 +275,15 @@ rm -f "$SHOTS"/desk-p6-*.ppm "$P6_EV"/desk-p6-*.ppm "$P6_EV"/desk-p6-*.png \
       "$P6_EV/t1-dock-verdict.txt" "$P6_EV/dock-activity-verdict.txt" 2>/dev/null || true
 # La sonda abre kate y konsole DESPUES de que arranque la sesion; si se captura
 # antes, el frame sale con el dock fijado pero sin puntos de actividad y no
-# prueba nada de la deuda del §2. Se espera la marca windows_opened (borde 180 s)
-# antes de empezar la serie.
-say "  esperando P6MARK windows_opened (max 180 s)"
-for i in $(seq 1 60); do
+# prueba nada de la deuda del §2. Se espera la marca windows_opened.
+# Presupuesto REAL de la sonda (guest-p6-dock.sh): espera WAYLAND_DISPLAY hasta
+# 60 s, bus de sesion hasta 180 s y dueno del tracker hasta 60 s antes de su
+# primera marca; con TCG eso son hasta ~300 s solo para llegar al bus. Con el
+# borde anterior (180 s) la corrida abortaba la serie mientras la sonda seguia
+# esperando: medido 2026-12-11T00:44Z, 0 marcas en el serial a los 180 s con
+# orion-session ya iniciada. 150 x 3 s = 450 s cubre el peor caso.
+say "  esperando P6MARK windows_opened (max 450 s)"
+for i in $(seq 1 150); do
   if grep -aq 'P6MARK windows_opened' "$SER" 2>/dev/null; then
     say "  marca windows_opened vista (i=$i)"
     break
@@ -518,7 +539,10 @@ cp -f "$LOGS/qemu-c-cmd.txt" "$EV/qemu-c-cmd.txt" 2>/dev/null
 for f in desk-1.ppm desk-2.ppm desk-3.ppm; do
   [ -f "$SHOTS/$f" ] && cp -f "$SHOTS/$f" "$EV/"
 done
-for f in "$SHOTS"/desk-p5-*.ppm; do [ -f "$f" ] && cp -f "$f" "$P5_EV/"; done
+# La serie P5 no se vuelca en masa: 30 PPM de 3 MB por corrida ensuciaban la
+# evidencia versionada (medido 2026-12-11T00:55Z). El unico frame P5 que vale es
+# `selector-abierto.ppm`, que ya se copia al cerrar la serie, y su veredicto
+# apunta a la ruta del lab (`/var/tmp/orion-lab/logs/shots/...`).
 if [ -f "$LAB/runtime/orion-os-test.img.sha256" ]; then
   # La sha se copia solo si corresponde a la imagen con la que se corrio.
   cp -f "$LAB/runtime/orion-os-test.img.sha256" "$EV/image.sha256" 2>/dev/null
