@@ -53,9 +53,10 @@ class Section:
     # panel" dejaria pasar la fila aunque su binding se hubiera roto.
     read_scope: str = "block"  # "block" | "panel"
     read_binding: str = ""
-    # Texto exacto que debe leerse dentro de la fila cuando es de solo lectura
-    # (ej. `OrionVersion`). Nunca se acepta texto escrito a mano.
-    source: str = ""
+    # Textos exactos que deben leerse dentro de la fila cuando es de solo lectura
+    # (ej. `OrionVersion`). Nunca se acepta texto escrito a mano, y se exigen
+    # TODAS las fuentes: si el bloque muestra version y kernel, ambos se miden.
+    source: tuple[str, ...] = ()
 
 
 # Matriz vigente. Si se agrega una seccion al panel, entra aca con su setter.
@@ -89,7 +90,15 @@ SECTIONS: tuple[Section, ...] = (
     Section("P8 espaciado del dock", 'label: qsTr("Espaciado del dock")', "dockSpacing", "setDockSpacing"),
     # Solo lectura: no se configura nada, pero lo que muestra son valores reales
     # (`OrionVersion` de main.cpp:478 y el kernel de systemservices.cpp:390).
-    Section("P9 informacion de orion", "id: orionInfo", "", "", "block", "", "OrionVersion"),
+    Section(
+        "P9 informacion de orion",
+        "id: orionInfo",
+        "",
+        "",
+        "block",
+        "",
+        ("OrionVersion", "SystemServices.hardwareState.kernel"),
+    ),
 )
 
 # Dato inventado. Con fronteras de palabra: `placeholderText` es un control
@@ -189,12 +198,13 @@ def check_sections(
             problems.append(f"{section.spec}: la fila no existe en el panel ({section.anchor!r})")
             continue
         if not section.setter:
-            # Fila de solo lectura: no hay nada que configurar, pero lo que
+            # Fila de solo lectura: no hay nada que configurar, pero todo lo que
             # muestra tiene que salir de una fuente real del shell.
             if not section.source:
                 problems.append(f"{section.spec}: fila de solo lectura sin fuente declarada")
-            elif section.source not in block:
-                problems.append(f"{section.spec}: la fila no lee {section.source}")
+            for source in section.source:
+                if source not in block:
+                    problems.append(f"{section.spec}: la fila no lee {source}")
             continue
         if section.prop not in properties:
             problems.append(f"{section.spec}: {section.prop} no es Q_PROPERTY del backend")
@@ -397,16 +407,37 @@ class MatrizDetectaTest(unittest.TestCase):
         panel = self._panel(
             '    Text {\n        id: orionInfo\n        text: qsTr("ORION 1.0")\n    }'
         )
-        section = Section("P9 informacion", "id: orionInfo", "", "", "block", "", "OrionVersion")
+        section = Section("P9 informacion", "id: orionInfo", "", "", "block", "", ("OrionVersion",))
         problems = check_sections(panel, self.HEADER, self.CPP, (section,))
         self.assertTrue(any("no lee OrionVersion" in problem for problem in problems), problems)
+
+    def test_fila_de_solo_lectura_exige_todas_sus_fuentes(self) -> None:
+        """Si el bloque muestra version y kernel, borrar el kernel tiene que fallar."""
+        panel = self._panel(
+            '    Text {\n        id: orionInfo\n'
+            '        text: qsTr("ORION %1").arg(OrionVersion)\n    }'
+        )
+        section = Section(
+            "P9 informacion",
+            "id: orionInfo",
+            "",
+            "",
+            "block",
+            "",
+            ("OrionVersion", "SystemServices.hardwareState.kernel"),
+        )
+        problems = check_sections(panel, self.HEADER, self.CPP, (section,))
+        self.assertTrue(
+            any("no lee SystemServices.hardwareState.kernel" in problem for problem in problems),
+            problems,
+        )
 
     def test_fila_de_solo_lectura_con_fuente_valida_no_reporta(self) -> None:
         panel = self._panel(
             '    Text {\n        id: orionInfo\n'
             '        text: qsTr("ORION %1").arg(OrionVersion)\n    }'
         )
-        section = Section("P9 informacion", "id: orionInfo", "", "", "block", "", "OrionVersion")
+        section = Section("P9 informacion", "id: orionInfo", "", "", "block", "", ("OrionVersion",))
         self.assertEqual(check_sections(panel, self.HEADER, self.CPP, (section,)), [])
 
     def test_detecta_mock_con_fronteras_de_palabra(self) -> None:
