@@ -10,7 +10,8 @@ namespace {
 const QStringList &allowedVerbs()
 {
     // Allowlist cerrada: cualquier otro verbo se rechaza.
-    static const QStringList verbs{QStringLiteral("reboot"), QStringLiteral("poweroff")};
+    static const QStringList verbs{QStringLiteral("reboot"), QStringLiteral("poweroff"),
+                                   QStringLiteral("suspend")};
     return verbs;
 }
 } // namespace
@@ -70,6 +71,12 @@ bool SessionManager::reboot()
 bool SessionManager::powerOff()
 {
     return runSystemctl(QStringLiteral("poweroff"));
+}
+
+bool SessionManager::suspend()
+{
+    // Suspender es reversible; apagar no. Ambos pasan por la misma allowlist.
+    return runSystemctl(QStringLiteral("suspend"));
 }
 
 bool SessionManager::runSystemctl(const QString &verb)

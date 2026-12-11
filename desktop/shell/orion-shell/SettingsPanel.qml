@@ -416,6 +416,7 @@ OrionSurface {
 
             // Energía y sesión
             Text {
+                id: energySection
                 width: parent.width
                 text: SystemServices.powerState.battery
                       ? qsTr("Batería · %1% · %2")
@@ -426,6 +427,30 @@ OrionSurface {
                 wrapMode: Text.WordWrap
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSm
+            }
+            Row {
+                width: parent.width
+                spacing: Theme.spacingS
+
+                OrionButton {
+                    text: qsTr("Suspender")
+                    enabled: SystemServices.capabilities.indexOf("sesión: logind") >= 0
+                    onActivated: SessionManager.suspend()
+                }
+                OrionButton {
+                    text: qsTr("Apagar")
+                    enabled: SystemServices.capabilities.indexOf("sesión: logind") >= 0
+                    onActivated: SessionManager.powerOff()
+                }
+            }
+            Text {
+                width: parent.width
+                visible: SessionManager.lastError.length > 0
+                text: SessionManager.lastError
+                color: Theme.danger
+                wrapMode: Text.WordWrap
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeXs
             }
             Text {
                 width: parent.width

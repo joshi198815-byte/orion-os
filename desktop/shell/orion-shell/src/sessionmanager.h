@@ -27,6 +27,7 @@ public:
     Q_INVOKABLE bool restartShell();
     Q_INVOKABLE bool reboot();
     Q_INVOKABLE bool powerOff();
+    Q_INVOKABLE bool suspend();
 
 signals:
     void sessionEnding(const QString &reason);

@@ -461,6 +461,8 @@ class MatrizDetectaTest(unittest.TestCase):
 # real, setter Q_INVOKABLE con cuerpo en el .cpp, y todo dentro del bloque.
 SYSTEM_H = SHELL / "src" / "systemservices.h"
 SYSTEM_CPP = SHELL / "src" / "systemservices.cpp"
+SESSION_H = SHELL / "src" / "sessionmanager.h"
+SESSION_CPP = SHELL / "src" / "sessionmanager.cpp"
 
 
 @dataclass(frozen=True)
@@ -469,9 +471,13 @@ class ServiceRow:
     anchor: str
     prop: str
     setters: tuple[str, ...]
+    # Quien ejecuta la accion. Las filas de `Settings` no llegan aca: estas
+    # escriben al sistema y pueden repartirse entre dos objetos QML.
+    owner: str = "SystemServices"
+    reader: str = "SystemServices"
 
 
-# Matriz de servicios vigente (P10-P12 del panel).
+# Matriz de servicios vigente (P10-P13 del panel).
 SERVICE_ROWS: tuple[ServiceRow, ...] = (
     ServiceRow("P10 red", "id: networkSection", "networkState", ("setNetworkEnabled",)),
     ServiceRow(
@@ -481,6 +487,15 @@ SERVICE_ROWS: tuple[ServiceRow, ...] = (
         ("adjustAudioVolume", "toggleAudioMute"),
     ),
     ServiceRow("P12 brillo", "id: brightnessSection", "hardwareState", ("setBrightness",)),
+    # M6 energia: el estado sale de `SystemServices.powerState` (logind/sysfs) y
+    # la accion de `SessionManager`, que ya apagaba y reiniciaba el equipo.
+    ServiceRow(
+        "P13 energia",
+        "id: energySection",
+        "powerState",
+        ("suspend", "powerOff"),
+        "SessionManager",
+    ),
 )
 
 
@@ -489,13 +504,21 @@ def check_service_rows(
     header: str,
     cpp: str,
     rows: Sequence[ServiceRow] = SERVICE_ROWS,
+    extra: dict[str, tuple[str, str]] | None = None,
 ) -> list[str]:
-    """Contrato de las filas que escriben al sistema. Lista vacia = cableado real."""
+    """Contrato de las filas que escriben al sistema. Lista vacia = cableado real.
+
+    `header`/`cpp` son siempre los de `SystemServices`, que es quien expone el
+    estado (`Q_PROPERTY`). `extra` trae el backend de las filas cuyo `owner` no
+    es `SystemServices` (hoy `SessionManager`), con su header y su `.cpp`.
+    """
     problems: list[str] = []
     if not rows:
         return ["la matriz de servicios esta vacia: no hay ninguna fila que verificar"]
     properties = read_properties(header)
     slices = row_slices(panel, [row.anchor for row in rows])
+    backends = {"SystemServices": (header, cpp)}
+    backends.update(extra or {})
 
     for row in rows:
         block = slices.get(row.anchor)
@@ -504,18 +527,23 @@ def check_service_rows(
             continue
         if row.prop not in properties:
             problems.append(f"{row.spec}: {row.prop} no es Q_PROPERTY de systemservices.h")
-        if not re.search(rf"SystemServices\.{row.prop}\b", block):
-            problems.append(f"{row.spec}: la fila no lee SystemServices.{row.prop}")
+        if not re.search(rf"{re.escape(row.reader)}\.{row.prop}\b", block):
+            problems.append(f"{row.spec}: la fila no lee {row.reader}.{row.prop}")
         if not row.setters:
             problems.append(f"{row.spec}: fila de servicios sin setter declarado")
+        backend = backends.get(row.owner)
+        if backend is None:
+            problems.append(f"{row.spec}: no hay backend declarado para {row.owner}")
+            continue
+        owner_header, owner_cpp = backend
         for setter in row.setters:
-            if not re.search(rf"SystemServices\.{setter}\s*\(", block):
-                problems.append(f"{row.spec}: la fila no invoca SystemServices.{setter}()")
-            if not re.search(rf"Q_INVOKABLE[^\n]*\b{setter}\s*\(", header):
+            if not re.search(rf"{re.escape(row.owner)}\.{setter}\s*\(", block):
+                problems.append(f"{row.spec}: la fila no invoca {row.owner}.{setter}()")
+            if not re.search(rf"Q_INVOKABLE[^\n]*\b{setter}\s*\(", owner_header):
                 problems.append(f"{row.spec}: {setter} no esta declarado Q_INVOKABLE")
-            if not re.search(rf"\bSystemServices::{setter}\s*\(", cpp):
+            if not re.search(rf"\b{re.escape(row.owner)}::{setter}\s*\(", owner_cpp):
                 problems.append(
-                    f"{row.spec}: {setter} no esta definido en systemservices.cpp"
+                    f"{row.spec}: {setter} no esta definido en el .cpp de {row.owner}"
                 )
 
     for duplicate in _duplicate_anchors(rows):
@@ -528,7 +556,11 @@ class ServiceSectionsTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        missing = [path for path in (PANEL, SYSTEM_H, SYSTEM_CPP) if not path.is_file()]
+        missing = [
+            path
+            for path in (PANEL, SYSTEM_H, SYSTEM_CPP, SESSION_H, SESSION_CPP)
+            if not path.is_file()
+        ]
         if missing:
             raise AssertionError(
                 "faltan archivos del contrato: "
@@ -537,16 +569,17 @@ class ServiceSectionsTest(unittest.TestCase):
         cls.panel = strip_comments_qml(read(PANEL))
         cls.header = read(SYSTEM_H)
         cls.cpp = read(SYSTEM_CPP)
+        cls.session = {"SessionManager": (read(SESSION_H), read(SESSION_CPP))}
 
     def test_el_contrato_de_servicios_esta_cumplido(self) -> None:
-        problems = check_service_rows(self.panel, self.header, self.cpp)
+        problems = check_service_rows(self.panel, self.header, self.cpp, extra=self.session)
         self.assertEqual(
             problems, [], "fallos de la matriz de servicios:\n" + "\n".join(problems)
         )
 
-    def test_las_tres_secciones_estan_en_la_matriz(self) -> None:
+    def test_las_cuatro_secciones_estan_en_la_matriz(self) -> None:
         specs = {row.spec.split()[0] for row in SERVICE_ROWS}
-        self.assertEqual(sorted({"P10", "P11", "P12"} - specs), [])
+        self.assertEqual(sorted({"P10", "P11", "P12", "P13"} - specs), [])
 
     def test_detecta_fila_decorativa(self) -> None:
         """Sin la invocacion del setter, la fila solo muestra: tiene que fallar."""
@@ -570,8 +603,47 @@ class ServiceSectionsTest(unittest.TestCase):
         row = ServiceRow("P11 audio", "id: audioSection", "audioState", ("adjustAudioVolume",))
         problems = check_service_rows(panel, self.header, "", (row,))
         self.assertTrue(
-            any("no esta definido en systemservices.cpp" in problem for problem in problems),
+            any("no esta definido en el .cpp de SystemServices" in problem for problem in problems),
             problems,
+        )
+
+    def test_detecta_accion_de_energia_sin_cuerpo_en_sessionmanager(self) -> None:
+        """P13 apunta a otro backend: borrar `suspend` del .cpp tiene que fallar."""
+        panel = (
+            "Item {\n    Text {\n        id: energySection\n"
+            "        text: SystemServices.powerState.detail\n"
+            "        onClicked: SessionManager.suspend()\n    }\n}\n"
+        )
+        row = ServiceRow(
+            "P13 energia",
+            "id: energySection",
+            "powerState",
+            ("suspend",),
+            "SessionManager",
+        )
+        extra = {"SessionManager": (read(SESSION_H), "")}
+        problems = check_service_rows(panel, self.header, self.cpp, (row,), extra)
+        self.assertTrue(
+            any("suspend no esta definido en el .cpp de SessionManager" in p for p in problems),
+            problems,
+        )
+
+    def test_detecta_energia_que_no_usa_al_session_manager(self) -> None:
+        """Si la fila muestra la bateria pero no ofrece suspender, es decorativa."""
+        panel = (
+            "Item {\n    Text {\n        id: energySection\n"
+            "        text: SystemServices.powerState.detail\n    }\n}\n"
+        )
+        row = ServiceRow(
+            "P13 energia",
+            "id: energySection",
+            "powerState",
+            ("suspend",),
+            "SessionManager",
+        )
+        problems = check_service_rows(panel, self.header, self.cpp, (row,), self.session)
+        self.assertTrue(
+            any("no invoca SessionManager.suspend()" in p for p in problems), problems
         )
 
 
