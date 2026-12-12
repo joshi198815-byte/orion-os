@@ -6,6 +6,10 @@
 # `tools/ci/pendientes.py --ingest`. Si un closer falla o no deja marca de OK, el
 # pendiente queda bloqueado: no hay cierre a mano.
 #
+# Cada closer lista sus scripts separados por espacio; se ejecutan en orden y se
+# corta en el primer fallo. Un .py se corre con $PYTHON y un .sh con bash: no se
+# depende del bit de ejecucion (en este repo hay scripts en git como 100644).
+#
 # Uso (desde WSL, con la imagen base construida):
 #   tools/lab/close-pendientes.sh            # los cinco
 #   tools/lab/close-pendientes.sh p6 p12     # solo esos
@@ -19,9 +23,9 @@ PY="${PYTHON:-python3}"
 DRY_RUN=0
 
 declare -A CLOSER=(
-  [p6]="tools/testing/t4-guest-audio.sh && tools/testing/t4-probe-verify.sh"
+  [p6]="tools/testing/t4-guest-audio.sh tools/testing/t4-probe-verify.sh"
   [p8]="tools/testing/lab-graphical-shot.sh"
-  [p9]="tools/lab/desktop-prove.sh && tools/lab/taskbar-activity.py"
+  [p9]="tools/lab/desktop-prove.sh tools/lab/taskbar-activity.py"
   [p10]="tools/lab/t2-run-journal.sh"
   [p12]="tools/testing/t6-chain.sh"
 )
@@ -62,7 +66,35 @@ preflight() {
   return $faltan
 }
 
+# Ejecuta UN closer respetando su interprete. No se apoya en el bit de ejecucion
+# del archivo: en este repo los .py suelen estar en git como 100644, asi que
+# invocarlos como `./script.py` daria Permission denied.
+run_step() {
+  local step="$1"
+  case "$step" in
+    *.py) "$PY" "$step" ;;
+    *.sh) bash "$step" ;;
+    *) bash -c "$step" ;;
+  esac
+}
+
+# Corre una lista de closers separados por espacio, cortando en el primer fallo.
+run_chain() {
+  local rest="$1" step rc=0
+  for step in $rest; do
+    ( cd "$REPO_ROOT" && run_step "$step" ) || { rc=$?; break; }
+  done
+  return $rc
+}
+
 if ! preflight; then
+  if [ "$DRY_RUN" = "1" ]; then
+    echo "PREFLIGHT=FALLA: el plan de abajo no se puede ejecutar en este host" >&2
+    for id in "${SELECCION[@]}"; do
+      echo "DRY_RUN $id -> docs/evidence/cierre/$id.txt <- ${CLOSER[$id]}"
+    done
+    exit 3
+  fi
   echo "PREFLIGHT=FALLA (no se puede medir sin guest: ver docs/roadmap/CIERRE-PENDIENTES-2026-12-11.md)" >&2
   exit 3
 fi
@@ -79,7 +111,7 @@ for id in "${SELECCION[@]}"; do
     continue
   fi
   # shellcheck disable=SC2086
-  if ( cd "$REPO_ROOT" && bash -lc "$cmd" ) >"$destino" 2>&1; then
+  if run_chain "$cmd" >"$destino" 2>&1; then
     echo "EVIDENCIA $id -> ${destino#$REPO_ROOT/}"
   else
     echo "FALLA $id: el closer devolvio error (ver ${destino#$REPO_ROOT/})" >&2
