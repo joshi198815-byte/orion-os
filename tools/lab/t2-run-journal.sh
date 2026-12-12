@@ -96,11 +96,13 @@ inject() {
     cat >"$MNT/etc/systemd/system/orion-t2-probe.service" <<'UNIT'
 [Unit]
 Description=ORION OS T2 - ventana de sesion grafica (sonda de diagnostico)
-# NO se cuelga de orion-graphical.target: si la sesion queda viva, ese target
-# nunca se alcanza y la sonda no correria justo en el caso que hay que medir.
-# Se ancla a multi-user.target y espera a que la sesion haya arrancado.
-After=multi-user.target
-Wants=multi-user.target
+# Anclaje: la corrida arranca con systemd.unit=orion-graphical.target y ese
+# target NO alcanza multi-user.target, asi que un unit WantedBy=multi-user
+# nunca entra en la transaccion (medido 2026-12-11 04:49Z: cero lineas de
+# orion-t2-probe en el serial y "orion login:" sin sonda). Se cuelga del target
+# que si se activa, con la sesion como precondicion ordenada.
+After=orion-session@orion.service
+Wants=orion-session@orion.service
 
 [Service]
 Type=oneshot
@@ -112,14 +114,13 @@ SuccessExitStatus=0 1
 Nice=10
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=orion-graphical.target
 UNIT
-    mkdir -p "$MNT/etc/systemd/system/multi-user.target.wants"
+    mkdir -p "$MNT/etc/systemd/system/orion-graphical.target.wants"
     ln -sf ../orion-t2-probe.service \
-        "$MNT/etc/systemd/system/multi-user.target.wants/orion-t2-probe.service" \
+        "$MNT/etc/systemd/system/orion-graphical.target.wants/orion-t2-probe.service" \
         || die "enlace del unit"
-    # la sonda anterior vivia colgada del target grafico: se retira el enlace
-    rm -f "$MNT/etc/systemd/system/orion-graphical.target.wants/orion-t2-probe.service"
+    rm -f "$MNT/etc/systemd/system/multi-user.target.wants/orion-t2-probe.service"
     say "   sonda sha=$(sha256sum "$MNT/usr/local/bin/orion-t2-journal.sh" | cut -c1-16)"
     ls -l "$MNT/etc/systemd/system/orion-graphical.target.wants/" | sed 's/^/   /'
     umount "$MNT" 2>/dev/null

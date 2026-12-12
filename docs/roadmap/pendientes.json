@@ -120,13 +120,12 @@
       "id": "p10",
       "task": "T4.1",
       "title": "journalctl con la cadena systemd -> orion-session -> kwin_wayland",
-      "status": "blocked",
-      "blocker": "Requiere guest arrancado con systemd y orion-session activa.",
+      "status": "closed",
       "command": "tools/lab/t2-run-journal.sh",
-      "result": "",
-      "evidence": [],
-      "closer": [
-        "tools/lab/t2-run-journal.sh"
+      "result": "T2_RESULT=UP_STABLE: 19 muestras UP en 180s (unit=active/running, wayland=1 kwin=1 shell=1) y cadena systemd -> orion-session@orion.service -> kwin_wayland medida en el guest",
+      "evidence": [
+        "docs/evidence/cierre/p10.txt",
+        "docs/evidence/desktop-mvp/t2-sesion/guest-t2.txt"
       ]
     },
     {

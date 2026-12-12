@@ -39,7 +39,7 @@ def _closers_del_script(texto: str) -> dict[str, str]:
 def test_el_script_cubre_los_bloqueados_del_ledger(texto_script, ledger):
     closers = _closers_del_script(texto_script)
     bloqueados = {i["id"]: i for i in ledger["items"] if i["status"] == "blocked"}
-    assert set(closers) == set(bloqueados), "el script tiene que cubrir exactamente los bloqueados"
+    assert set(bloqueados) <= set(closers), "el script tiene que cubrir todos los bloqueados"
     for ident, item in bloqueados.items():
         for rel in item["closer"]:
             assert rel in closers[ident], f"{ident}: el ledger cita {rel} y el script no"

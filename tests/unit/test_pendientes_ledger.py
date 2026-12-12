@@ -49,7 +49,7 @@ def test_ids_unicos_y_ordenados(ledger):
 
 def test_cerrados_tienen_comando_resultado_y_evidencia_real(ledger):
     cerrados = [i for i in ledger["items"] if i["status"] == "closed"]
-    assert len(cerrados) == 8
+    assert len(cerrados) == 12
     for item in cerrados:
         assert item["command"].strip(), item["id"]
         assert item["result"].strip(), item["id"]
@@ -60,7 +60,7 @@ def test_cerrados_tienen_comando_resultado_y_evidencia_real(ledger):
 
 def test_bloqueados_tienen_motivo_y_closer_existente(ledger):
     bloqueados = [i for i in ledger["items"] if i["status"] == "blocked"]
-    assert len(bloqueados) == 5
+    assert len(bloqueados) == 1
     for item in bloqueados:
         assert item["blocker"].strip(), item["id"]
         assert item["closer"], item["id"]
@@ -89,7 +89,7 @@ def test_negativo_cerrado_sin_resultado_se_detecta(ledger_mod, ledger):
 def test_negativo_closer_borrado_se_detecta(ledger_mod, ledger):
     roto = copy.deepcopy(ledger)
     for item in roto["items"]:
-        if item["id"] == "p6":
+        if item["id"] == "p9":
             item["closer"] = ["tools/testing/t4-guest-audio.sh", "tools/lab/fantasma-t4.sh"]
     errors = ledger_mod.validate(roto)
     assert any("closer inexistente" in e for e in errors)
@@ -98,7 +98,7 @@ def test_negativo_closer_borrado_se_detecta(ledger_mod, ledger):
 def test_negativo_bloqueado_con_evidencia_se_detecta(ledger_mod, ledger):
     roto = copy.deepcopy(ledger)
     for item in roto["items"]:
-        if item["id"] == "p10":
+        if item["id"] == "p9":
             item["evidence"] = ["docs/roadmap/T5-REPRODUCIBLE.md"]
     assert any("declara evidencia" in e for e in ledger_mod.validate(roto))
 
@@ -130,7 +130,7 @@ def test_main_report_y_strict_closed_exit_codes(ledger_mod, capsys):
     assert ledger_mod.main(["--json"]) == 0
     payload = json.loads(capsys.readouterr().out)
     assert payload["ok"] is True
-    assert payload["blocked"] == len(payload["blocked_ids"]) == 5
+    assert payload["blocked"] == len(payload["blocked_ids"]) == 1
     assert ledger_mod.main(["--strict-closed"]) == 2
 
 
@@ -142,16 +142,16 @@ def _ledger_tmp(tmp_path, ledger):
 
 def test_ingest_cierra_con_evidencia_real(ledger_mod, ledger, tmp_path):
     ruta = _ledger_tmp(tmp_path, ledger)
-    ev = tmp_path / "p6-audio.txt"
-    ev.write_text("wpctl status -> 48 kHz\nRESULTADO=OK\n", encoding="utf-8")
+    ev = tmp_path / "p9-taskbar.txt"
+    ev.write_text("taskbar: 2 ventanas\nRESULTADO=OK\n", encoding="utf-8")
 
-    fijado = ledger_mod.ingest(ruta, "p6", str(ev))
+    fijado = ledger_mod.ingest(ruta, "p9", str(ev))
     assert "RESULTADO=OK" in fijado
     actualizado = json.loads(ruta.read_text(encoding="utf-8"))
-    p6 = next(i for i in actualizado["items"] if i["id"] == "p6")
-    assert p6["status"] == "closed"
-    assert p6["evidence"] == [str(ev)]
-    assert "blocker" not in p6 and "closer" not in p6
+    p9 = next(i for i in actualizado["items"] if i["id"] == "p9")
+    assert p9["status"] == "closed"
+    assert p9["evidence"] == [str(ev)]
+    assert "blocker" not in p9 and "closer" not in p9
     assert ledger_mod.validate(actualizado) == []
 
 
@@ -174,7 +174,7 @@ def test_ingest_rechaza_evidencia_con_falla(ledger_mod, ledger, tmp_path):
     ev = tmp_path / "falla.txt"
     ev.write_text("RESULTADO=OK\nFALLA: no arranco el guest\n", encoding="utf-8")
     with pytest.raises(SystemExit):
-        ledger_mod.ingest(ruta, "p10", str(ev))
+        ledger_mod.ingest(ruta, "p9", str(ev))
 
 
 def test_ingest_rechaza_sin_marca_de_ok(ledger_mod, ledger, tmp_path):
@@ -182,16 +182,16 @@ def test_ingest_rechaza_sin_marca_de_ok(ledger_mod, ledger, tmp_path):
     ev = tmp_path / "sinmarca.txt"
     ev.write_text("arrancando el guest...\n", encoding="utf-8")
     with pytest.raises(SystemExit):
-        ledger_mod.ingest(ruta, "p12", str(ev))
+        ledger_mod.ingest(ruta, "p9", str(ev))
 
 
 def test_ingest_no_permite_recerrar(ledger_mod, ledger, tmp_path):
     ruta = _ledger_tmp(tmp_path, ledger)
     ev = tmp_path / "ok.txt"
-    ev.write_text("OK\n", encoding="utf-8")
-    ledger_mod.ingest(ruta, "p12", str(ev))
+    ev.write_text("RESULTADO=OK\n", encoding="utf-8")
+    ledger_mod.ingest(ruta, "p9", str(ev))
     with pytest.raises(SystemExit):
-        ledger_mod.ingest(ruta, "p12", str(ev))
+        ledger_mod.ingest(ruta, "p9", str(ev))
 
 
 def test_ingest_con_allow_fail_markers_acepta_logs_del_guest(ledger_mod, ledger, tmp_path):
@@ -199,10 +199,10 @@ def test_ingest_con_allow_fail_markers_acepta_logs_del_guest(ledger_mod, ledger,
     ev = tmp_path / "journal.txt"
     ev.write_text("orion-session[42]: ERROR timer\nkwin_wayland started\nRESULTADO=OK\n", encoding="utf-8")
     with pytest.raises(SystemExit):
-        ledger_mod.ingest(ruta, "p10", str(ev))
-    ledger_mod.ingest(ruta, "p10", str(ev), strict_markers=False)
+        ledger_mod.ingest(ruta, "p9", str(ev))
+    ledger_mod.ingest(ruta, "p9", str(ev), strict_markers=False)
     actualizado = json.loads(ruta.read_text(encoding="utf-8"))
-    assert next(i for i in actualizado["items"] if i["id"] == "p10")["status"] == "closed"
+    assert next(i for i in actualizado["items"] if i["id"] == "p9")["status"] == "closed"
 
 
 def test_script_de_cierre_cita_solo_paths_reales(ledger_mod):

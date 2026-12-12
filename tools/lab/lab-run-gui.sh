@@ -139,6 +139,14 @@ done
 case "$SMP" in ''|*[!0-9]*) fail "--smp invalido: ${SMP} (entero positivo)" "$EX_USAGE" ;; esac
 case "$MEM_MB" in ''|*[!0-9]*) fail "--mem invalido: ${MEM_MB} (MiB, entero positivo)" "$EX_USAGE" ;; esac
 case "$STARTUP_GRACE" in ''|*[!0-9]*) fail "ORION_LAB_STARTUP_GRACE invalido: ${STARTUP_GRACE}" "$EX_USAGE" ;; esac
+# El backend de display es error de USO y se valida antes de tocar disco: si se
+# dejaba para despues del checksum de la imagen, un valor invalido hacia correr
+# el sha256sum completo (imagen de varios GiB) antes de rechazarlo — el test de
+# argumentos se colgaba >120s en vez de devolver 2.
+case "$DISPLAY_BACKEND" in
+    auto|gtk|sdl) ;;
+    *) fail "backend de display invalido: ${DISPLAY_BACKEND} (validos: gtk, sdl)" "$EX_USAGE" ;;
+esac
 [ "$SMP" -gt 0 ] || fail "--smp debe ser >= 1 (recibido: ${SMP})" "$EX_USAGE"
 [ "$MEM_MB" -ge 512 ] || fail "--mem debe ser >= 512 MiB (recibido: ${MEM_MB})" "$EX_USAGE"
 

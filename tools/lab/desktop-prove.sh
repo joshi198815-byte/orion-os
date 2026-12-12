@@ -62,7 +62,14 @@ export ORION_CACHE=${ORION_CACHE:-writeback}
 # refrescar el sidecar la segunda corrida muere en BOOT=FAIL — medido
 # 2026-12-11 00:32Z: "la copia no coincide con el sha esperado (ec99714b !=
 # f6fd311c)". El sidecar solo acredita que la copia es la que se stageo.
-bash tools/lab/lab-refresh-image-sha.sh >/dev/null 2>&1 || true
+# El resultado del refresco NO se descarta: antes iba a /dev/null con `|| true`
+# y un rechazo del gate (exit 2) se veia recien como BOOT=FAIL sin causa. Ahora
+# se reporta SIDECAR_REFRESH=OK/FAIL con la linea que lo explica.
+if REFRESH_OUT=$(bash tools/lab/lab-refresh-image-sha.sh 2>&1); then
+  say "SIDECAR_REFRESH=OK $(printf '%s\n' "$REFRESH_OUT" | awk -F= '/^sha_nuevo=/{print $2}')"
+else
+  say "SIDECAR_REFRESH=FAIL $(printf '%s\n' "$REFRESH_OUT" | awk '/^FAIL:/{print; exit}')"
+fi
 bash tools/testing/lab-boot-c.sh || { say "BOOT=FAIL el runner devolvio error"; exit 1; }
 say "runner OK; QMP=$QMP"
 

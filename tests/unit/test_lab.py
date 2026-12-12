@@ -335,6 +335,25 @@ class RunnerArgumentTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
         self.assertIn("backend de display invalido", proc.stderr)
 
+    def test_display_invalido_se_rechaza_antes_de_tocar_la_imagen(self):
+        """El error de uso no puede depender del estado del host.
+
+        Con una imagen inexistente, una validacion tardia fallaria con
+        EX_IMAGE ("no existe la imagen"). El rechazo por argumento tiene que
+        ganarle, sin checksum ni parted de por medio: antes de este fix, el
+        test anterior tardaba >120s porque hasheaba la imagen real antes de
+        rechazar el backend.
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            proc = run_sh(
+                RUNNER,
+                "--display", "vnc",
+                env=self._env(tmp, ORION_LAB_IMAGE=str(Path(tmp) / "no-existe.img")),
+            )
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertIn("backend de display invalido", proc.stderr)
+        self.assertNotIn("no existe la imagen", proc.stderr)
+
     def test_help_devuelve_0(self):
         proc = run_sh(RUNNER, "--help")
         self.assertEqual(proc.returncode, 0, proc.stderr)

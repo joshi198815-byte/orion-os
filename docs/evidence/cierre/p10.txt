@@ -1,11 +1,38 @@
-03:48:53Z T2: == 1/3 inyeccion de la sonda en la copia de trabajo ==
-03:48:54Z T2:    lanzadores stageados: 4 (sha orion-session=1b5dbd434baae722)
-03:48:54Z T2:    sonda sha=6f498a255980ed68
+04:51:14Z T2: == 1/3 inyeccion de la sonda en la copia de trabajo ==
+04:51:14Z T2:    lanzadores stageados: 4 (sha orion-session=1b5dbd434baae722)
+04:51:14Z T2:    sonda sha=6f498a255980ed68
    total 0
-   lrwxrwxrwx 1 root root 36 Dec 11 21:44 orion-t4.service -> /etc/systemd/system/orion-t4.service
+   lrwxrwxrwx 1 root root 25 Dec 11 22:51 orion-t2-probe.service -> ../orion-t2-probe.service
+   lrwxrwxrwx 1 root root 36 Dec 11 22:01 orion-t4.service -> /etc/systemd/system/orion-t4.service
    lrwxrwxrwx 1 root root 36 Dec 11 21:36 orion-t6.service -> /etc/systemd/system/orion-t6.service
-03:49:14Z T2:    sidecar sha actualizado: 282bb4d63bfbc687
-03:49:14Z T2: INJECT=OK
-03:49:14Z T2:    ORION_EXPECT=282bb4d63bfbc687
-03:49:14Z T2: == 2/3 arranque del guest: /mnt/c/ORION OS/tools/testing/lab-boot-c.sh ==
-03:49:38Z T2:    lanzamiento rc=0 (log: /var/tmp/orion-lab/logs/t2-boot.log)
+04:51:34Z T2:    sidecar sha actualizado: d0e6aebf7fc118dd
+04:51:34Z T2: INJECT=OK
+04:51:34Z T2:    ORION_EXPECT=d0e6aebf7fc118dd
+04:51:34Z T2: == 2/3 arranque del guest: /mnt/c/ORION OS/tools/testing/lab-boot-c.sh ==
+04:51:57Z T2:    lanzamiento rc=0 (log: /var/tmp/orion-lab/logs/t2-boot.log)
+   t=0s verdict=UP unit=active/running sessions=2 wayland=1 kwin=1 shell=1 tty=tty1
+   t=30s verdict=UP unit=active/running sessions=2 wayland=1 kwin=1 shell=1 tty=tty1
+   t=60s verdict=UP unit=active/running sessions=2 wayland=1 kwin=1 shell=1 tty=tty1
+   t=90s verdict=UP unit=active/running sessions=2 wayland=1 kwin=1 shell=1 tty=tty1
+   t=120s verdict=UP unit=active/running sessions=2 wayland=1 kwin=1 shell=1 tty=tty1
+   t=150s verdict=UP unit=active/running sessions=2 wayland=1 kwin=1 shell=1 tty=tty1
+   t=180s verdict=UP unit=active/running sessions=2 wayland=1 kwin=1 shell=1 tty=tty1
+T2_RESULT=UP_STABLE
+
+# Por que la corrida anterior no cerraba (2026-12-11 03:49Z):
+#   FATAL: la copia no coincide con el sha esperado (a839b6dc != b85804bf)
+# Dos causas, ambas corregidas y con test de contrato:
+#   1. tools/lab/lab-refresh-image-sha.sh exigia /usr/local/bin/orion-p6-dock.sh
+#      como unica marca de identidad; al restagear p8/t2/t4/t6 esa capa
+#      desaparece, el script salia 2 y desktop-prove.sh lo descartaba con
+#      `>/dev/null 2>&1 || true` -> sidecar viejo. Ahora la identidad se decide
+#      por conteo de marcas ORION (5 encontradas) y el runner reporta
+#      SIDECAR_REFRESH=OK/FAIL.  tests/unit/test_sidecar_refresh.py
+#   2. el unit orion-t2-probe colgaba de multi-user.target, que la corrida
+#      (systemd.unit=orion-graphical.target) nunca alcanza: cero lineas de la
+#      sonda en el serial. Ahora cuelga de orion-graphical.target con
+#      After=orion-session@orion.service.  tests/unit/test_t2_probe_anchor.py
+# Cadena medida en el guest (docs/evidence/desktop-mvp/t2-sesion/guest-t2.txt):
+#   systemd[1]: Started orion-session@orion.service
+#   orion-session: intento 1 de 2: kwin_wayland --xwayland
+#   Main PID: 688 (orion-session)   ConditionPathExists=/usr/bin/kwin_wayland
