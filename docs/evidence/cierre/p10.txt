@@ -1,0 +1,11 @@
+03:48:53Z T2: == 1/3 inyeccion de la sonda en la copia de trabajo ==
+03:48:54Z T2:    lanzadores stageados: 4 (sha orion-session=1b5dbd434baae722)
+03:48:54Z T2:    sonda sha=6f498a255980ed68
+   total 0
+   lrwxrwxrwx 1 root root 36 Dec 11 21:44 orion-t4.service -> /etc/systemd/system/orion-t4.service
+   lrwxrwxrwx 1 root root 36 Dec 11 21:36 orion-t6.service -> /etc/systemd/system/orion-t6.service
+03:49:14Z T2:    sidecar sha actualizado: 282bb4d63bfbc687
+03:49:14Z T2: INJECT=OK
+03:49:14Z T2:    ORION_EXPECT=282bb4d63bfbc687
+03:49:14Z T2: == 2/3 arranque del guest: /mnt/c/ORION OS/tools/testing/lab-boot-c.sh ==
+03:49:38Z T2:    lanzamiento rc=0 (log: /var/tmp/orion-lab/logs/t2-boot.log)

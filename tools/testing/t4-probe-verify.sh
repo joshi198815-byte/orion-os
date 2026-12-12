@@ -38,7 +38,11 @@ if ! timeout 90 mount -o rw,loop,offset=$OFF "$IMG" "$MNT" 2>/tmp/t4-mount.err; 
     timeout 90 mount -o rw,loop,noload,offset=$OFF "$IMG" "$MNT" || { echo "STAGE=FAIL mount"; exit 2; }
 fi
 
-tr -d '\r' < "$REPO/.jarvis/scripts/t4-guest-audio.sh" > "$MNT/usr/local/bin/orion-t4.sh"
+# La sonda es codigo del repo (tools/testing): .jarvis/ es estado local y no
+# viaja en un clon, asi que se prefiere la copia versionada.
+PROBE="$REPO/tools/testing/t4-guest-audio.sh"
+[ -f "$PROBE" ] || PROBE="$REPO/.jarvis/scripts/t4-guest-audio.sh"
+tr -d '\r' < "$PROBE" > "$MNT/usr/local/bin/orion-t4.sh"
 chmod 0755 "$MNT/usr/local/bin/orion-t4.sh"
 cat > "$MNT/etc/systemd/system/orion-t4.service" <<'UNIT'
 [Unit]

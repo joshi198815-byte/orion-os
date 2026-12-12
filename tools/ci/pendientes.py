@@ -35,7 +35,17 @@ def load(path: Path = LEDGER) -> dict:
 
 
 FAIL_MARKERS = re.compile(r"\b(FALLA|FAILED|FAIL|ERROR)\b")
-OK_MARKERS = re.compile(r"\b(RESULTADO=OK|VERDICT=PASS|OK|PASS)\b")
+# Un informe que se autodescribe como fallido no puede cerrar un pendiente aunque
+# traiga un `STAGE=OK` intermedio (caso real: la sonda T4 imprime STAGE=OK y
+# luego T4_VERDICT=REVISAR).
+NEGATIVE_VERDICT_MARKERS = re.compile(
+    r"(?:_VERDICT|VERDICT|RESULTADO)\s*=\s*(REVISAR|FAIL|FALLA|NO|KO|MISSING|DOWN)\b"
+)
+# Marcas de OK FUERTES: el `OK` suelto ya no alcanza, porque cualquier paso
+# intermedio imprime `OK` y el veredicto final puede ser otro.
+OK_MARKERS = re.compile(
+    r"\b(RESULTADO=OK|VERDICT=PASS|_VERDICT=PASS|T4_VERDICT=AUDIO_OK|BUILD_DONE_OK|_ACTIVITY=SI|SELF_TEST_FALLOS=0)\b"
+)
 
 
 def _resolve(rel: str) -> Path:
@@ -141,6 +151,10 @@ def ingest(ledger_path: Path, ident: str, evidence: str, result: str | None = No
     upper = text.upper()
     if strict_markers and FAIL_MARKERS.search(upper):
         raise SystemExit(f"ERROR {ident}: la evidencia contiene un fallo -> {evidence}")
+    if strict_markers and NEGATIVE_VERDICT_MARKERS.search(upper):
+        raise SystemExit(
+            f"ERROR {ident}: la evidencia se declara fallida (veredicto negativo) -> {evidence}"
+        )
     if not OK_MARKERS.search(upper):
         raise SystemExit(f"ERROR {ident}: la evidencia no tiene marca de OK -> {evidence}")
 

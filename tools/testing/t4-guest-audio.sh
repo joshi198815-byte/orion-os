@@ -141,13 +141,18 @@ echo "antes_raw=[$BEFORE]"
 
 # --------------------------------------------------- 3. cambio de volumen real
 sec "3. cambio de volumen por el camino del control (SystemStatus::setVolume)"
-as_orion 15 "SET 42%" wpctl set-volume @DEFAULT_AUDIO_SINK@ 42%
-as_orion 15 "get-volume tras 42%" wpctl get-volume @DEFAULT_AUDIO_SINK@
+# El guest puede venir ya en 42% (default de la imagen). Fijar 42 sobre 42 no
+# cambia nada y el chequeo reportaba VOLUME_CHANGED=NO sin que el control
+# estuviera roto: se elige un objetivo distinto del valor observado.
+TARGET=42
+case "$BEFORE" in *0.42*) TARGET=63 ;; esac
+as_orion 15 "SET $TARGET%" wpctl set-volume @DEFAULT_AUDIO_SINK@ $TARGET%
+as_orion 15 "get-volume tras $TARGET%" wpctl get-volume @DEFAULT_AUDIO_SINK@
 AFTER42="$LAST_OUT"
 as_orion 15 "SET 73%" wpctl set-volume @DEFAULT_AUDIO_SINK@ 73%
 as_orion 15 "get-volume tras 73%" wpctl get-volume @DEFAULT_AUDIO_SINK@
 AFTER73="$LAST_OUT"
-as_orion 15 "SET 42% (restaurar)" wpctl set-volume @DEFAULT_AUDIO_SINK@ 42%
+as_orion 15 "SET $TARGET% (restaurar)" wpctl set-volume @DEFAULT_AUDIO_SINK@ $TARGET%
 as_orion 15 "get-volume tras restaurar" wpctl get-volume @DEFAULT_AUDIO_SINK@
 AFTERREST="$LAST_OUT"
 
@@ -204,6 +209,12 @@ echo "MUTE_RAW_ON=[$MUTED]"
 echo "MUTE_RAW_OFF=[$UNMUTED]"
 echo "MUTE_TOGGLED=$mute_changed"
 echo "AUDIO_FALLBACK_STACK=$FALLBACK"
+# El brillo NO se puede medir en QEMU: no emula /sys/class/backlight (0
+# dispositivos), asi que el veredicto del AUDIO no depende de el y la falta de
+# hardware queda declarada aparte en BRIGHTNESS_VERDICT.
+bright_dev="$(ls /sys/class/backlight 2>/dev/null | wc -l)"
+if [ "$bright_dev" -gt 0 ]; then BRIGHT=HW_PRESENTE; else BRIGHT=NO_HW_EN_VM; fi
+echo "BRIGHTNESS_VERDICT=$BRIGHT"
 verdict=REVISAR
 [ "$vol_changed" = SI ] && [ "$mute_changed" = SI ] && verdict=AUDIO_OK
 echo "T4_VERDICT=$verdict"

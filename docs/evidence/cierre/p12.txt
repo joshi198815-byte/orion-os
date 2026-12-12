@@ -22,3 +22,35 @@
   BOOT_DEST_MATCH=yes
   BOOT_RESULT=PASS
 03:36:40Z t6-chain: == 6. corrida in-guest (sonda T6) ==
+  03:36:40Z t6-probe: == 1. stage ==
+  03:36:56Z t6-probe: == 2. arranque ==
+  03:36:57Z t6-probe: QEMU_ALIVE pid=102967
+  03:36:57Z t6-probe: == 3. esperar la sonda del guest (max 480s) ==
+  03:37:27Z t6-probe:   30s: 0 lineas
+  03:37:57Z t6-probe:   60s: 0 lineas
+  03:38:27Z t6-probe:   90s: 0 lineas
+  03:38:57Z t6-probe:   120s: 9 lineas
+  03:39:27Z t6-probe:   150s: 0 lineas
+  03:39:57Z t6-probe:   180s: 0 lineas
+  03:40:27Z t6-probe:   210s: 0 lineas
+  03:40:43Z t6-probe: informe completo a los 225s
+  03:40:43Z t6-probe: informe_done=1 (serial 61736 B)
+  03:40:43Z t6-probe: == 4. extraer evidencia (debugfs) ==
+  03:40:43Z t6-probe: guest-t6 lines=296 shots=0
+  03:40:43Z t6-probe: == 5. apagar QEMU ==
+  QMP=quit
+  /mnt/c/ORION OS/tools/testing/t6-probe-verify.sh: line 123: 102967 Killed                     setsid nohup qemu-system-x86_64 -name orion-t6 -machine q35,accel=tcg -cpu max -smp 2 -m 3072 -kernel "$RT/vmlinuz" -initrd "$RT/initrd.img" -append "$APPEND" -drive file="$IMG",format=raw,if=none,id=d0,cache=none -device virtio-blk-pci,drive=d0 -nic user,model=virtio-net-pci -device virtio-gpu-pci,edid=on,xres=1280,yres=800 -display none -audiodev none,id=snd0 -device intel-hda -device hda-duplex,audiodev=snd0 -serial file:"$SER" -qmp unix:"$QMP",server=on,wait=off -monitor none -no-reboot < /dev/null > "$QLOG" 2>&1
+  03:41:05Z t6-probe: == 6. resumen ==
+     RULE=PRESENTE /etc/fonts/conf.d/60-orion-inter.conf
+     sans-serif -> Inter-Regular.otf: "Inter" "Regular"
+     FC_MATCH_INTER family=Inter style=Regular file=/usr/share/fonts/opentype/inter/Inter-Regular.otf
+     FC_MATCH_SANS family=Inter style=Regular file=/usr/share/fonts/opentype/inter/Inter-Regular.otf
+     SHELL_QQC_STYLE=(sin proceso; se declara abajo el valor con el que corre la captura)
+     FONT_MISSING_HITS=0
+     FONT_MISSING_ALT_HITS=0
+     SHOT_FILES=30
+     VERDICT_SANS_FAMILY=Inter
+     VERDICT_INTER_FILE=/usr/share/fonts/opentype/inter/Inter-Regular.otf
+     T6_VERDICT=OK
+  T6_PROBE=DONE evidencia=/mnt/c/ORION OS/docs/evidence/desktop-mvp/t6-fuente
+T6_CHAIN=DONE

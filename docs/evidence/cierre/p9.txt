@@ -1,0 +1,6 @@
+03:48:28Z desktop-prove: === DESKTOP PROVE 2026-12-11T21:48:28-06:00 ===
+03:48:28Z desktop-prove: DEPS=OK tools/lab/{desktop-verdict,dock-activity,ppm2png}.py + t1-dock-gate.sh
+03:48:28Z desktop-prove: == 1. detener cualquier QEMU previo ==
+03:48:30Z desktop-prove: == 2. arrancar QEMU (GPU ref / display gtk, ventana visible) ==
+FATAL: la copia no coincide con el sha esperado (a839b6dcf44dfcf99daffa311140fbb3ae424cd269831743b4a6848fbc7cc672 != b85804bfa78f667cc53bd835be040828669454687a62b8ea11dae1f918a21814)
+03:48:53Z desktop-prove: BOOT=FAIL el runner devolvio error

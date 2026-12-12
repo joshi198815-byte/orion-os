@@ -1,5 +1,5 @@
 ORION T4 — audio y brillo reales
-fecha=2026-12-07T22:46:20+00:00 host=orion kernel=7.0.0-14-generic
+fecha=2026-12-12T04:03:04+00:00 host=orion kernel=7.0.0-14-generic
 
 ### 0. binarios y paquetes
 OK   wpctl            /usr/bin/wpctl
@@ -9,7 +9,7 @@ OK   pipewire         /usr/bin/pipewire
 OK   pipewire-pulse   /usr/bin/pipewire-pulse
 OK   wireplumber      /usr/bin/wireplumber
 OK   brightnessctl    /usr/bin/brightnessctl
-MISS orion-shell     
+OK   orion-shell      /usr/bin/orion-shell
 pkg  pipewire-bin       1.6.2-1ubuntu1
 pkg  pipewire-pulse     1.6.2-1ubuntu1
 pkg  wireplumber        0.5.13-1ubuntu1
@@ -25,13 +25,13 @@ grupos_orion=orion adm sudo audio video input render
 grupo_audio_miembros=[orion]
 nodos_dev_snd:
   | total 0
-  | drwxr-xr-x 2 root root       60 Dec  7 22:45 by-path
-  | crw-rw---- 1 root audio 116,  5 Dec  7 22:45 controlC0
-  | crw-rw---- 1 root audio 116,  4 Dec  7 22:45 hwC0D0
-  | crw-rw---- 1 root audio 116,  3 Dec  7 22:45 pcmC0D0c
-  | crw-rw---- 1 root audio 116,  2 Dec  7 22:45 pcmC0D0p
-  | crw-rw---- 1 root audio 116,  1 Dec  7 22:45 seq
-  | crw-rw---- 1 root audio 116, 33 Dec  7 22:45 timer
+  | drwxr-xr-x 2 root root       60 Dec 12 04:02 by-path
+  | crw-rw---- 1 root audio 116,  5 Dec 12 04:02 controlC0
+  | crw-rw---- 1 root audio 116,  4 Dec 12 04:02 hwC0D0
+  | crw-rw---- 1 root audio 116,  3 Dec 12 04:02 pcmC0D0c
+  | crw-rw---- 1 root audio 116,  2 Dec 12 04:02 pcmC0D0p
+  | crw-rw---- 1 root audio 116,  1 Dec 12 04:02 seq
+  | crw-rw---- 1 root audio 116, 33 Dec 12 04:02 timer
 plugin_spa_alsa:
   | total 912
   | -rw-r--r-- 1 root root 933888 Mar 20  2026 libspa-alsa.so
@@ -40,20 +40,19 @@ pkg  libspa-0.2-modules 1.6.2-1ubuntu1
 --- pipewire.log (0 B)
 
 ### 0b. esperar la sesion grafica y su pila de audio (max 120s)
-  socket de PipeWire de la sesion a los 6s
+  socket de PipeWire de la sesion a los 9s
 FALLBACK=no
 ps relevante:
-  root         640 (orion-session)
+  root         684 (orion-session)
 bus=si pipewire_socket=si pulse_socket=si
 
 ### 0c. nodos que publica PipeWire
 wpctl status
   $ wpctl status
   rc=0
-  | PipeWire 'pipewire-0' [1.6.2, orion@orion, cookie:3647786629]
+  | PipeWire 'pipewire-0' [1.6.2, orion@orion, cookie:4188763068]
   |  └─ Clients:
-  |         33. wpctl                               [1.6.2, orion@orion, pid:696]
-  |         34. WirePlumber                         [1.6.2, orion@orion, pid:706]
+  |         33. wpctl                               [1.6.2, orion@orion, pid:762]
   | 
   | Audio
   |  ├─ Devices:
@@ -79,13 +78,13 @@ wpctl status
   | 
   | Settings
   |  └─ Default Configured Devices:
-  ! W 22:46:30.244155             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
-  ! W 22:46:30.248240             mod.rt ../src/modules/module-rt.c:993:do_rtkit_setup: RTKit does not give us MaxRealtimePriority, using 1
-  ! W 22:46:30.263209             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
+  ! W 04:03:22.149573             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
+  ! W 04:03:22.151296             mod.rt ../src/modules/module-rt.c:993:do_rtkit_setup: RTKit does not give us MaxRealtimePriority, using 1
+  ! W 04:03:22.156697             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
 pactl list short sinks
   $ pactl list short sinks
   rc=0
-  | 41	auto_null	PipeWire	float32le 2ch 48000Hz	SUSPENDED
+  | 39	auto_null	PipeWire	float32le 2ch 48000Hz	SUSPENDED
 pactl list short modules
   $ pactl list short modules
   rc=0
@@ -148,18 +147,37 @@ pactl list short modules
   | 536870915	module-stream-restore		
 
 ### 0d. logs de la pila (antes de tocar volumen)
-dir_logs_sesion=/home/orion/.local/state/orion [session.log ]
+dir_logs_sesion=/home/orion/.local/state/orion [kwin.log session.log shell-diag.log shell-stderr.log shell.pid ]
 --- /home/orion/.local/state/orion/pipewire.log (ausente B)
 --- /home/orion/.local/state/orion/wireplumber.log (ausente B)
 --- /home/orion/.local/state/orion/pipewire-pulse.log (ausente B)
 --- marcas de audio en session.log
-  | 2026-12-07T22:46:30Z orion-session: audio de sesion: pila gestionada por el user manager (pipewire.socket activo)
+  | 2026-12-12T03:51:08Z orion-session: audio de sesion: pila gestionada por el user manager (pipewire.socket activo)
+  | 2026-12-12T03:51:09Z orion-session: audio de sesion: pipewire pid=user-manager wireplumber=user-manager pulse=user-manager pactl_socket=si tras 0s
+  | 2026-12-12T03:59:06Z orion-session: audio de sesion: pila gestionada por el user manager (pipewire.socket activo)
+  | 2026-12-12T03:59:06Z orion-session: audio de sesion: pipewire pid=user-manager wireplumber=user-manager pulse=user-manager pactl_socket=si tras 0s
+  | 2026-12-12T04:03:22Z orion-session: audio de sesion: pila gestionada por el user manager (pipewire.socket activo)
+  | 2026-12-12T04:03:22Z orion-session: audio de sesion: pipewire pid=user-manager wireplumber=user-manager pulse=user-manager pactl_socket=si tras 0s
 
 ### 1. sink por defecto
 wpctl inspect @DEFAULT_AUDIO_SINK@
   $ wpctl inspect @DEFAULT_AUDIO_SINK@
+  rc=3
+  ! W 04:03:31.728442             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
+  ! W 04:03:31.733621             mod.rt ../src/modules/module-rt.c:993:do_rtkit_setup: RTKit does not give us MaxRealtimePriority, using 1
+  ! W 04:03:31.761561             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
+  @DEFAULT_AUDIO_SINK@ sin resolver: se toma el primer sink publicado
+  sink_id=[56] sink_name=[alsa_output.pci-0000_00_05.0.analog-stereo]
+wpctl set-default 56
+  $ wpctl set-default 56
+  rc=3
+  ! W 04:03:40.486700             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
+  ! W 04:03:40.491168             mod.rt ../src/modules/module-rt.c:993:do_rtkit_setup: RTKit does not give us MaxRealtimePriority, using 1
+  ! W 04:03:40.505682             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
+wpctl inspect @DEFAULT_AUDIO_SINK@ (tras set-default)
+  $ wpctl inspect @DEFAULT_AUDIO_SINK@
   rc=0
-  | id 48, type PipeWire:Interface:Node
+  | id 53, type PipeWire:Interface:Node
   |     alsa.card = "0"
   |     alsa.card_name = "HDA Intel"
   |     alsa.class = "generic"
@@ -185,7 +203,7 @@ wpctl inspect @DEFAULT_AUDIO_SINK@
   |     audio.channels = "2"
   |     audio.position = "[ FL, FR ]"
   |     card.profile.device = "3"
-  |   * client.id = "38"
+  |   * client.id = "41"
   |     clock.quantum-limit = "8192"
   |     cpu.vm.name = "qemu"
   |     device.api = "alsa"
@@ -207,99 +225,99 @@ wpctl inspect @DEFAULT_AUDIO_SINK@
   |   * node.nick = "Generic Analog"
   |     node.pause-on-idle = "false"
   |   * object.path = "alsa:acp:Intel:3:playback"
-  |   * object.serial = "55"
+  |   * object.serial = "56"
   |     port.group = "playback"
   |   * priority.driver = "1009"
   |   * priority.session = "1009"
-  ! W 22:46:36.841617             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
-  ! W 22:46:36.843008             mod.rt ../src/modules/module-rt.c:993:do_rtkit_setup: RTKit does not give us MaxRealtimePriority, using 1
-  ! W 22:46:36.848299             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
+  ! W 04:03:44.339438             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
+  ! W 04:03:44.349148             mod.rt ../src/modules/module-rt.c:993:do_rtkit_setup: RTKit does not give us MaxRealtimePriority, using 1
+  ! W 04:03:44.358656             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
 DEFAULT_SINK_OK=si
 
 ### 2. sink por defecto ANTES
 wpctl get-volume @DEFAULT_AUDIO_SINK@
   $ wpctl get-volume @DEFAULT_AUDIO_SINK@
   rc=0
-  | Volume: 0.40
-  ! W 22:46:37.479565             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
-  ! W 22:46:37.481341             mod.rt ../src/modules/module-rt.c:993:do_rtkit_setup: RTKit does not give us MaxRealtimePriority, using 1
-  ! W 22:46:37.486191             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
-antes_raw=[Volume: 0.40]
+  | Volume: 0.42
+  ! W 04:03:47.155434             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
+  ! W 04:03:47.156584             mod.rt ../src/modules/module-rt.c:993:do_rtkit_setup: RTKit does not give us MaxRealtimePriority, using 1
+  ! W 04:03:47.186539             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
+antes_raw=[Volume: 0.42]
 
 ### 3. cambio de volumen por el camino del control (SystemStatus::setVolume)
-SET 42%
-  $ wpctl set-volume @DEFAULT_AUDIO_SINK@ 42%
+SET 63%
+  $ wpctl set-volume @DEFAULT_AUDIO_SINK@ 63%
   rc=0
-  ! W 22:46:38.029077             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
-  ! W 22:46:38.030947             mod.rt ../src/modules/module-rt.c:993:do_rtkit_setup: RTKit does not give us MaxRealtimePriority, using 1
-  ! W 22:46:38.036679             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
-get-volume tras 42%
+  ! W 04:03:49.430408             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
+  ! W 04:03:49.434646             mod.rt ../src/modules/module-rt.c:993:do_rtkit_setup: RTKit does not give us MaxRealtimePriority, using 1
+  ! W 04:03:49.442249             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
+get-volume tras 63%
   $ wpctl get-volume @DEFAULT_AUDIO_SINK@
   rc=0
-  | Volume: 0.42
-  ! W 22:46:38.602021             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
-  ! W 22:46:38.603151             mod.rt ../src/modules/module-rt.c:993:do_rtkit_setup: RTKit does not give us MaxRealtimePriority, using 1
-  ! W 22:46:38.608385             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
+  | Volume: 0.63
+  ! W 04:03:52.352108             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
+  ! W 04:03:52.357403             mod.rt ../src/modules/module-rt.c:993:do_rtkit_setup: RTKit does not give us MaxRealtimePriority, using 1
+  ! W 04:03:52.378518             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
 SET 73%
   $ wpctl set-volume @DEFAULT_AUDIO_SINK@ 73%
   rc=0
-  ! W 22:46:39.152586             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
-  ! W 22:46:39.154248             mod.rt ../src/modules/module-rt.c:993:do_rtkit_setup: RTKit does not give us MaxRealtimePriority, using 1
-  ! W 22:46:39.160119             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
+  ! W 04:03:55.167624             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
+  ! W 04:03:55.168686             mod.rt ../src/modules/module-rt.c:993:do_rtkit_setup: RTKit does not give us MaxRealtimePriority, using 1
+  ! W 04:03:55.201443             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
 get-volume tras 73%
   $ wpctl get-volume @DEFAULT_AUDIO_SINK@
   rc=0
   | Volume: 0.73
-  ! W 22:46:39.754126             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
-  ! W 22:46:39.755382             mod.rt ../src/modules/module-rt.c:993:do_rtkit_setup: RTKit does not give us MaxRealtimePriority, using 1
-  ! W 22:46:39.760935             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
-SET 42% (restaurar)
-  $ wpctl set-volume @DEFAULT_AUDIO_SINK@ 42%
+  ! W 04:03:57.052685             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
+  ! W 04:03:57.053728             mod.rt ../src/modules/module-rt.c:993:do_rtkit_setup: RTKit does not give us MaxRealtimePriority, using 1
+  ! W 04:03:57.071418             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
+SET 63% (restaurar)
+  $ wpctl set-volume @DEFAULT_AUDIO_SINK@ 63%
   rc=0
-  ! W 22:46:40.402289             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
-  ! W 22:46:40.403482             mod.rt ../src/modules/module-rt.c:993:do_rtkit_setup: RTKit does not give us MaxRealtimePriority, using 1
-  ! W 22:46:40.409425             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
+  ! W 04:03:59.553489             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
+  ! W 04:03:59.554698             mod.rt ../src/modules/module-rt.c:993:do_rtkit_setup: RTKit does not give us MaxRealtimePriority, using 1
+  ! W 04:03:59.576995             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
 get-volume tras restaurar
   $ wpctl get-volume @DEFAULT_AUDIO_SINK@
   rc=0
-  | Volume: 0.42
-  ! W 22:46:40.971156             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
-  ! W 22:46:40.972324             mod.rt ../src/modules/module-rt.c:993:do_rtkit_setup: RTKit does not give us MaxRealtimePriority, using 1
-  ! W 22:46:40.978405             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
+  | Volume: 0.63
+  ! W 04:04:01.794701             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
+  ! W 04:04:01.795665             mod.rt ../src/modules/module-rt.c:993:do_rtkit_setup: RTKit does not give us MaxRealtimePriority, using 1
+  ! W 04:04:01.820447             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
 
 ### 4. mute por el camino del control (SystemStatus::toggleMute)
 MUTE toggle
   $ wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle
   rc=0
-  ! W 22:46:41.510914             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
-  ! W 22:46:41.512981             mod.rt ../src/modules/module-rt.c:993:do_rtkit_setup: RTKit does not give us MaxRealtimePriority, using 1
-  ! W 22:46:41.518359             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
+  ! W 04:04:04.699435             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
+  ! W 04:04:04.700579             mod.rt ../src/modules/module-rt.c:993:do_rtkit_setup: RTKit does not give us MaxRealtimePriority, using 1
+  ! W 04:04:04.727607             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
 get-volume tras mutear
   $ wpctl get-volume @DEFAULT_AUDIO_SINK@
   rc=0
-  | Volume: 0.42 [MUTED]
-  ! W 22:46:42.127115             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
-  ! W 22:46:42.129051             mod.rt ../src/modules/module-rt.c:993:do_rtkit_setup: RTKit does not give us MaxRealtimePriority, using 1
-  ! W 22:46:42.134378             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
+  | Volume: 0.63 [MUTED]
+  ! W 04:04:07.544447             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
+  ! W 04:04:07.552694             mod.rt ../src/modules/module-rt.c:993:do_rtkit_setup: RTKit does not give us MaxRealtimePriority, using 1
+  ! W 04:04:07.566389             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
 MUTE toggle (volver)
   $ wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle
   rc=0
-  ! W 22:46:42.755216             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
-  ! W 22:46:42.756726             mod.rt ../src/modules/module-rt.c:993:do_rtkit_setup: RTKit does not give us MaxRealtimePriority, using 1
-  ! W 22:46:42.763451             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
+  ! W 04:04:11.021549             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
+  ! W 04:04:11.022594             mod.rt ../src/modules/module-rt.c:993:do_rtkit_setup: RTKit does not give us MaxRealtimePriority, using 1
+  ! W 04:04:11.048943             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
 get-volume tras desmutear
   $ wpctl get-volume @DEFAULT_AUDIO_SINK@
   rc=0
-  | Volume: 0.42
-  ! W 22:46:43.331312             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
-  ! W 22:46:43.333281             mod.rt ../src/modules/module-rt.c:993:do_rtkit_setup: RTKit does not give us MaxRealtimePriority, using 1
-  ! W 22:46:43.338290             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
+  | Volume: 0.63
+  ! W 04:04:14.191044             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
+  ! W 04:04:14.200236             mod.rt ../src/modules/module-rt.c:993:do_rtkit_setup: RTKit does not give us MaxRealtimePriority, using 1
+  ! W 04:04:14.223448             mod.rt ../src/modules/module-rt.c:329:translate_error: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
 
 ### 5. pactl — backend alternativo de SystemStatus::probeAudio
 pactl get-sink-volume @DEFAULT_SINK@
   $ pactl get-sink-volume @DEFAULT_SINK@
   rc=0
-  | Volume: front-left: 27525 /  42% / -22.61 dB,   front-right: 27525 /  42% / -22.61 dB
+  | Volume: front-left: 41288 /  63% / -12.04 dB,   front-right: 41288 /  63% / -12.04 dB
   |         balance 0.00
 pactl get-sink-mute @DEFAULT_SINK@
   $ pactl get-sink-mute @DEFAULT_SINK@
@@ -312,7 +330,7 @@ pactl info
   | Library Protocol Version: 35
   | Server Protocol Version: 35
   | Is Local: yes
-  | Client Index: 77
+  | Client Index: 84
   | Tile Size: 65472
   | User Name: orion
   | Host Name: orion
@@ -322,7 +340,7 @@ pactl info
   | Default Channel Map: front-left,front-right
   | Default Sink: alsa_output.pci-0000_00_05.0.analog-stereo
   | Default Source: alsa_input.pci-0000_00_05.0.analog-stereo
-  | Cookie: d96c:ce85
+  | Cookie: f9ab:73bc
 
 ### 6. brillo: brightnessctl
 sysfs_backlight=[]
@@ -345,19 +363,21 @@ brightnessctl set 40% (camino de SystemStatus::setBrightness)
 BRIGHTNESS_PRESENT=SI
 BRIGHTNESS_BACKLIGHT_DEVICES=0
 BRIGHTNESS_LIST_RC=0 (1 = sin dispositivo de backlight en el guest)
+BRIGHTNESS_UDEV_RULE=/etc/udev/rules.d/90-orion-backlight.rules (2 reglas)
 /proc/acpi/video: ausente
 
 ### 7. veredicto
-VOLUME_BEFORE=[Volume: 0.40]
-VOLUME_AFTER_42=[Volume: 0.42]
+VOLUME_BEFORE=[Volume: 0.42]
+VOLUME_AFTER_42=[Volume: 0.63]
 VOLUME_AFTER_73=[Volume: 0.73]
-VOLUME_RESTORED_42=[Volume: 0.42]
+VOLUME_RESTORED_42=[Volume: 0.63]
 VOLUME_CHANGED=SI
 VOLUME_42_TO_73_CHANGED=SI
 VOLUME_RESTORE_OK=SI
-MUTE_RAW_ON=[Volume: 0.42 [MUTED]]
-MUTE_RAW_OFF=[Volume: 0.42]
+MUTE_RAW_ON=[Volume: 0.63 [MUTED]]
+MUTE_RAW_OFF=[Volume: 0.63]
 MUTE_TOGGLED=SI
 AUDIO_FALLBACK_STACK=no
+BRIGHTNESS_VERDICT=NO_HW_EN_VM
 T4_VERDICT=AUDIO_OK
 T4=DONE

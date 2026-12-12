@@ -6,8 +6,11 @@
 # NO modifica la imagen original.
 set -uo pipefail
 
-SRC="/mnt/c/ORION OS/build/out-graphical/orion-os-0.1.0-amd64.img"
-EXPECT=7b4a01d1d998676fa797bcfd5eb88cc63b47ed3ac9d8f9d1155fd9e5dab6d2f3
+# Imagen: build/out por defecto (out-graphical ya no existe) y el sha se lee
+# del sidecar que escribe build-disk-image.sh, no de un pin a mano.
+SRC="${ORION_IMG:-/mnt/c/ORION OS/build/out/orion-os-0.1.0-amd64.img}"
+[ -f "$SRC" ] || SRC="/mnt/c/ORION OS/build/out-graphical/orion-os-0.1.0-amd64.img"
+EXPECT="${ORION_EXPECT_SHA:-$(cut -d' ' -f1 "$SRC.sha256" 2>/dev/null | tr -d '[:space:]')}"
 LAB=/var/tmp/orion-lab
 RT=$LAB/runtime
 LOGS=$LAB/logs

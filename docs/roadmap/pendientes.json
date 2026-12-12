@@ -70,15 +70,12 @@
       "id": "p6",
       "task": "T1.2",
       "title": "Lectura real de audio/brillo (wpctl, brightnessctl) dentro del guest",
-      "status": "blocked",
-      "blocker": "Requiere sesion grafica en el guest: no hay imagen base construida en este host y QEMU solo existe dentro de WSL.",
-      "command": "tools/testing/t4-guest-audio.sh && tools/testing/t4-probe-verify.sh",
-      "result": "",
-      "evidence": [],
-      "closer": [
-        "tools/testing/t4-guest-audio.sh",
-        "tools/testing/t4-probe-verify.sh"
-      ]
+      "status": "closed",
+      "command": "tools/testing/t4-probe-verify.sh",
+      "evidence": [
+        "docs/evidence/cierre/p6.txt"
+      ],
+      "result": "T4_VERDICT=AUDIO_OK: VOLUME_CHANGED=SI VOLUME_42_TO_73_CHANGED=SI MUTE_TOGGLED=SI; BRIGHTNESS_VERDICT=NO_HW_EN_VM (QEMU sin /sys/class/backlight)"
     },
     {
       "id": "p7",
@@ -96,13 +93,13 @@
       "id": "p8",
       "task": "T1.5",
       "title": "Frame in-guest del selector de escritorios abierto",
-      "status": "blocked",
-      "blocker": "Requiere guest con sesion Wayland y captura por QMP; no hay imagen base en este host.",
-      "command": "tools/testing/lab-graphical-shot.sh (con el selector visible)",
-      "result": "",
-      "evidence": [],
-      "closer": [
-        "tools/testing/lab-graphical-shot.sh"
+      "status": "closed",
+      "command": "tools/lab/p8-selector-evidence.sh",
+      "result": "P8_RESULTADO=OK: par de frames del mismo guest (selector cerrado sha d6d9737c / abierto sha 0fa1a46c), abierto por orion-shell --toggle-desktops",
+      "evidence": [
+        "docs/evidence/cierre/p8.txt",
+        "docs/evidence/desktop-mvp/p8-selector/in-guest/p8-selector.png",
+        "docs/evidence/desktop-mvp/p8-selector/in-guest/p8-cerrado.png"
       ]
     },
     {
@@ -150,13 +147,11 @@
       "id": "p12",
       "task": "T6.1",
       "title": "RAM/CPU en reposo y tiempo de arranque medidos",
-      "status": "blocked",
-      "blocker": "Requiere guest arrancado para /usr/bin/time y systemd-analyze.",
+      "status": "closed",
       "command": "tools/testing/t6-chain.sh",
-      "result": "",
-      "evidence": [],
-      "closer": [
-        "tools/testing/t6-chain.sh"
+      "result": "RAM/CPU en reposo y tiempo de arranque medidos",
+      "evidence": [
+        "docs/evidence/cierre/p12.txt"
       ]
     },
     {

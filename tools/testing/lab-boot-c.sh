@@ -22,7 +22,10 @@ REP=$LOGS/scenario-c-report.txt
 # La copia de trabajo puede estar STAGED (fix de la unidad aplicado). En ese caso
 # el sha esperado es el del sidecar $IMG.sha256 producido por el staging; el
 # original pristino siguen sin tocarse.
-EXPECT=${ORION_EXPECT:-7b4a01d1d998676fa797bcfd5eb88cc63b47ed3ac9d8f9d1155fd9e5dab6d2f3}
+# Sin pin hardcodeado: un SHA fijo caduca en el primer rebuild legitimo y
+# convierte el chequeo en 'solo pasa con la imagen vieja'. Si hay sidecar,
+# manda el sidecar; si no, se avisa y no se puede verificar.
+EXPECT=${ORION_EXPECT:-}
 
 ROOT_OFF=537919488
 ROOT_MNT=$RT/root

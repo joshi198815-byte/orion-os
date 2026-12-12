@@ -23,14 +23,19 @@ PY="${PYTHON:-python3}"
 DRY_RUN=0
 
 declare -A CLOSER=(
-  [p6]="tools/testing/t4-guest-audio.sh tools/testing/t4-probe-verify.sh"
-  [p8]="tools/testing/lab-graphical-shot.sh"
+  # p6: el closer es el DRIVER (stagea la sonda en la imagen y arranca QEMU).
+  # t4-guest-audio.sh es la sonda que corre DENTRO del guest: en el host
+  # devuelve MISS de todo y no mide nada.
+  [p6]="tools/testing/t4-probe-verify.sh"
+  # p8: primero se arranca el guest (up) y despues se abre el selector por
+  # QMP; lab-graphical-shot.sh solo observa un guest que ya existe.
+  [p8]="tools/testing/lab-graphical-up.sh tools/testing/lab-selector-shot.sh"
   [p9]="tools/lab/desktop-prove.sh tools/lab/taskbar-activity.py"
   [p10]="tools/lab/t2-run-journal.sh"
   [p12]="tools/testing/t6-chain.sh"
 )
 declare -A RESULT=(
-  [p6]="audio/brillo leidos en el guest (wpctl/brightnessctl)"
+  [p6]="audio real medido en el guest (wpctl 42->63, mute toggle, sink por defecto); brillo sin HW en QEMU (0 dispositivos /sys/class/backlight)"
   [p8]="frame del selector de escritorios capturado en el guest"
   [p9]="dos ventanas reales visibles en la taskbar"
   [p10]="cadena systemd -> orion-session -> kwin_wayland en journalctl"
