@@ -164,6 +164,27 @@ E: Failed to fetch http://archive.ubuntu.com/ubuntu/dists/resolute/main/binary-a
 E: mmdebstrap failed to run
 ```
 
+**Re-medición posterior (misma fecha, más tarde): la causa 1 ya no se sostiene.**
+`resolute` **sí** está publicado hoy en `archive.ubuntu.com`; los índices que el
+build pide devuelven 200:
+
+```
+dists/resolute/Release                          200
+dists/resolute/main/binary-amd64/Packages.gz    200
+dists/resolute/main/binary-amd64/Packages.xz    200
+dists/resolute/universe/binary-amd64/Packages.gz 200
+dists/resolute-updates/Release                  200
+dists/resolute-security/Release                 200
+```
+
+El 404 del log era un espejo del pool sin la suite todavía, no una suite
+inexistente. Lo que realmente faltaba era el **rootfs base**: `t6-chain.sh` y el
+resto de los closers operan sobre `/var/tmp/orion-lab/rootfs`
+(`tools/testing/t6-chain.sh:17`) y ese árbol no existía, así que el primer
+`install` fallaba con `No such file or directory`. La causa 2 (`fchmod` en drvfs)
+sí es real y por eso el build se corre con `ORION_WORK=/var/tmp/orion-lab` sobre
+ext4.
+
 1. **`resolute` no está publicado en el mirror.** `build-base-image.sh` hereda la
    suite del host (`ORION_SUITE` en `:22`, `:80`, `:118-120`); WSL Ubuntu 26.04 se
    identifica como `resolute` y `archive.ubuntu.com/dists/resolute/main/` da

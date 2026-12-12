@@ -74,6 +74,7 @@ mmdebstrap \
   --components="${ORION_COMPONENTS}" \
   --include="${include}" \
   --aptopt='Acquire::By-Hash "yes";' \
+  --aptopt='Acquire::Retries "3";' \
   --aptopt='Acquire::CompressionTypes::Order { "gz"; "xz"; };' \
   --aptopt='APT::Install-Recommends "false"' \
   --aptopt='APT::Install-Suggests "false"' \

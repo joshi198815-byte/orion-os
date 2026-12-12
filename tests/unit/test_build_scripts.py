@@ -153,6 +153,12 @@ class BuildContractTest(unittest.TestCase):
         ):
             self.assertIn(token, body, f"common.sh no define {token}")
 
+    def test_mmdebstrap_reintenta_los_indices(self):
+        """Un espejo del pool sin la suite da 404 puntual: apt debe reintentar."""
+        body = read(BUILD_DIR / "build-base-image.sh")
+        self.assertIn('Acquire::Retries "3";', body)
+        self.assertIn('Acquire::By-Hash "yes";', body)
+
     def test_version_read_from_canonical_file(self):
         version = (REPO_ROOT / "VERSION").read_text(encoding="utf-8").strip()
         self.assertRegex(version, r"^\d+\.\d+\.\d+$")
