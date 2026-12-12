@@ -140,7 +140,7 @@ fc-match sans-serif (con 60-orion-inter.conf) -> Inter /usr/share/fonts/opentype
 para cerrarlo:
 
 ```
-tools/lab/lab-graphical-shot.sh   # arranca el guest
+tools/testing/lab-graphical-shot.sh   # arranca el guest
 # dentro del guest:
 fc-list | grep -i inter | head
 fc-match sans-serif
@@ -156,12 +156,33 @@ como hechos.
 
 | Pendiente | Qué falta exactamente | Comando que lo cierra |
 |---|---|---|
-| p6 T1.2 | lectura real de audio/brillo (`wpctl`, `brightnessctl`) en el guest | `tools/lab/t4-guest-audio.sh` + `tools/lab/t4-probe-verify.sh` |
+| p6 T1.2 | lectura real de audio/brillo (`wpctl`, `brightnessctl`) en el guest | `tools/testing/t4-guest-audio.sh` + `tools/testing/t4-probe-verify.sh` |
 | p8 T1.5 | frame del selector de escritorios abierto | `tools/testing/lab-graphical-shot.sh` con el selector visible |
 | p9 T1.1 | captura con 2 ventanas reales en la taskbar | `tools/lab/desktop-prove.sh` (2 clientes) + `tools/lab/taskbar-activity.py` |
 | p10 T4.1 | `journalctl` con la cadena systemd → orion-session → kwin_wayland | `tools/lab/t2-run-journal.sh` |
-| p12 T6.1 | RAM/CPU en reposo y tiempo de arranque | `tools/lab/t6-chain.sh` con `/usr/bin/time` y `systemd-analyze` |
+| p12 T6.1 | RAM/CPU en reposo y tiempo de arranque | `tools/testing/t6-chain.sh` con `/usr/bin/time` y `systemd-analyze` |
 
-Los scripts existen y están en el repo; lo que falta es la corrida y el pegado de
-la salida literal en `docs/evidence/`. Cerrar estos cinco sin esa salida sería
-inventar evidencia, que es exactamente lo que el repo prohíbe.
+Los scripts existen y están en el repo (`tools/testing/`, no `tools/lab/`: el
+validador marca como FALLA cualquier path citado que no exista). Lo que falta es
+la corrida y el pegado de la salida literal en `docs/evidence/`. Cerrar estos
+cinco sin esa salida sería inventar evidencia, que es exactamente lo que el repo
+prohíbe.
+
+## El ledger ya es verificable por máquina
+
+Los 13 pendientes viven en `docs/roadmap/pendientes.json` y los valida
+`tools/ci/pendientes.py`: un item `closed` sin comando, sin resultado literal o
+con evidencia que no existe en el árbol hace fallar el chequeo; un item `blocked`
+sin `blocker` o con un `closer` que ya no existe también. Contrato:
+`tests/unit/test_pendientes_ledger.py` (21 casos, incluidos los negativos y los
+del `--ingest`, que se niega a cerrar con evidencia inexistente, vacía, con
+`FALLA` o sin marca de OK).
+
+```
+python tools/ci/pendientes.py
+PENDIENTES=13 CERRADOS=8 BLOQUEADOS=5
+RESULTADO=OK
+```
+
+`--strict-closed` devuelve exit 2 mientras quede algo bloqueado, así que un CI no
+puede declarar la lista terminada por accidente.

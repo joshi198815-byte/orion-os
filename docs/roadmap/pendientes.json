@@ -1,0 +1,177 @@
+{
+  "schema": 1,
+  "generated": "2026-12-11",
+  "objective": "Los 13 pendientes del ledger P4 / Configuracion (p1..p13)",
+  "validator": "tools/ci/pendientes.py",
+  "items": [
+    {
+      "id": "p1",
+      "task": "T2.1",
+      "title": "Piso de densidad del escritorio 1920x1080",
+      "status": "closed",
+      "command": "python tools/graphical/visual-diff.py --resolutions",
+      "result": "EDGE_TARGET=0.0581 RESULTADO=OK (1920x1080 bordes=0.0581)",
+      "evidence": [
+        "tools/graphical/visual-diff.py",
+        "docs/roadmap/T2.1-DIFF-VISUAL-2026-12-11.md",
+        "docs/evidence/desktop-mvp/menu-orion/02-menu-orion-orion-overlay.png"
+      ]
+    },
+    {
+      "id": "p2",
+      "task": "T2.2",
+      "title": "Instrumento de recortes (radio/borde/sombra) con autotest",
+      "status": "closed",
+      "command": "python tools/graphical/widget-diff.py --self-test && python -m pytest tests/unit/test_widget_diff.py -q",
+      "result": "SELF_TEST_FALLOS=0 / 9 passed",
+      "evidence": [
+        "tools/graphical/widget-diff.py",
+        "tests/unit/test_widget_diff.py",
+        "docs/roadmap/T2.2-RADIOS-Y-ELEVACION.md"
+      ]
+    },
+    {
+      "id": "p3",
+      "task": "T2.2",
+      "title": "Correccion de radios y tokens de elevacion sin literales",
+      "status": "closed",
+      "command": "python -m pytest tests/unit/test_theme_elevation.py -q",
+      "result": "9 passed",
+      "evidence": [
+        "tests/unit/test_theme_elevation.py",
+        "docs/roadmap/T2.2-RADIOS-Y-ELEVACION.md"
+      ]
+    },
+    {
+      "id": "p4",
+      "task": "T2.5",
+      "title": "Widget ORION con backend real (8 consultas, sin texto inventado)",
+      "status": "closed",
+      "command": "python -m pytest tests/unit/test_orion_widget.py -q",
+      "result": "7 passed",
+      "evidence": [
+        "desktop/shell/orion-shell/OrionPanel.qml",
+        "tests/unit/test_orion_widget.py"
+      ]
+    },
+    {
+      "id": "p5",
+      "task": "T1.3",
+      "title": "Fuente Inter empaquetada y resuelta por fontconfig",
+      "status": "closed",
+      "command": "python -m pytest tests/unit/test_design_system.py -q",
+      "result": "16 passed; fc-match sans-serif -> Inter (evidencia WSL2 26.04)",
+      "evidence": [
+        "docs/evidence/desktop-mvp/font-inter/fc-match.txt",
+        "tests/unit/test_design_system.py"
+      ]
+    },
+    {
+      "id": "p6",
+      "task": "T1.2",
+      "title": "Lectura real de audio/brillo (wpctl, brightnessctl) dentro del guest",
+      "status": "blocked",
+      "blocker": "Requiere sesion grafica en el guest: no hay imagen base construida en este host y QEMU solo existe dentro de WSL.",
+      "command": "tools/testing/t4-guest-audio.sh && tools/testing/t4-probe-verify.sh",
+      "result": "",
+      "evidence": [],
+      "closer": [
+        "tools/testing/t4-guest-audio.sh",
+        "tools/testing/t4-probe-verify.sh"
+      ]
+    },
+    {
+      "id": "p7",
+      "task": "T1.4",
+      "title": "Escalado a 1024x768 sin recorte",
+      "status": "closed",
+      "command": "python tools/graphical/visual-diff.py --resolutions",
+      "result": "ESCALADO bordes 1024x768/1920x1080 = 1.640 RESULTADO=OK",
+      "evidence": [
+        "docs/evidence/desktop-mvp/1024x768/frame-bands.txt",
+        "docs/roadmap/T2.1-DIFF-VISUAL-2026-12-11.md"
+      ]
+    },
+    {
+      "id": "p8",
+      "task": "T1.5",
+      "title": "Frame in-guest del selector de escritorios abierto",
+      "status": "blocked",
+      "blocker": "Requiere guest con sesion Wayland y captura por QMP; no hay imagen base en este host.",
+      "command": "tools/testing/lab-graphical-shot.sh (con el selector visible)",
+      "result": "",
+      "evidence": [],
+      "closer": [
+        "tools/testing/lab-graphical-shot.sh"
+      ]
+    },
+    {
+      "id": "p9",
+      "task": "T1.1",
+      "title": "Captura con 2 ventanas reales en la taskbar",
+      "status": "blocked",
+      "blocker": "Requiere dos clientes Wayland reales corriendo en el guest.",
+      "command": "tools/lab/desktop-prove.sh (2 clientes) && tools/lab/taskbar-activity.py",
+      "result": "",
+      "evidence": [],
+      "closer": [
+        "tools/lab/desktop-prove.sh",
+        "tools/lab/taskbar-activity.py"
+      ]
+    },
+    {
+      "id": "p10",
+      "task": "T4.1",
+      "title": "journalctl con la cadena systemd -> orion-session -> kwin_wayland",
+      "status": "blocked",
+      "blocker": "Requiere guest arrancado con systemd y orion-session activa.",
+      "command": "tools/lab/t2-run-journal.sh",
+      "result": "",
+      "evidence": [],
+      "closer": [
+        "tools/lab/t2-run-journal.sh"
+      ]
+    },
+    {
+      "id": "p11",
+      "task": "T5.1/T5.2",
+      "title": "Manifiesto reproducible + verificacion del instalador",
+      "status": "closed",
+      "command": "python tools/release/reproducible-manifest.py && python tools/release/reproducible-manifest.py --verify-installer",
+      "result": "ARCHIVOS=410 REPRODUCIBLE=True INSTALADOR=OK",
+      "evidence": [
+        "docs/evidence/release/manifest.txt",
+        "tools/release/reproducible-manifest.py",
+        "tests/unit/test_reproducible_manifest.py",
+        "docs/roadmap/T5-REPRODUCIBLE.md"
+      ]
+    },
+    {
+      "id": "p12",
+      "task": "T6.1",
+      "title": "RAM/CPU en reposo y tiempo de arranque medidos",
+      "status": "blocked",
+      "blocker": "Requiere guest arrancado para /usr/bin/time y systemd-analyze.",
+      "command": "tools/testing/t6-chain.sh",
+      "result": "",
+      "evidence": [],
+      "closer": [
+        "tools/testing/t6-chain.sh"
+      ]
+    },
+    {
+      "id": "p13",
+      "task": "Docs",
+      "title": "Docs de hito con estado real y sin heredar DESKTOP-MVP-STATUS.md",
+      "status": "closed",
+      "command": "python tools/ci/pendientes.py --report",
+      "result": "ledger de 13 items validado (8 cerrados, 5 bloqueados con closer existente)",
+      "evidence": [
+        "docs/roadmap/CIERRE-PENDIENTES-2026-12-11.md",
+        "docs/roadmap/T2.2-RADIOS-Y-ELEVACION.md",
+        "docs/roadmap/T5-REPRODUCIBLE.md",
+        "docs/roadmap/pendientes.json"
+      ]
+    }
+  ]
+}
