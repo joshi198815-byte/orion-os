@@ -146,13 +146,76 @@ fc-list | grep -i inter | head
 fc-match sans-serif
 ```
 
-## Bloqueados por el host (no hay guest Linux)
+## Bloqueados por el host: el rebuild se intentó y falló por dos causas medidas
 
-`qemu-system-x86_64` **sí existe**, pero dentro de WSL
-(`wsl -e which qemu-system-x86_64` → `/usr/bin/qemu-system-x86_64`), y no hay
-imagen base construida en este host (`tools/lab/*.img` no existe). Los pendientes
-que exigen sesión gráfica real no se pueden medir acá, y no se van a reportar
-como hechos.
+`qemu-system-x86_64`, `mmdebstrap`, `mkfs.ext4` y `sudo` sin contraseña **sí existen**
+en WSL2 Ubuntu 26.04 (`/usr/bin/qemu-system-x86_64`, `/usr/sbin/mmdebstrap`,
+`sudo -n true` → exit 0). No falta herramienta: lo que falla es la construcción de
+la imagen, y esta es la salida literal de `.jarvis/build-base.log`:
+
+```
+Err:2 http://archive.ubuntu.com/ubuntu resolute/main amd64 Packages
+  Could not change permissions for temporary file
+  /mnt/c/ORION OS/build/work/rootfs/var/lib/apt/lists/partial/
+  archive.ubuntu.com_ubuntu_dists_resolute_main_binary-amd64_Packages.C1rKBx
+  - fchmod (1: Operation not permitted)
+  404  Not Found [IP: 91.189.90.12 80]
+E: Failed to fetch http://archive.ubuntu.com/ubuntu/dists/resolute/main/binary-amd64/Packages  404  Not Found
+E: mmdebstrap failed to run
+```
+
+1. **`resolute` no está publicado en el mirror.** `build-base-image.sh` hereda la
+   suite del host (`ORION_SUITE` en `:22`, `:80`, `:118-120`); WSL Ubuntu 26.04 se
+   identifica como `resolute` y `archive.ubuntu.com/dists/resolute/main/` da
+   **404**. No es un error de sintaxis del script: la suite del guest no coincide
+   con la que publica el mirror.
+2. **`/mnt/c` (drvfs/NTFS) no soporta `fchmod`.** mmdebstrap materializa el rootfs
+   en `build/work/rootfs` dentro del repo; sobre drvfs el `chmod` de los
+   temporales de apt falla con `Operation not permitted`, así que aun con una
+   suite válida el rootfs no se puede crear ahí.
+
+Ninguna se arregla con un cambio en el shell ni en los closers, y forzar una suite
+o los permisos produciría una imagen que no corresponde a la release. Camino
+correcto:
+
+```bash
+# 1) filesystem ext4 (no /mnt/c) y una suite publicada:
+wsl -e bash -lc "cp -a '/mnt/c/ORION OS' ~/orion-build && cd ~/orion-build && \
+  ORION_SUITE=noble ORION_WITH_GRAPHICAL=1 sudo -n bash tools/build/build-base-image.sh"
+# 2) re-stage para el laboratorio:
+cp ~/orion-build/build/out/orion-os-*.img tools/lab/orion-os-test.img
+# 3) cerrar los cinco:
+tools/lab/close-pendientes.sh && python tools/ci/pendientes.py --strict-closed
+```
+
+### Por qué no se cierra con la imagen existente
+
+`build/out/orion-os-0.1.0-amd64.img` (2 149 580 800 bytes, **2026-12-10 08:28**)
+existe y el preflight ya la detecta, pero es anterior a `ebd3590`, `d3e0f44`,
+`ba7d393`, `f58dd76`, `e078ec7` (cierre P4), a las filas P16–P22 del panel y a los
+fondos de 5.1. Usarla para p8/p9 sería evidencia de un shell que ya no es el del
+repo, y su arranque ya se midió el 2026-12-10 con `VERDICT=NO_SESSION`. Sí sirve
+para p10 (journal) y p12 (métricas), que no dependen de la UI.
+
+### Bug real corregido en el preflight
+
+Buscaba la imagen solo en `tools/lab/` y reportaba `imagen=NO` con la imagen
+presente en `build/out/`. Ahora mira los dos sitios:
+
+```
+wsl -e bash tools/lab/close-pendientes.sh --dry-run
+PREFLIGHT qemu=/usr/bin/qemu-system-x86_64 ovmf=/usr/share/ovmf/OVMF.fd \
+  imagen=/mnt/c/ORION OS/build/out/orion-os-0.1.0-amd64.img
+PREFLIGHT=OK
+DRY_RUN p6  p8  p9  p10  p12   (cada uno escribe su salida en docs/evidence/cierre/)
+FALLOS=0
+```
+
+Los cinco `.txt` de evidencia **no se versionan a mano**: los produce
+`close-pendientes.sh` al correr cada closer, y `--ingest` se niega a cerrar si el
+archivo no existe o no trae marca de OK (ver el README del directorio).
+
+### Lo que falta por pendiente
 
 | Pendiente | Qué falta exactamente | Comando que lo cierra |
 |---|---|---|

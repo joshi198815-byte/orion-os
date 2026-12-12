@@ -56,8 +56,12 @@ preflight() {
     [ -f "$cand" ] && ovmf="$cand" && break
   done
   [ -n "$ovmf" ] || { echo "FALTA firmware OVMF" >&2; faltan=1; }
+  # La imagen puede estar en tools/lab (re-stage para pruebas) o en build/out
+  # (salida del build real). Buscar solo en tools/lab reportaba "sin imagen"
+  # con la imagen presente en build/out: dos sitios, un solo criterio.
   local imagenes
-  imagenes="$(find "$REPO_ROOT/tools/lab" -maxdepth 2 -name '*.img' -print -quit 2>/dev/null)"
+  imagenes="$(find "$REPO_ROOT/tools/lab" "$REPO_ROOT/build/out" -maxdepth 2 \
+      -name 'orion-os-*.img' -print -quit 2>/dev/null)"
   if [ -z "$imagenes" ]; then
     echo "FALTA imagen base del guest (tools/build/build-base-image.sh)" >&2
     faltan=1
