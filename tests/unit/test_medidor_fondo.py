@@ -112,5 +112,31 @@ class SinDependenciasTest(unittest.TestCase):
         self.assertIn("png-to-p6", src)
 
 
+class EscritorioPublicadoTest(unittest.TestCase):
+    """Gate de FASE 0: la evidencia publicada tiene que estar compuesta.
+
+    El frame del 2026-12-13 17:42Z es el primero con el wallpaper visible:
+    `lum=0.0602`, banda central `color=15.0`. Antes de la corrección del
+    repintado, el mismo guest daba `FONDO=NO` (degradado plano).
+    """
+
+    EV = ROOT / "docs" / "evidence" / "desktop-mvp" / "escritorio" / "in-guest" / "escritorio.png"
+
+    def test_el_escritorio_publicado_esta_compuesto(self):
+        if not self.EV.is_file():
+            self.skipTest(f"sin evidencia publicada ({self.EV.relative_to(ROOT)})")
+        rc, salida = _correr(self.EV)
+        self.assertIn("UI=SI", salida, salida)
+        self.assertIn("FONDO=SI", salida, salida)
+        self.assertIn("COMPUESTO=SI", salida, salida)
+        self.assertEqual(rc, 0, salida)
+
+    def test_el_escritorio_publicado_pesa_como_un_escritorio(self):
+        # Un frame vacío de 1280x800 pesa 3-20 KB; con wallpaper, >150 KB.
+        if not self.EV.is_file():
+            self.skipTest("sin evidencia publicada")
+        self.assertGreater(self.EV.stat().st_size, 150_000)
+
+
 if __name__ == "__main__":
     unittest.main()

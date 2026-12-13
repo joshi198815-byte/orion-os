@@ -65,7 +65,34 @@ número del v1):
 
 ## 5. Fases, reordenadas por dependencia real
 
-### FASE 0 — Desbloqueo visual (bloquea FASE 2)
+### FASE 0 — Desbloqueo visual (bloquea FASE 2) — **CERRADA el 2026-12-13**
+
+**Resultado medido** (`docs/evidence/desktop-mvp/escritorio/in-guest/escritorio.png`,
+17:42Z): el escritorio se ve completo —wallpaper espacial con estrellas, barra
+superior con hora, dock con 4 chips y notificación de sesión.
+
+```
+FRAME=1280x800 lum=0.0602 color=12.8 bordes=0.0172
+CENTRAL lum=0.0634 color=15.0 pixeles=368640
+UI=SI  FONDO=SI  COMPUESTO=SI        (frame de 244666 B)
+```
+
+Cadena de hallazgos que lo destrabaron, cada uno con su medición:
+
+| Paso | Hallazgo | Evidencia |
+|---|---|---|
+| 1 | La VT **era** la correcta (`tty1`); no era un problema de conmutación | `VT_PROBE active=tty1 wayland=si kwin=tty1 shell=tty1` |
+| 2 | `grim` no aplica a KWin (habla `wlr-screencopy`, de wlroots) | 19 intentos fallidos; `CAPTURA-IN-GUEST.md` |
+| 3 | El medidor daba falso positivo: la barra salvaba el promedio del frame | banda central + veredicto `UI`/`FONDO` separado |
+| 4 | **Causa raíz**: el `Image` pasa por `status=2 size=0x0` (Loading) y KWin compone ese buffer vacío; al llegar a `Ready` no se pedía otro frame | `wallpaper ... status=2 size=0x0` → `status=1 size=1920x1080` |
+| 5 | **Fix**: `desktopWindow.requestUpdate()` + `wallpaperImage.update()` en `onStatusChanged` al quedar `Ready` | `fondo: pedir frame nuevo cuando el Image queda Ready` |
+
+Contrato de regresión: `tests/unit/test_fondo_repintado.py` (7 casos, incluye que
+no queden Items inexistentes como el `wallpaperHost` de una edición a medias) y
+`tests/unit/test_medidor_fondo.py::EscritorioPublicadoTest` (la evidencia
+publicada debe medir `COMPUESTO=SI` y pesar más de 150 KB).
+
+**FASE 2 desbloqueada**: ya se puede medir paridad visual sobre algo que se pinta.
 
 **Estado medido al 2026-12-13:** el compositor **sí expone** el escritorio; el
 problema es el capturador. En `shell-stderr.log` del guest la misma ventana pasa
@@ -75,12 +102,26 @@ causa**: habla `wlr-screencopy`, que es de wlroots y KWin no implementa
 
 | ID | Tarea | Verificación |
 |---|---|---|
-| T0.1 | **Confirmar la VT gráfica antes de capturar** (`fgconsole` en el guest + `screendump` sólo si es la VT del compositor) | un frame con `measure-frame.py` → `COMPUESTO=SI` |
-| T0.2 | Si `screendump` no alcanza: `org.kde.KWin.ScreenShot2` por `qdbus`/`busctl` (el portal como alternativa; `grim` **no aplica**) | mismo criterio: `COMPUESTO=SI` sobre el PNG del guest |
-| T0.3 | Con captura fiable, verificar que el escritorio se ve: wallpaper + barra + dock | `lum > 0.02`, `color > 5`, `TASKBAR_CHIPS >= 1` |
-| T0.4 | Re-baseline: `pytest` completo + C++ + `validate_repo.py` con los números de esta fecha | los tres comandos del gate en verde |
+| T0.1 | ~~Confirmar la VT gráfica~~ **HECHO**: la sonda reportó `VT_PROBE active=tty1 wayland=si kwin=tty1 shell=tty1`. La VT era la correcta y el frame seguía sin fondo | `docs/evidence/desktop-mvp/escritorio/in-guest/vt-probe.txt` |
+| T0.2 | ~~`grim`~~ **DESCARTADO**: habla `wlr-screencopy`, de wlroots; KWin no lo implementa (19 intentos fallidos) | `docs/development/CAPTURA-IN-GUEST.md` |
+| T0.3 | **Medir con banda central para no confundir UI con fondo** | **HECHO**: `measure-frame.py` da `UI`/`FONDO` por separado. sway `FONDO=SI` (central color 15.0), guest `FONDO=NO` (7.0) |
+| T0.4 | **Pedir frame nuevo cuando el `Image` queda Ready** (la imagen pasa por `status=2 size=0x0` y el compositor compone ese buffer vacío) | **HECHO**: `desktopWindow.requestUpdate()` + `wallpaperImage.update()` en `onStatusChanged` |
+| T0.5 | Confirmar en el guest con la imagen reconstruida | **HECHO**: frame de 244666 B, `TASKBAR_CHIPS=4`, `CENTRAL color=15.0`, `FONDO=SI` |
+| T0.6 | Re-baseline | **HECHO**: suite en verde (ver §2) y frame publicado con `COMPUESTO=SI` |
 
-Si T0.2 no se puede cerrar, el plan **no** avanza a FASE 2: se sigue midiendo ahí.
+**FASE 0 CERRADA el 2026-12-13 17:42Z.** Evidencia:
+`docs/evidence/desktop-mvp/escritorio/in-guest/escritorio.png` — wallpaper espacial,
+marca "ORION OS · GUIDED BY INTELLIGENCE", barra superior con hora, dock con iconos.
+
+```
+FRAME=1280x800 lum=0.0602 color=12.8 bordes=0.0172
+CENTRAL lum=0.0634 color=15.0 pixeles=368640
+UI=SI  FONDO=SI  COMPUESTO=SI
+```
+
+**FASE 2 queda desbloqueada.** El gate de FASE 0 lo verifica
+`tests/unit/test_medidor_fondo.py::EscritorioPublicadoTest`: si la evidencia
+publicada deja de estar compuesta, el test falla.
 
 ### FASE 1 — Cierre funcional (estado real, no heredado)
 
@@ -96,7 +137,12 @@ contra.
 | T1.5 | Selector de escritorios abierto in-guest | **cerrado**: par de frames, shas distintos |
 | T1.6 | Persistencia del Dock | **cerrado**: C++ con segunda instancia, `FALLOS=0` |
 
-### FASE 2 — Paridad visual (depende de FASE 0)
+### FASE 2 — Paridad visual (DESBLOQUEADA el 2026-12-13)
+
+El frame in-guest ya muestra el wallpaper, así que medir desvíos de color tiene
+sentido. Base de comparación: `docs/evidence/desktop-mvp/escritorio/in-guest/escritorio.png`
+(`CENTRAL lum=0.0634 color=15.0`) contra `real arquitectura/*.png`
+(referencias: `colorfulness` 55–70, `bordes` 0.13–0.29).
 
 | ID | Tarea | Verificación |
 |---|---|---|

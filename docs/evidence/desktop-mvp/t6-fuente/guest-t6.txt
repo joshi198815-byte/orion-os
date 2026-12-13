@@ -1,4 +1,4 @@
-T6_START=2026-12-13T16:44:11Z
+T6_START=2026-12-13T17:36:25Z
 HOSTNAME=orion
 KERNEL=7.0.0-14-generic
 
@@ -32,262 +32,27 @@ SHELL_QQC_STYLE=(sin proceso; se declara abajo el valor con el que corre la capt
 ESTILOS_DISPONIBLES=Basic Fusion Imagine Material Universal designer impl 
 
 == 5. journal: fuente faltante / errores de tipografia ==
-JOURNAL_LINES=873
+JOURNAL_LINES=866
 FONT_MISSING_HITS=0
 FONT_MISSING_ALT_HITS=0
 QML_WARN_HITS=0
 --- lineas con 'font' (max 12) ---
-Dec 13 16:43:24 orion systemd[1]: Starting console-setup.service - Set console font and keymap...
-Dec 13 16:43:25 orion systemd[1]: Finished console-setup.service - Set console font and keymap.
+Dec 13 17:35:37 orion systemd[1]: Starting console-setup.service - Set console font and keymap...
+Dec 13 17:35:39 orion systemd[1]: Finished console-setup.service - Set console font and keymap.
 --- lineas de la sesion ORION ---
-Dec 13 16:43:09 orion systemd[1]: Created slice system-orion\x2dsession.slice - Slice /system/orion-session.
-Dec 13 16:43:15 orion udevadm[267]: systemd-udev-settle.service is deprecated. Please fix orion-hardware.service, orion-session@orion.service not to pull it in.
-Dec 13 16:44:18 orion systemd[1]: Started orion-session@orion.service - ORION OS graphical session (Wayland + KWin).
+Dec 13 17:35:21 orion systemd[1]: Created slice system-orion\x2dsession.slice - Slice /system/orion-session.
+Dec 13 17:35:27 orion udevadm[269]: systemd-udev-settle.service is deprecated. Please fix orion-hardware.service, orion-session@orion.service not to pull it in.
+Dec 13 17:36:33 orion systemd[1]: Started orion-session@orion.service - ORION OS graphical session (Wayland + KWin).
 
 == 6. captura del escritorio con la tipografia aplicada ==
 SHOT_USER=orion
 orion-shell: ventanas: no hay bus de sesion
 orion-shell: canal de control en /home/orion/orion-shell
 orion-shell: assets source=instalado root=/usr/share/orion/assets wallpaper=/usr/share/orion/assets/wallpapers/ORION_OS_Wallpaper_Base.svg resolved=1
-orion-shell: ventanas: el transporte D-Bus no pudo suscribirse
-qml: orion-shell: wallpaper source=file:///usr/share/orion/assets/wallpapers/ORION_OS_Wallpaper_1920x1080.jpg status=2 size=0x0
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-orion fallback-geom: pide=270x1+530+799 real=270x1+530+799
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-orion fallback-geom: pide=800x56+0+744 real=800x56+0+744
-orion fallback-geom: pide=800x28+0+0 real=800x28+0+0
-qml: ORION_TASKBAR qml tag=ready total=0 available=false backend=kwin-scripting lastError=el transporte D-Bus no pudo suscribirse
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-qrc:/qt/qml/Orion/Shell/SettingsPanel.qml:360:17: Unable to assign [undefined] to int
-qrc:/qt/qml/Orion/Shell/SettingsPanel.qml:395:17: Unable to assign [undefined] to int
-qrc:/qt/qml/Orion/Shell/SettingsPanel.qml:441:17: Unable to assign [undefined] to int
-qrc:/qt/qml/Orion/Shell/SettingsPanel.qml:491:17: Unable to assign [undefined] to int
-qrc:/qt/qml/Orion/Shell/SettingsPanel.qml:553:17: Unable to assign [undefined] to int
-qrc:/qt/qml/Orion/Shell/SettingsPanel.qml:599:17: Unable to assign [undefined] to int
-qrc:/qt/qml/Orion/Shell/SettingsPanel.qml:639:17: Unable to assign [undefined] to int
-qrc:/qt/qml/Orion/Shell/SettingsPanel.qml:643:17: Unable to assign [undefined] to bool
-qrc:/qt/qml/Orion/Shell/SettingsPanel.qml:651:21: Unable to assign [undefined] to bool
-qrc:/qt/qml/Orion/Shell/SettingsPanel.qml:666:17: Unable to assign [undefined] to int
-qrc:/qt/qml/Orion/Shell/SettingsPanel.qml:678:17: Unable to assign [undefined] to int
-qrc:/qt/qml/Orion/Shell/SettingsPanel.qml:690:17: Unable to assign [undefined] to int
-qrc:/qt/qml/Orion/Shell/SettingsPanel.qml:717:21: Unable to assign [undefined] to int
-qrc:/qt/qml/Orion/Shell/SettingsPanel.qml:778:17: Unable to assign [undefined] to int
-orion-shell: tras cargar QML: 6 ventana(s) de nivel superior
-orion-shell:   win=0x55875b39a680 tipo=1 visible=1 expuesta=0 geo=800x800+0+0 pantalla= titulo=ORION Desktop
-orion-shell:   win=0x55875b3a02e0 tipo=1 visible=1 expuesta=0 geo=800x28+0+0 pantalla= titulo=ORION Top Bar
-orion-shell:   win=0x55875b3e7f20 tipo=1 visible=1 expuesta=0 geo=800x56+0+744 pantalla= titulo=ORION Dock
-orion-shell:   win=0x55875b40bf50 tipo=1 visible=0 expuesta=0 geo=800x800+0+0 pantalla= titulo=ORION Overlay
-orion-shell:   win=0x55875b58b5c0 tipo=1 visible=0 expuesta=0 geo=270x1+530+799 pantalla= titulo=ORION Toast
-orion-shell:   win=0x55875b595c90 tipo=1 visible=0 expuesta=0 geo=800x800+0+0 pantalla= titulo=ORION Lock Screen
-orion-shell:   pantalla primaria= geo=800x800 dpr=1.00
-orion-shell: modo captura en /var/log/orion-t6-shots
-This plugin does not support lower()
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-This plugin does not support raise()
-orion fallback-geom: pide=800x28+0+0 real=800x28+0+0
-This plugin does not support raise()
-orion fallback-geom: pide=800x56+0+744 real=800x56+0+744
-This plugin does not support lower()
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-This plugin does not support raise()
-orion fallback-geom: pide=270x1+530+799 real=270x1+530+799
-This plugin does not support lower()
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-This plugin does not support lower()
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-qml: orion-shell: desktop background visible=true geo=800x800
-qml: orion-shell: wallpaper source=file:///usr/share/orion/assets/wallpapers/ORION_OS_Wallpaper_1920x1080.jpg status=1 size=1920x1080
-This plugin does not support lower()
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-This plugin does not support raise()
-orion fallback-geom: pide=270x1+530+799 real=270x1+530+799
-This plugin does not support lower()
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-This plugin does not support raise()
-orion fallback-geom: pide=800x56+0+744 real=800x56+0+744
-This plugin does not support raise()
-orion fallback-geom: pide=800x28+0+0 real=800x28+0+0
-This plugin does not support lower()
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-This plugin does not support lower()
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-This plugin does not support raise()
-orion fallback-geom: pide=270x1+530+799 real=270x1+530+799
-This plugin does not support lower()
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-This plugin does not support raise()
-orion fallback-geom: pide=800x56+0+744 real=800x56+0+744
-This plugin does not support raise()
-orion fallback-geom: pide=800x28+0+0 real=800x28+0+0
-This plugin does not support lower()
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-This plugin does not support lower()
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-This plugin does not support raise()
-orion fallback-geom: pide=800x28+0+0 real=800x28+0+0
-This plugin does not support raise()
-orion fallback-geom: pide=800x56+0+744 real=800x56+0+744
-This plugin does not support lower()
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-This plugin does not support raise()
-orion fallback-geom: pide=270x1+530+799 real=270x1+530+799
-This plugin does not support lower()
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-This plugin does not support lower()
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-This plugin does not support lower()
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-This plugin does not support raise()
-orion fallback-geom: pide=800x28+0+0 real=800x28+0+0
-This plugin does not support raise()
-orion fallback-geom: pide=800x56+0+744 real=800x56+0+744
-This plugin does not support lower()
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-This plugin does not support raise()
-orion fallback-geom: pide=270x1+530+799 real=270x1+530+799
-This plugin does not support lower()
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-This plugin does not support lower()
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-This plugin does not support lower()
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-This plugin does not support raise()
-orion fallback-geom: pide=270x1+530+799 real=270x1+530+799
-This plugin does not support lower()
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-This plugin does not support raise()
-orion fallback-geom: pide=800x56+0+744 real=800x56+0+744
-This plugin does not support raise()
-orion fallback-geom: pide=800x28+0+0 real=800x28+0+0
-This plugin does not support lower()
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-This plugin does not support lower()
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-This plugin does not support raise()
-orion fallback-geom: pide=800x28+0+0 real=800x28+0+0
-This plugin does not support raise()
-orion fallback-geom: pide=800x56+0+744 real=800x56+0+744
-This plugin does not support lower()
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-This plugin does not support raise()
-orion fallback-geom: pide=270x1+530+799 real=270x1+530+799
-This plugin does not support lower()
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-This plugin does not support lower()
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-orion-shell: captura /var/log/orion-t6-shots/01-escritorio-orion-desktop.png 800x800 guardada=1
-orion-shell: captura /var/log/orion-t6-shots/01-escritorio-orion-top-bar.png 800x28 guardada=1
-orion-shell: captura /var/log/orion-t6-shots/01-escritorio-orion-dock.png 800x56 guardada=1
-qml: orion-shell: syncOverlay wanted=true visible=false settings=false
-This plugin does not support lower()
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-This plugin does not support lower()
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-orion-shell: a los 3s: 6 ventana(s) de nivel superior
-orion-shell:   win=0x55875b39a680 tipo=1 visible=1 expuesta=1 geo=800x800+0+0 pantalla= titulo=ORION Desktop
-orion-shell:   win=0x55875b3a02e0 tipo=1 visible=1 expuesta=1 geo=800x28+0+0 pantalla= titulo=ORION Top Bar
-orion-shell:   win=0x55875b3e7f20 tipo=1 visible=1 expuesta=1 geo=800x56+0+744 pantalla= titulo=ORION Dock
-orion-shell:   win=0x55875b40bf50 tipo=1 visible=1 expuesta=1 geo=800x800+0+0 pantalla= titulo=ORION Overlay
-orion-shell:   win=0x55875b58b5c0 tipo=1 visible=0 expuesta=0 geo=270x1+530+799 pantalla= titulo=ORION Toast
-orion-shell:   win=0x55875b595c90 tipo=1 visible=0 expuesta=0 geo=800x800+0+0 pantalla= titulo=ORION Lock Screen
-orion-shell:   pantalla primaria= geo=800x800 dpr=1.00
-orion-shell: captura /var/log/orion-t6-shots/02-menu-orion-orion-desktop.png 800x800 guardada=1
-orion-shell: captura /var/log/orion-t6-shots/02-menu-orion-orion-top-bar.png 800x28 guardada=1
-orion-shell: captura /var/log/orion-t6-shots/02-menu-orion-orion-dock.png 800x56 guardada=1
-orion-shell: captura /var/log/orion-t6-shots/02-menu-orion-orion-overlay.png 800x800 guardada=1
-qml: orion-shell: syncOverlay wanted=false visible=true settings=false
-qml: orion-shell: syncOverlay wanted=true visible=false settings=false
-This plugin does not support lower()
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-orion-shell: captura /var/log/orion-t6-shots/03-controles-rapidos-orion-desktop.png 800x800 guardada=1
-orion-shell: captura /var/log/orion-t6-shots/03-controles-rapidos-orion-top-bar.png 800x28 guardada=1
-orion-shell: captura /var/log/orion-t6-shots/03-controles-rapidos-orion-dock.png 800x56 guardada=1
-orion-shell: captura /var/log/orion-t6-shots/03-controles-rapidos-orion-overlay.png 800x800 guardada=1
-qml: orion-shell: syncOverlay wanted=false visible=true settings=false
-qml: orion-shell: syncOverlay wanted=true visible=false settings=false
-This plugin does not support lower()
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-This plugin does not support lower()
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-orion-shell: captura /var/log/orion-t6-shots/04-menu-sesion-orion-desktop.png 800x800 guardada=1
-orion-shell: captura /var/log/orion-t6-shots/04-menu-sesion-orion-top-bar.png 800x28 guardada=1
-orion-shell: captura /var/log/orion-t6-shots/04-menu-sesion-orion-dock.png 800x56 guardada=1
-orion-shell: captura /var/log/orion-t6-shots/04-menu-sesion-orion-overlay.png 800x800 guardada=1
-qml: orion-shell: syncOverlay wanted=false visible=true settings=false
-qml: orion-shell: syncOverlay wanted=true visible=false settings=false
-This plugin does not support lower()
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-This plugin does not support lower()
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-orion-shell: captura /var/log/orion-t6-shots/05-escritorios-orion-desktop.png 800x800 guardada=1
-orion-shell: captura /var/log/orion-t6-shots/05-escritorios-orion-top-bar.png 800x28 guardada=1
-orion-shell: captura /var/log/orion-t6-shots/05-escritorios-orion-dock.png 800x56 guardada=1
-orion-shell: captura /var/log/orion-t6-shots/05-escritorios-orion-overlay.png 800x800 guardada=1
-orion-shell: captura: escritorio siguiente ok=0 estado=sin compositor
-This plugin does not support lower()
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-This plugin does not support lower()
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-This plugin does not support lower()
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-qml: orion-shell: syncOverlay wanted=false visible=true settings=false
-qml: orion-shell: syncOverlay wanted=true visible=false settings=true
-This plugin does not support lower()
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-orion-shell: captura /var/log/orion-t6-shots/07-configuracion-orion-desktop.png 800x800 guardada=1
-orion-shell: captura /var/log/orion-t6-shots/07-configuracion-orion-top-bar.png 800x28 guardada=1
-orion-shell: captura /var/log/orion-t6-shots/07-configuracion-orion-dock.png 800x56 guardada=1
-orion-shell: captura /var/log/orion-t6-shots/07-configuracion-orion-overlay.png 800x800 guardada=1
-qml: orion-shell: syncOverlay wanted=false visible=true settings=false
-orion-shell: captura: app real=konsole
-This plugin does not support lower()
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-This plugin does not support lower()
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-orion-shell: captura /var/log/orion-t6-shots/08-dock-ventana-real-orion-desktop.png 800x800 guardada=1
-orion-shell: captura /var/log/orion-t6-shots/08-dock-ventana-real-orion-top-bar.png 800x28 guardada=1
-orion-shell: captura /var/log/orion-t6-shots/08-dock-ventana-real-orion-dock.png 800x56 guardada=1
-orion-shell: captura-pantalla /var/log/orion-t6-shots/08-dock-ventana-real-pantalla.png 800x800 guardada=1
-orion-shell: captura /var/log/orion-t6-shots/06-escritorio-siguiente-orion-desktop.png 800x800 guardada=1
-orion-shell: captura /var/log/orion-t6-shots/06-escritorio-siguiente-orion-top-bar.png 800x28 guardada=1
-orion-shell: captura /var/log/orion-t6-shots/06-escritorio-siguiente-orion-dock.png 800x56 guardada=1
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-orion fallback-geom: pide=800x800+0+0 real=800x800+0+0
-SHOT_EXIT=0
-SHOT_FILES=30
-total 1700
--rw-r--r-- 1 orion orion 160822 Dec 13 16:44 01-escritorio-orion-desktop.png
--rw-r--r-- 1 orion orion   2278 Dec 13 16:44 01-escritorio-orion-dock.png
--rw-r--r-- 1 orion orion   3195 Dec 13 16:44 01-escritorio-orion-top-bar.png
--rw-r--r-- 1 orion orion 160822 Dec 13 16:44 02-menu-orion-orion-desktop.png
--rw-r--r-- 1 orion orion   2278 Dec 13 16:44 02-menu-orion-orion-dock.png
--rw-r--r-- 1 orion orion  67360 Dec 13 16:44 02-menu-orion-orion-overlay.png
--rw-r--r-- 1 orion orion   3562 Dec 13 16:44 02-menu-orion-orion-top-bar.png
--rw-r--r-- 1 orion orion 160822 Dec 13 16:44 03-controles-rapidos-orion-desktop.png
--rw-r--r-- 1 orion orion   2278 Dec 13 16:44 03-controles-rapidos-orion-dock.png
--rw-r--r-- 1 orion orion  37146 Dec 13 16:44 03-controles-rapidos-orion-overlay.png
--rw-r--r-- 1 orion orion   3562 Dec 13 16:44 03-controles-rapidos-orion-top-bar.png
--rw-r--r-- 1 orion orion 160822 Dec 13 16:44 04-menu-sesion-orion-desktop.png
--rw-r--r-- 1 orion orion   2278 Dec 13 16:44 04-menu-sesion-orion-dock.png
--rw-r--r-- 1 orion orion  23897 Dec 13 16:44 04-menu-sesion-orion-overlay.png
--rw-r--r-- 1 orion orion   3562 Dec 13 16:44 04-menu-sesion-orion-top-bar.png
--rw-r--r-- 1 orion orion 160822 Dec 13 16:44 05-escritorios-orion-desktop.png
--rw-r--r-- 1 orion orion   2278 Dec 13 16:44 05-escritorios-orion-dock.png
--rw-r--r-- 1 orion orion  17716 Dec 13 16:44 05-escritorios-orion-overlay.png
--rw-r--r-- 1 orion orion   5451 Dec 13 16:44 05-escritorios-orion-top-bar.png
--rw-r--r-- 1 orion orion 160822 Dec 13 16:45 06-escritorio-siguiente-orion-desktop.png
--rw-r--r-- 1 orion orion   2278 Dec 13 16:45 06-escritorio-siguiente-orion-dock.png
--rw-r--r-- 1 orion orion   5451 Dec 13 16:45 06-escritorio-siguiente-orion-top-bar.png
--rw-r--r-- 1 orion orion 160822 Dec 13 16:45 07-configuracion-orion-desktop.png
--rw-r--r-- 1 orion orion   2278 Dec 13 16:45 07-configuracion-orion-dock.png
--rw-r--r-- 1 orion orion  57610 Dec 13 16:45 07-configuracion-orion-overlay.png
--rw-r--r-- 1 orion orion   5451 Dec 13 16:45 07-configuracion-orion-top-bar.png
--rw-r--r-- 1 orion orion 160822 Dec 13 16:45 08-dock-ventana-real-orion-desktop.png
--rw-r--r-- 1 orion orion   2278 Dec 13 16:45 08-dock-ventana-real-orion-dock.png
--rw-r--r-- 1 orion orion   5451 Dec 13 16:45 08-dock-ventana-real-orion-top-bar.png
--rw-r--r-- 1 orion orion 130139 Dec 13 16:45 08-dock-ventana-real-pantalla.png
+Segmentation fault
+SHOT_EXIT=139
+SHOT_FILES=0
+total 0
 
 == 7. fuentes que el render realmente uso (fc-match desde el usuario de sesion) ==
 Inter-Regular.otf: "Inter" "Regular"
@@ -298,7 +63,3 @@ VERDICT_SANS_FAMILY=Inter
 VERDICT_INTER_FILE=/usr/share/fonts/opentype/inter/Inter-Regular.otf
 T6_VERDICT=OK
 T6=DONE
-This plugin does not support propagateSizeHints()
-This plugin does not support propagateSizeHints()
-This plugin does not support propagateSizeHints()
-Program to run not set.
