@@ -40,7 +40,44 @@ Un frame sin composición pesa ~5 KB y mide `lum≈0.0006`; este pesa **225 KB**
 fondo, `AssetPaths` y el CRLF del mapa. Este documento cierra **la última pieza**:
 el negro no viene del shell.
 
-## Lo que queda por hacer (uno solo)
+## Segunda medición: `Backend=Software` NO era la causa (descartado con evidencia)
+
+Hipótesis probada: el scene graph GL de KWin (LLVMpipe bajo QEMU) no entrega la
+capa `Background` al scanout. Se aplicó `Backend=Software` a la copia de
+laboratorio con `tools/lab/apply-kwinrc-and-shot.sh` (~3 min, sin rebuild) y se
+capturó:
+
+```
+KWINRC:   Backend aplicado: Backend=Software
+DSHOT:    intento 4: 5629 B chips=1 barra=40px
+DSHOT_RESULTADO=OK
+```
+
+El frame resultante **sigue negro**: Dock con sus 3 iconos, sin wallpaper y sin
+barra superior. O sea, el renderer **no** era la causa.
+
+**Consecuencia aplicada**: el `kwinrc` del repo vuelve a `Backend=OpenGL`. Cambiar
+un default sin mejora medida sólo agrega riesgo; la prueba queda documentada junto
+a la clave para que nadie la repita.
+
+### Lo que queda vivo (dos hipótesis, ninguna es el renderer)
+
+1. KWin no lleva la capa `background` de wlr-layer-shell al scanout.
+2. `ORION Desktop` se mapea antes de que KWin cree el output y se descarta.
+
+Para las dos, el aislador descarta el shell en 15 s:
+
+```bash
+bash tools/lab/check-composicion-sway.sh   # COMPUESTO=SI => el shell no es
+```
+
+### Herramienta nueva de esta vuelta
+
+`tools/lab/apply-kwinrc-and-shot.sh` — aplica el `kwinrc` del repo a la **copia**
+de laboratorio (nunca a `build/out`), desmonta siempre, normaliza CRLF y refresca
+el sidecar sha antes de arrancar. Permite probar cambios de compositor en ~3 min
+en vez de 13.
+
 
 Decidir y aplicar **una** de estas dos, en `kwinrc`/KWin:
 
