@@ -64,9 +64,12 @@ class RunnerDeCapturaTest(unittest.TestCase):
         self.assertRegex(self.src, r'COMPUESTO" != si')
 
     def test_limpia_el_drop_in_de_las_pruebas_de_capa(self):
-        # Un ORION_DESKTOP_LAYER viejo hace medir otra configuración.
+        # Un ORION_DESKTOP_LAYER viejo hace medir otra configuración. El runner
+        # acepta una capa como argumento: con `default` borra el drop-in, con una
+        # capa explícita lo escribe (así se responde "¿KWin ignora Bottom?").
         self.assertIn("layer.conf", self.src)
-        self.assertRegex(self.src, r"rm -f .*layer\.conf")
+        self.assertRegex(self.src, r'rm -f "\$CONF"')
+        self.assertIn("ORION_DESKTOP_LAYER", self.src)
 
     def test_reporta_expuesta_del_log_del_shell(self):
         self.assertIn("expuesta=1", self.src)

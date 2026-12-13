@@ -39,9 +39,27 @@ mountpoint -q "$M" && umount "$M"
 mkdir -p "$M"
 mount -o loop,rw,offset=537919488 "$IMG" "$M" || die "no se pudo montar"
 
-# Volver al default compilado: las pruebas de capa dejaban ORION_DESKTOP_LAYER
-# en un drop-in y eso confunde la medición de la VT.
-rm -f "$M/etc/systemd/system/orion-session@orion.service.d/layer.conf"
+# Capa del escritorio: por defecto se borra el drop-in (queda el default
+# compilado, LayerBottom). Con un argumento se prueba esa capa explícitamente,
+# que es como se responde "¿KWin ignora Bottom?" sin reconstruir la imagen.
+LAYER=${1:-default}
+CONF="$M/etc/systemd/system/orion-session@orion.service.d/layer.conf"
+install -d "$(dirname "$CONF")"
+case "$LAYER" in
+    default)
+        rm -f "$CONF"
+        say "   capa: default compilado (LayerBottom)"
+        ;;
+    bottom|top|background)
+        printf '[Service]\nEnvironment=ORION_DESKTOP_LAYER=%s\n' "$LAYER" >"$CONF"
+        say "   capa: ORION_DESKTOP_LAYER=$LAYER"
+        ;;
+    *)
+        say "uso: $0 [default|bottom|top|background]"
+        umount "$M" 2>/dev/null
+        exit 64
+        ;;
+esac
 
 cat >"$M/usr/local/bin/orion-vt-probe.sh" <<'GUEST'
 #!/usr/bin/env bash

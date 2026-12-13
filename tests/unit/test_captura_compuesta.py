@@ -90,8 +90,12 @@ class RunnerDeCapasTest(unittest.TestCase):
         self.assertIn("ORION_DESKTOP_LAYER", self.src)
 
     def test_juzga_por_el_log_del_shell(self):
-        # `expuesta=` se lee del log real, no de una impresión de pantalla.
-        self.assertRegex(self.src, r"titulo=ORION Desktop.*expuesta=1")
+        # El veredicto pasó a los píxeles (`FONDO=SI`, medido con
+        # measure-frame.py) porque `expuesta=1` se cumple con el fondo vacío:
+        # medido el 2026-12-13, el guest figura expuesta y el frame sale sin
+        # wallpaper. `expuesta=` sigue leyéndose como diagnóstico.
+        self.assertRegex(self.src, r"grep -qa 'FONDO=SI'")
+        self.assertIn("titulo=ORION Desktop", self.src)
 
     def test_no_toca_el_release(self):
         objetos = [

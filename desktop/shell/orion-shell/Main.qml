@@ -227,19 +227,33 @@ Item {
             // La asincronia no ahorraba nada y costaba la carrera.
             asynchronous: false
             smooth: true
-            // Si el JPG no esta instalado se usa la base SVG del paquete
-            // Desktop Visual Final (no se inventa un fondo).
+            // `status` pasa por 2 (Loading, size 0x0) antes de 1 (Ready,
+            // 1920x1080) aunque `asynchronous` sea false: lo midio el propio log
+            // del shell en el guest el 2026-13-12. Si la superficie ya se compuso
+            // durante ese Loading, el compositor conserva el frame vacio y no
+            // pide otro. `repintar` cambia el Item de padre cuando la imagen esta
+            // lista, lo que genera un arbol nuevo y fuerza un commit con contenido.
             onStatusChanged: {
-                // Rastro medible: el frame negro puede ser "no se mapeo la
-                // superficie" o "el Image quedo en Error/null". Sin este log los
-                // dos casos se ven igual desde afuera (medido 2026-12-13: el
-                // escritorio salia negro con los 6 fondos instalados y
-                // AssetPaths resolved=1).
                 console.info("orion-shell: wallpaper source=" + source
                              + " status=" + status + " size=" + sourceSize.width
                              + "x" + sourceSize.height)
-                if (status === Image.Error && source !== Theme.wallpaperFallback)
+                if (status === Image.Error && source !== Theme.wallpaperFallback) {
                     source = Theme.wallpaperFallback;
+                    return;
+                }
+                // Cuando la imagen termina de decodificar, el compositor YA pudo
+                // haber compuesto la superficie con el buffer vacio y no pedir
+                // otro. Medido en el guest el 2026-12-13:
+                //   wallpaper ... status=2 size=0x0     (Loading, buffer vacio)
+                //   wallpaper ... status=1 size=1920x1080 (Ready)
+                //   ORION Desktop ... expuesta=1
+                // y el frame seguia sin wallpaper (UI=SI, FONDO=NO). Se pide un
+                // frame nuevo de forma explicita al quedar Ready.
+                if (status === Image.Ready) {
+                    desktopWindow.requestUpdate()
+                    wallpaperImage.update()
+                    console.info("orion-shell: wallpaper listo, repintado pedido")
+                }
             }
         }
 

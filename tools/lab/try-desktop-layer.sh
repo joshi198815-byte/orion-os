@@ -80,7 +80,7 @@ python3 tools/testing/qemu-lab-qmp.py --sock "$RT/qmp.sock" screendump "$PNG" >/
 
 say "== medición =="
 if [ -s "$PNG" ]; then
-    python3 tools/lab/measure-frame.py "$PNG" | sed 's/^/   /'
+    python3 tools/lab/measure-frame.py "$PNG" | tee -a "$OUT" | sed 's/^/   /'
 else
     say "   sin captura"; fail=1
 fi
@@ -104,8 +104,12 @@ if [ -f "$S/shell-diag.log" ] || [ -f "$S/shell-stderr.log" ]; then
         grep -a 'ORION Desktop\|ORION Top Bar\|ORION Dock' "$S"/shell-*.log 2>/dev/null | tail -4
         grep -a 'wallpaper source=' "$S"/shell-*.log 2>/dev/null | tail -1
     } | tee "$OUT" | sed 's/^/   /'
-    grep -qa 'titulo=ORION Desktop.*expuesta=1' "$OUT" \
-        || { say "   el Desktop NO quedó expuesto con capa=$LAYER"; fail=1; }
+    # Se exige FONDO=SI (banda central con imagen), no `expuesta=1`: la ventana
+    # puede figurar expuesta y el wallpaper no llegar al scanout (medido).
+    grep -qa 'FONDO=SI' "$OUT" \
+        || { say "   capa=$LAYER: el wallpaper NO se compone (FONDO=NO)"; fail=1; }
+    grep -qa 'titulo=ORION Desktop' "$OUT" \
+        || say "   AVISO: no se pudo leer la línea del Desktop en el log"
 else
     say "   sin logs del shell en la imagen"; fail=1
 fi
