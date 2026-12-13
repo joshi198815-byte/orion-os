@@ -1,5 +1,13 @@
 # ORION OS — Plan maestro de ejecución
 
+> **SUPERADO el 2026-12-13. Usar `PLAN-MAESTRO-2026-12-13.md`.**
+> La revisión de ese día encontró tres defectos que lo invalidan como procedimiento:
+> el gate de cierre pedía `unittest discover` cuando el repo valida con `pytest`
+> (`pytest.ini:8` + `tools/testing/validate_repo.py`); el baseline declarado (616
+> tests) ya no existe (la suite da 890); y no incluye la tarea que bloquea todo lo
+> visual (la superficie del escritorio sin exponer en el guest). Se conserva como
+> registro histórico: las tareas y el protocolo por tarea siguen siendo válidos.
+
 **Fecha:** 2026-12-11
 **Fuente rectora:** `real arquitectura/REALARQUITECTURA.MD` (1.0, 1594 líneas)
 **Referencias visuales:** 4 PNG en `real arquitectura/` (Escritorio futurista ORION OS espacial,

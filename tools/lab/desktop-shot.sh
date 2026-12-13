@@ -76,7 +76,14 @@ capturar() {
     python3 "$REPO/tools/lab/qmp-input.py" "$QMP" key ctrl alt f1 >/dev/null 2>&1 || true
     sleep 4
 
-    for _try in $(seq 1 12); do
+    # Criterio de exito: el frame esta COMPUESTO (wallpaper visible), no solo
+    # "hay Dock". Medido 2026-12-13 en el log del shell del guest: la MISMA
+    # ventana del escritorio pasa de `expuesta=0` a `expuesta=1` con el correr
+    # de la sesion (lineas 28 y 76 de shell-stderr.log). Los frames negros se
+    # tomaron en esa ventana previa: el criterio `chips>=1` se cumplia con el
+    # Dock ya pintado y el escritorio todavia sin exponer.
+    compuesto=no
+    for _try in $(seq 1 20); do
         png=$WORK/shots/escritorio.png
         ppm=$WORK/shots/escritorio.ppm
         python3 "$REPO/tools/testing/qemu-lab-qmp.py" --sock "$QMP" screendump "$png" >/dev/null 2>&1 \
@@ -85,18 +92,24 @@ capturar() {
             out=$(python3 "$REPO/tools/lab/taskbar-activity.py" "$ppm" 2>/dev/null)
             chips=$(printf '%s\n' "$out" | awk -F= '/^TASKBAR_CHIPS=/{print $2}')
             alto=$(printf '%s\n' "$out" | awk -F= '/^BAR_HEIGHT=/{print $2}')
-            say "   intento $_try: $(stat -c %s "$png") B chips=${chips:-?} barra=${alto:-0}px"
-            # chips >= 1 implica Dock pintado: es la unica prueba de que el frame
-            # es el escritorio y no la consola de texto.
-            if [ "${chips:-0}" -ge 1 ]; then
+            med=$(python3 "$REPO/tools/lab/measure-frame.py" "$png" 2>/dev/null)
+            lum=$(printf '%s\n' "$med" | sed -n 's/.* lum=\([0-9.]*\).*/\1/p')
+            col=$(printf '%s\n' "$med" | sed -n 's/.* color=\([0-9.]*\).*/\1/p')
+            say "   intento $_try: $(stat -c %s "$png") B chips=${chips:-?} lum=${lum:-0} color=${col:-0}"
+            if printf '%s\n' "$med" | grep -q 'COMPUESTO=SI'; then
+                compuesto=si
                 break
             fi
         fi
         python3 "$REPO/tools/lab/qmp-input.py" "$QMP" key ctrl alt f1 >/dev/null 2>&1 || true
-        sleep 6
+        sleep 8
     done
 
-    [ "${chips:-0}" -ge 1 ] || { say "   sin chips de Dock (chips=${chips:-0}): frame no es el escritorio"; fallos=$((fallos + 2)); }
+    [ "$compuesto" = si ] || {
+        say "   frame NO compuesto tras 20 intentos (lum=${lum:-0} color=${col:-0})"
+        fallos=$((fallos + 2))
+    }
+    [ "${chips:-0}" -ge 1 ] || { say "   sin chips de Dock (chips=${chips:-0})"; fallos=$((fallos + 1)); }
 
     # El Dock visible es el default nuevo: si el frame lo muestra, quedan chips.
     grep -a -oE 'ORION Dock[^\r]{0,60}' "$SER" | tail -2 | sed 's/^/   /'

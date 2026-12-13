@@ -39,6 +39,44 @@ Un `QQuickWindow` que no está expuesta **no renderiza su contenido**: eso expli
 que el `Image` esté en Ready y aun así no se pinte nada. No es un problema del QML
 ni del wallpaper; es de la superficie.
 
+## Hallazgo que cambia el diagnóstico: la ventana SE EXPONE, pero tarde
+
+Leyendo `shell-stderr.log` de la imagen con numeración de líneas, **la misma
+ventana** (`0x592ae775cd40`) aparece dos veces:
+
+```
+línea 28:  win=0x592ae775cd40 tipo=1 visible=1 expuesta=0 geo=1280x800+0+0 pantalla=Virtual-1 titulo=ORION Desktop
+línea 76:  win=0x592ae775cd40 tipo=1 visible=1 expuesta=1 geo=1280x800+0+0 pantalla=Virtual-1 titulo=ORION Desktop
+```
+
+No son dos superficies: es la misma que pasa de `expuesta=0` a `expuesta=1` a
+medida que la sesión avanza. Es decir, **KWin sí la expone**; los frames negros se
+tomaron durante la ventana previa.
+
+Eso reencuadra el problema: no era "KWin no compone la capa" sino **un error de
+medición**. El capturador aceptaba el frame en cuanto veía `TASKBAR_CHIPS>=1`, que
+se cumple con el Dock pintado y el escritorio todavía sin exponer.
+
+### Corrección aplicada al capturador
+
+`tools/lab/desktop-shot.sh` ahora reintenta hasta que el frame está **compuesto**
+según `measure-frame.py` (`lum>0.02` y `color>5`), con 20 intentos en vez de
+aceptar el primero con Dock:
+
+```
+intento N: 131072 B chips=1 lum=0.0574 color=12.7   -> COMPUESTO=SI  (corta)
+```
+
+Antes el criterio era `chips>=1`, que se cumplía con el escritorio aún `expuesta=0`.
+
+## Estado de la capa (decisión vigente)
+
+`LayerBottom` se mantiene como default (`layershell.cpp`), y la capa es
+configurable por `ORION_DESKTOP_LAYER=bottom|top|background` para que una sola
+imagen permita medir las tres variantes:
+`tools/lab/try-desktop-layer.sh <capa>` inyecta el drop-in y reporta si el Desktop
+quedó `expuesta=1` leído del log, no del ojo.
+
 ## Siguiente paso, ya acotado (no es adivinar)
 
 Medir por qué KWin no expone la capa `Bottom` en este setup. Dos candidatos

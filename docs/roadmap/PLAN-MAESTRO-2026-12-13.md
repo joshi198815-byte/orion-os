@@ -1,0 +1,149 @@
+# PLAN MAESTRO v2 — 2026-12-13
+
+Reemplaza a `PLAN-MAESTRO-2026-12-11.md` como procedimiento vigente.
+
+## 1. Por qué se rehace (revisión pedida antes de ejecutar)
+
+La revisión del plan v1 contra el estado medido del repo encontró **tres defectos
+que lo invalidan como procedimiento**, no como lista de tareas:
+
+| # | Defecto del v1 | Evidencia |
+|---|---|---|
+| 1 | El **gate de cierre usa el runner equivocado**: exige `python -m unittest discover tests`, pero el repo declara `testpaths = tests` en `pytest.ini` y su verificador (`tools/testing/validate_repo.py`, invocado por `run-checks.sh` y el CI) corre **pytest**. Cumplir el gate del v1 no es lo mismo que cumplir el del repo. | `pytest.ini:8`, `tools/testing/run-checks.sh`, `tools/testing/validate_repo.py` |
+| 2 | El **baseline está caducado**: el v1 declara `Ran 616 tests`; la suite real hoy es `863 passed, 17 skipped, 340 subtests`. Cualquier "cerrado" comparado contra 616 es una comparación contra un número que ya no existe. | `python -m pytest -q` → 863 passed |
+| 3 | **No tiene la tarea que bloquea todo lo visual.** El plan ordena FASE 2 (paridad visual) sin una tarea previa que resuelva que el escritorio no se pinta en el guest. Ejecutarlo tal cual mide desvíos de color sobre un frame negro. | `win=... expuesta=0 geo=1280x800 pantalla=Virtual-1 titulo=ORION Desktop` con `wallpaper ... status=1 size=1920x1080` |
+
+Además, el v1 se escribió cuando cada verificación costaba ~13 min (rebuild de
+imagen de 3.5 GB). Hoy existen tres aisladores que cambian el orden de trabajo:
+medir primero en segundos y llevar al guest solo lo que ya se probó.
+
+## 2. Lo que se conserva del v1 (sigue siendo correcto)
+
+- **Protocolo por tarea**: síntoma → evidencia → causa raíz → corrección mínima →
+  prueba que impide repetir. Una tarea no se cierra sin su verificación corrida.
+- **Evidencia nunca pisa evidencia válida**: publicar al final, después del
+  veredicto (lección de `settings-evidence.sh`).
+- **Un commit por tarea**, mensaje con el número medido.
+- **El release se deja listo para revisión humana**, no se publica solo.
+
+## 3. Regla nueva: el ciclo es de segundos, el guest es el último paso
+
+| Nivel | Herramienta | Coste | Qué responde |
+|---|---|---|---|
+| 1 | `python -m pytest tests/unit -q --timeout=280` | ~1 min | ¿rompí un contrato? |
+| 2 | `xvfb-run -a /usr/lib/qt6/bin/qmltestrunner -input tests/qml` | ~1 s | ¿el QML carga y pinta? |
+| 3 | `python tools/lab/measure-frame.py <png>` | ~1 s | ¿el frame es negro? (sin Pillow) |
+| 4 | `bash tools/lab/check-composicion-sway.sh` | ~15 s | ¿el shell compone en un compositor wlroots real? |
+| 5 | `bash tools/lab/apply-kwinrc-and-shot.sh` | ~3 min | ¿cambia algo en KWin? (parchea la copia, no el release) |
+| 6 | `bash tools/lab/rebuild-desktop-chain.sh` | ~13 min | cierre de hito: capa gráfica → imagen → captura |
+
+**Regla**: ninguna hipótesis sube al nivel 5 o 6 sin haber pasado por el 2–4. Cada
+intento en el guest cuesta 13 minutos y sólo se justifica para confirmar algo que
+los niveles bajos ya no pueden responder.
+
+## 4. Gate de cierre (corregido)
+
+Los tres comandos que **sí** son el gate del repo, corridos en la misma sesión:
+
+```bash
+python -m pytest -q --timeout=280                    # suite completa
+wsl -e bash tools/testing/orion-desktop-cpp-tests.sh # shell C++
+python tools/testing/validate_repo.py                # validador del repo (8 categorías)
+```
+
+Criterio: `0 failed`; `RESULTADO=PASS` con `FALLOS=0`; `RESUMEN 8/8 categorias PASS`.
+El `unittest discover` del v1 queda retirado como gate.
+
+**Baseline medido el 2026-12-13** (contra esto se compara un cierre, no contra el
+número del v1):
+
+| Gate | Salida de referencia |
+|---|---|
+| `pytest -q` | `863 passed, 17 skipped, 340 subtests` |
+| `orion-desktop-cpp-tests.sh` | `RESULTADO=PASS`, `FALLOS=0`, `TEST_EXIT_SETTINGS_SERVICE=0` |
+| `validate_repo.py` | `RESUMEN 8/8 categorias PASS` |
+
+## 5. Fases, reordenadas por dependencia real
+
+### FASE 0 — Desbloqueo visual (bloquea FASE 2)
+
+| ID | Tarea | Verificación |
+|---|---|---|
+| T0.1 | **Determinar por qué KWin no expone `ORION Desktop`**: cliente layer-shell mínimo que pida `LayerBottom` y reporte `isExposed()` dentro del guest | `expuesta=1` en el cliente de prueba |
+| T0.2 | Según T0.1: corregir la causa en el shell **o** documentar el ajuste de KWin (una sola fuente de fondo) | frame in-guest con el wallpaper visible: `lum > 0.02` y `color > 5` medido con `measure-frame.py` |
+| T0.3 | Re-baseline: `pytest` completo + C++ + `validate_repo.py` con los números de esta fecha | los tres comandos del gate en verde |
+
+Si T0.2 no se puede cerrar, el plan **no** avanza a FASE 2: se sigue midiendo ahí.
+
+### FASE 1 — Cierre funcional (estado real, no heredado)
+
+Todo lo de esta fase tiene evidencia medida y no se re-abre sin una medición en
+contra.
+
+| ID | Tarea | Estado |
+|---|---|---|
+| T1.1 | Taskbar con tracker real (2 ventanas) | **cerrado**: `available=true total=6`, chips 3 → 6 |
+| T1.2 | Audio/brillo reales | **cerrado**: `T4_VERDICT=AUDIO_OK`; brillo declarado sin HW en VM |
+| T1.3 | Inter empaquetada | **cerrado** hasta el límite del host: `fc-list` → 36 caras, regla resuelve a Inter |
+| T1.4 | Escalado a 1024x768 y 1920x1080 | **cerrado**: `ESCALADO=1.640`, `RESULTADO=OK` |
+| T1.5 | Selector de escritorios abierto in-guest | **cerrado**: par de frames, shas distintos |
+| T1.6 | Persistencia del Dock | **cerrado**: C++ con segunda instancia, `FALLOS=0` |
+
+### FASE 2 — Paridad visual (depende de FASE 0)
+
+| ID | Tarea | Verificación |
+|---|---|---|
+| T2.1 | Diff medido contra las 4 referencias | `tools/graphical/visual-diff.py --resolutions` → tabla `DESVIOS=` |
+| T2.2 | Radios/elevación | **cerrado**: ningún `radius:` literal, `test_theme_elevation.py` |
+| T2.3 | Variantes de fondo sin deformar | **cerrado**: 4 JPEG 1920x1080, `cover_box` isotrópico |
+| T2.4 | Iconos del kit en los `.desktop` | **cerrado**: `test_desktop_entries.py`, 6 resoluciones |
+| T2.5 | Widget ORIÓN con backend real | **cerrado**: `test_orion_widget.py` (sin "Asistente no conectado") |
+
+### FASE 3 — Servicios y Configuración
+
+| ID | Tarea | Estado |
+|---|---|---|
+| T3.1 | Inventario de hardware (8.1) | **cerrado**: CPU/RAM/GPU/discos de `/proc` y `/sys`, `INVENTORY_OK=SI` |
+| T3.2 | 14 secciones del maestro | **cerrado**: `ausentes=0`, `ServiceRow(readonly=True)` para las de sólo lectura |
+| T3.3 | 7.9–7.14 nuevas secciones del panel | **pendiente**: fila real + setter real + test por sección |
+
+### FASE 4 — Sesión y gráficos
+
+| ID | Tarea | Estado |
+|---|---|---|
+| T4.1 | Cadena `systemd → orion-session → kwin_wayland` | **cerrado**: `T2_RESULT=UP_STABLE` (19 muestras UP/180 s) |
+| T4.2 | Software rendering por defecto; GPU cuando existe | **parcial**: `Backend=Software` probado y **descartado con evidencia** (el frame sigue negro); falta el camino con virgl |
+
+### FASE 5 — Imagen e instalador
+
+| ID | Tarea | Estado |
+|---|---|---|
+| T5.1 | Build reproducible con hash | **cerrado hasta el límite del host**: manifiesto de 410 archivos `REPRODUCIBLE=True`; falta reconstruir el ISO en Linux root |
+| T5.2 | Instalador | **cerrado** el contrato (`--verify-installer` → `INSTALADOR=OK`); falta instalación en VM |
+| T5.3 | Actualizaciones y seguridad | **parcial**: M12 con `apt-get -s`; seguridad en sólo lectura |
+
+### FASE 6 — Rendimiento y calidad
+
+| ID | Tarea | Estado |
+|---|---|---|
+| T6.1 | RAM/CPU en reposo y tiempo de arranque | **medido** en la sonda T6; falta la tabla comparada contra 2.3 |
+| T6.2 | Gate completo y lista de limitaciones | **pendiente**: `RELEASE-CANDIDATE-*.md` |
+
+## 6. Deudas declaradas que sobreviven a este plan
+
+1. **virtio-9p**: transporte verificado, `mount` no completa contra un export
+   sobre drvfs. Camino: `trans=tcp` con virtfs-proxy-helper, o exportar desde
+   ext4. Detalle en `docs/development/VIRTIO-9P-SHARE.md`.
+2. **ISO**: no se reconstruye en este host (falta Linux root con `debootstrap`).
+3. **Brillo**: sin hardware en QEMU (`0` dispositivos en `/sys/class/backlight`);
+   queda declarado, no simulado.
+4. **Frame in-guest**: bloqueado por FASE 0.
+
+## 7. Reglas de honestidad (se conservan y se amplían)
+
+1. Un cierre sin comando y su salida no es un cierre.
+2. Si una hipótesis se descarta, **se deja escrito con el número** para que nadie
+   la repita (ejemplo: `Backend=Software` no arregla el fondo).
+3. Un test que se saltea por falta de herramienta **no** cuenta como verde.
+4. Toda decisión que cambie un default lleva al lado la medición que la respalda.
+5. `docs/roadmap/DESKTOP-MVP-STATUS.md` (2026-12-07) no se hereda como estado.

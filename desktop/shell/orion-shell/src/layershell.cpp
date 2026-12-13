@@ -101,17 +101,29 @@ void configure(QWindow *window, int anchors, int exclusiveZone, bool keyboardInt
           keyboardInteractivity ? 1 : 0);
 
     const bool isBackground = (exclusiveZone < 0);
-    // Decision de diseno (2026-12-13): **el shell es la unica fuente de fondo**.
-    // La capa `Background` queda reservada al compositor, y KWin —que no corre
-    // plasmashell en ORION— la usa para pintar su propio color de limpieza: el
-    // resultado medido fue el escritorio NEGRO aunque el `Image` estuviera en
-    // `status=Ready` con la imagen de 1920x1080 y la superficie `expuesta=1`.
-    // Con `LayerBottom` el escritorio del shell queda por encima de ese relleno
-    // y por debajo de barra, dock y ventanas, que es donde corresponde.
-    // Prueba de que el shell pinta bien: sway/pixman compone el escritorio
-    // completo con este mismo binario (tools/lab/check-composicion-sway.sh).
-    layer->setLayer(isBackground ? LayerShellQt::Window::LayerBottom
-                                 : LayerShellQt::Window::LayerTop);
+
+    // Capa del escritorio, configurable por entorno para poder medir las tres
+    // sin reconstruir la imagen tres veces:
+    //   ORION_DESKTOP_LAYER=bottom (default) | top | background
+    // Contexto medido (2026-12-13): con `Background` el frame in-guest salia
+    // negro Y la barra superior no aparecia; con `Bottom` la barra aparece pero
+    // el escritorio sigue sin componerse:
+    //   win=... visible=1 expuesta=0 geo=1280x800+0+0 pantalla=Virtual-1
+    //            titulo=ORION Desktop
+    //   qml: wallpaper source=...1920x1080.jpg status=1 size=1920x1080
+    // El archivo carga y la ventana esta en el output correcto; lo que falta es
+    // que el compositor la EXPONGA. Un QQuickWindow no expuesta no renderiza, y
+    // eso explica un frame negro puro (lum=0.0006, ni el color de Theme).
+    // En sway/pixman el mismo binario si queda expuesto (COMPUESTO=SI), asi que
+    // la variable sirve para separar "capa equivocada" de "compositor no expone".
+    LayerShellQt::Window::Layer desktopLayer = LayerShellQt::Window::LayerBottom;
+    const QByteArray layerEnv = qgetenv("ORION_DESKTOP_LAYER").toLower();
+    if (layerEnv == "top")
+        desktopLayer = LayerShellQt::Window::LayerTop;
+    else if (layerEnv == "background")
+        desktopLayer = LayerShellQt::Window::LayerBackground;
+
+    layer->setLayer(isBackground ? desktopLayer : LayerShellQt::Window::LayerTop);
     // El tamano y el anclaje se aplican antes de exponer la superficie: el
     // orden inverso deja una ventana en la que el compositor ve anchors sin
     // tamano (o al reves) durante el primer commit.
