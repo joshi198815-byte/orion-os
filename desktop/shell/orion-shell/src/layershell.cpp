@@ -101,7 +101,16 @@ void configure(QWindow *window, int anchors, int exclusiveZone, bool keyboardInt
           keyboardInteractivity ? 1 : 0);
 
     const bool isBackground = (exclusiveZone < 0);
-    layer->setLayer(isBackground ? LayerShellQt::Window::LayerBackground
+    // Decision de diseno (2026-12-13): **el shell es la unica fuente de fondo**.
+    // La capa `Background` queda reservada al compositor, y KWin —que no corre
+    // plasmashell en ORION— la usa para pintar su propio color de limpieza: el
+    // resultado medido fue el escritorio NEGRO aunque el `Image` estuviera en
+    // `status=Ready` con la imagen de 1920x1080 y la superficie `expuesta=1`.
+    // Con `LayerBottom` el escritorio del shell queda por encima de ese relleno
+    // y por debajo de barra, dock y ventanas, que es donde corresponde.
+    // Prueba de que el shell pinta bien: sway/pixman compone el escritorio
+    // completo con este mismo binario (tools/lab/check-composicion-sway.sh).
+    layer->setLayer(isBackground ? LayerShellQt::Window::LayerBottom
                                  : LayerShellQt::Window::LayerTop);
     // El tamano y el anclaje se aplican antes de exponer la superficie: el
     // orden inverso deja una ventana en la que el compositor ve anchors sin
