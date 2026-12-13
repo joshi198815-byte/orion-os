@@ -132,8 +132,19 @@ private:
 
     bool m_time24h = true;
     bool m_animations = true;
-    QString m_wallpaper = QStringLiteral("ORION_OS_Wallpaper_Base");
-    bool m_dockAutohide = true;
+    // Default: la imagen oficial 1920x1080 del Brand Kit, no el SVG base.
+    // El SVG `ORION_OS_Wallpaper_Base` es un degradado casi plano: con el, un
+    // escritorio recien abierto se ve como fondo vacio (captura del usuario,
+    // 2026-12-13). La imagen del kit es la que muestran las referencias. Si no
+    // esta instalada, `AssetPaths::wallpaperFor` cae al base sin dejar el
+    // escritorio en negro.
+    QString m_wallpaper = QStringLiteral("ORION_OS_Wallpaper_1920x1080");
+    // El Dock arranca VISIBLE. Con `true`, Dock.qml:58 lo deja en opacity 0
+    // hasta que el puntero toca el borde inferior, y un escritorio recién
+    // abierto se ve sin Dock (medido en la captura del 2026-12-13: barra
+    // superior sola sobre fondo plano). El auto-ocultado sigue disponible desde
+    // Configuración (P6); lo que cambia es el estado inicial.
+    bool m_dockAutohide = false;
     qreal m_dockScale = 1.0;
     qreal m_dockSpacing = 1.0;
     QString m_dockPosition = QStringLiteral("bottom");

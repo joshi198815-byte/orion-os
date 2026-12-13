@@ -29,6 +29,11 @@ from pathlib import Path
 TARGET_W = 1920
 TARGET_H = 1080
 
+# Imagen oficial del Brand Kit: es el default del escritorio
+# (`settingsservice.h`: m_wallpaper = ORION_OS_Wallpaper_1920x1080) y tiene que
+# vivir en la misma carpeta que las variantes, porque `AssetPaths::wallpapers()`
+# enumera esa carpeta y `wallpaperFor()` resuelve contra ella.
+
 # Mapa explicito referencia -> variante. La clave es el nombre exacto del archivo
 # en `real arquitectura/`; el valor es el stem que queda en assets/. Sin
 # adivinanzas por substring: si un archivo no esta, el script lo reporta.
@@ -140,6 +145,9 @@ def generate() -> int:
 
 def check() -> int:
     failures = 0
+    # Las 4 variantes derivadas de las referencias + la imagen oficial del
+    # Brand Kit: NO se copia a assets/. Se instala por tools/graphical/assets.map
+    # (un solo origen por destino); si faltara, `wallpaperFor` cae al SVG base.
     expected = set(SOURCES.values())
     for stem in sorted(expected):
         path = ASSET_DIR / f"{stem}.jpg"

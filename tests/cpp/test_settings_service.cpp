@@ -102,7 +102,9 @@ int main(int argc, char **argv)
         SettingsService settings;
         check(settings.dockPosition() == QStringLiteral("bottom"),
               "default: dockPosition == bottom");
-        check(settings.dockAutohide(), "default: dockAutohide == true");
+        // El Dock arranca VISIBLE: con autohide el escritorio recien abierto se
+        // veia sin Dock (captura del usuario, 2026-12-13).
+        check(!settings.dockAutohide(), "default: dockAutohide == false");
         check(settings.dockScale() == 1.0, "default: dockScale == 1.0");
         check(settings.dockSpacing() == 1.0, "default: dockSpacing == 1.0");
         check(!QFile::exists(settings.preferencesPath()),
@@ -120,8 +122,8 @@ int main(int argc, char **argv)
         check(settings.dockPosition() == QStringLiteral("top"),
               "estado en memoria: dockPosition == top");
 
-        settings.setDockAutohide(false);
-        check(!settings.dockAutohide(), "setDockAutohide(false) aplica");
+        settings.setDockAutohide(true);
+        check(settings.dockAutohide(), "setDockAutohide(true) aplica");
 
         const qreal scale = settings.setDockScale(1.25);
         check(scale == 1.25, "setDockScale(1.25) aplica el valor pedido");
@@ -133,8 +135,8 @@ int main(int argc, char **argv)
         const QJsonObject stored = readJson(configPath);
         check(stored.value(QStringLiteral("dockPosition")).toString() == QStringLiteral("top"),
               "JSON: dockPosition == top");
-        check(stored.value(QStringLiteral("dockAutohide")).toBool(true) == false,
-              "JSON: dockAutohide == false");
+        check(stored.value(QStringLiteral("dockAutohide")).toBool(false) == true,
+              "JSON: dockAutohide == true");
         check(stored.value(QStringLiteral("dockScale")).toDouble() == 1.25,
               "JSON: dockScale == 1.25");
         check(stored.value(QStringLiteral("dockSpacing")).toDouble() == 0.85,
@@ -148,7 +150,7 @@ int main(int argc, char **argv)
               "reinicio: misma ruta de preferencias");
         check(restarted.dockPosition() == QStringLiteral("top"),
               "reinicio: dockPosition sobrevive (top)");
-        check(!restarted.dockAutohide(), "reinicio: dockAutohide sobrevive (false)");
+        check(restarted.dockAutohide(), "reinicio: dockAutohide sobrevive (true)");
         check(restarted.dockScale() == 1.25, "reinicio: dockScale sobrevive (1.25)");
         check(restarted.dockSpacing() == 0.85, "reinicio: dockSpacing sobrevive (0.85)");
     }
@@ -235,7 +237,8 @@ int main(int argc, char **argv)
               "JSON corrupto: arranca con dockPosition bottom");
         check(afterCorruption.dockScale() == 1.0, "JSON corrupto: arranca con dockScale 1.0");
         check(afterCorruption.dockSpacing() == 1.0, "JSON corrupto: arranca con dockSpacing 1.0");
-        check(afterCorruption.dockAutohide(), "JSON corrupto: arranca con dockAutohide true");
+        check(!afterCorruption.dockAutohide(),
+              "JSON corrupto: arranca con dockAutohide false (default)");
         check(afterCorruption.time24h(), "JSON corrupto: arranca con time24h true");
         check(afterCorruption.animationsEnabled(), "JSON corrupto: arranca con animaciones on");
 
@@ -253,8 +256,11 @@ int main(int argc, char **argv)
     {
         SettingsService settings;
         const QString before = settings.wallpaper();
-        check(before == QStringLiteral("ORION_OS_Wallpaper_Base"),
-              "fondo: default es el Brand Kit base");
+        // El default es la imagen oficial 1920x1080, no el SVG base: con el
+        // SVG casi plano el escritorio recien abierto se veia vacio
+        // (captura del usuario, 2026-12-13).
+        check(before == QStringLiteral("ORION_OS_Wallpaper_1920x1080"),
+              "fondo: default es la imagen 1920x1080 del Brand Kit");
 
         check(settings.setWallpaper(QStringLiteral("Atardecer")) == QStringLiteral("Atardecer"),
               "fondo: setWallpaper aplica la variante");
