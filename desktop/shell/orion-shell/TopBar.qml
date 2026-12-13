@@ -79,6 +79,31 @@ Rectangle {
             onActivated: topBar.launcherRequested()
         }
 
+        // V2 (paridad visual): la marca en la barra es texto, no solo el
+        // simbolo. En la referencia de escritorio ORION OS aparece el logotipo
+        // con el nombre a la derecha del icono; sin el nombre, la barra se lee
+        // como "un escritorio con un icono" y no como el sistema.
+        // No lleva color literal: usa Theme.text / Theme.muted para que la
+        // identidad siga viviendo en un solo archivo.
+        Text {
+            id: brandLabel
+            text: qsTr("ORION OS")
+            color: Theme.text
+            font.pixelSize: Theme.scale(12)
+            font.letterSpacing: Theme.scale(2)
+            anchors.verticalCenter: parent.verticalCenter
+            // En salidas angostas el nombre cede espacio al estado del sistema.
+            visible: !topBar.compact
+        }
+
+        Rectangle {
+            visible: !topBar.compact
+            width: 1
+            height: Theme.scale(18)
+            color: Theme.divider
+            anchors.verticalCenter: parent.verticalCenter
+        }
+
         OrionIconButton {
             glyph: Theme.glyph.menu
             tooltip: qsTr("Navegación contextual")
@@ -152,23 +177,37 @@ Rectangle {
         }
 
         Rectangle {
-            width: clockLabel.implicitWidth + Theme.spacingM
+            width: Math.max(clockLabel.implicitWidth, clockDate.implicitWidth) + Theme.spacingM
             height: topBar.height
             color: "transparent"
 
-            Text {
-                id: clockLabel
+            // V4 (paridad visual): en la referencia el reloj es la hora en
+            // grande y la fecha en una segunda línea más tenue. Una sola línea
+            // "ddd d MMM  HH:mm" se lee como texto de estado, no como reloj.
+            Column {
                 anchors.centerIn: parent
-                color: Theme.text
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeS
-                // Formato 24 h / 12 h: preferencia real del shell
-                // (`Settings.time24h`, persistida en settings.json).
-                text: {
-                    const fmt = Settings.time24h ? "HH:mm" : "h:mm AP";
-                    return topBar.compact
-                        ? Qt.formatDateTime(clockTick.now, fmt)
-                        : Qt.formatDateTime(clockTick.now, "ddd d MMM  " + fmt);
+                spacing: 0
+
+                Text {
+                    id: clockLabel
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    color: Theme.text
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSizeS
+                    // Formato 24 h / 12 h: preferencia real del shell
+                    // (`Settings.time24h`, persistida en settings.json).
+                    text: Qt.formatDateTime(clockTick.now,
+                                            Settings.time24h ? "HH:mm" : "h:mm AP")
+                }
+
+                Text {
+                    id: clockDate
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    visible: !topBar.compact && text.length > 0
+                    color: Theme.muted
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.scale(9)
+                    text: Qt.formatDateTime(clockTick.now, "ddd d MMM")
                 }
             }
 
