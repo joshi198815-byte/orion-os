@@ -64,6 +64,12 @@ class PaquetesTest(unittest.TestCase):
         self.assertNotIn("plasma-meta", self.paquetes)
         self.assertIn("sddm", self.paquetes)
 
+    def test_trae_los_applets_de_red_y_audio(self):
+        # `plasma-desktop` NO depende de ellos: sin plasma-nm el live arranca
+        # sin red (y el instalador la necesita) y sin plasma-pa no hay audio.
+        for pkg in ("plasma-nm", "plasma-pa"):
+            self.assertIn(pkg, self.paquetes)
+
     def test_trae_instalador(self):
         self.assertIn("calamares", self.paquetes)
 
@@ -148,6 +154,11 @@ class BuildScriptTest(unittest.TestCase):
     def test_falla_temprano_si_falta_archiso(self):
         self.assertIn("command -v mkarchiso", self.build)
         self.assertIn("sudo pacman -S archiso", self.build)
+
+    def test_falla_temprano_si_falta_airootfs(self):
+        # Sin esta guarda, `set -e` cortaba con el error crudo de `cp` en vez de
+        # un BUILD=FAIL con motivo.
+        self.assertIn("BUILD=FAIL falta orion-profile/airootfs", self.build)
 
     def test_usa_el_perfil_releng_oficial(self):
         self.assertIn("/usr/share/archiso/configs/releng", self.build)

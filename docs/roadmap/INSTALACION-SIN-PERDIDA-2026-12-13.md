@@ -55,17 +55,25 @@ formatea ni se reparticiona nada.**
 
 El paso concreto, con el celular:
 
-1. `python tools/verificar-respaldo.py generar --origen C:\Users\<tu-usuario> --hash`
-   → escribe `respaldo.json` con ruta, tamaño y sha256 de cada archivo.
-2. Copiar las carpetas al celular por USB (Documentos, Escritorio, Descargas,
-   Imágenes, Videos, Música, OneDrive si existe).
-3. `python tools/verificar-respaldo.py verificar --manifiesto respaldo.json --destino <unidad-del-celular>`
-4. **Solo si imprime `RESPALDO=OK`** se continúa.
+1. `python tools/verificar-respaldo.py generar --hash`
+   → **sin `--origen`**: usa las carpetas del perfil (`Documents`, `Desktop`,
+   `Downloads`, `Pictures`, `Videos`, `Music`, `OneDrive`, `AppData/Roaming`), que son
+   exactamente las que después se copian. Pasar `--origen C:\Users\<vos>` incluía todo
+   `AppData\Local` y el paso 3 fallaba con miles de `FALTA` (archivos que nunca se
+   copiaron), enseñando a ignorar la única señal que protege los datos.
+   La salida dice también `NO_RESPALDADO=<n>`: si ese número es grande, revisá qué
+   quedó afuera antes de seguir.
+2. Copiar esas mismas carpetas al celular por USB, con el explorador o con:
+   `robocopy "%USERPROFILE%\Documents" "D:\Respaldo\Documents" /E /R:1 /W:1`
+   (y lo mismo para Desktop, Downloads, Pictures, Videos, Music, OneDrive).
+3. `python tools/verificar-respaldo.py verificar --manifiesto respaldo.json --destino D:\Respaldo`
+4. **Solo si imprime `RESPALDO=OK`** se continúa. Si sale `ILEGIBLES=n`, cerrá la app que
+   tiene ese archivo abierto (Outlook, una base de datos) y volvé a generar.
 
-El verificador detecta los tres fallos que el explorador de Windows no avisa: archivo
-que falta, archivo cortado a mitad (mismo nombre, distinto tamaño) y contenido
-cambiado cuando se usó `--hash`. Con 18 tests de contrato
-(`tests/test_verificar_respaldo.py`).
+El verificador detecta los cuatro fallos que el explorador de Windows no avisa: archivo
+que falta, archivo cortado a mitad (mismo nombre, distinto tamaño), contenido cambiado
+cuando se usó `--hash`, y archivo ilegible que quedó sin respaldar. Con 31 tests de
+contrato (`tests/test_verificar_respaldo.py`).
 
 ### Red de seguridad dentro del mismo disco (no es backup)
 

@@ -17,6 +17,7 @@ command -v pacman >/dev/null 2>&1 || { echo "BUILD=FAIL este host no es Arch (fa
 command -v mkarchiso >/dev/null 2>&1 || { echo "BUILD=FAIL falta archiso: sudo pacman -S archiso"; exit 2; }
 [ -d "$RELENG" ] || { echo "BUILD=FAIL falta el perfil releng en $RELENG"; exit 2; }
 [ -f "$PROFILE_DIR/profiledef.sh" ] || { echo "BUILD=FAIL falta profiledef.sh"; exit 2; }
+[ -d "$PROFILE_DIR/airootfs" ] || { echo "BUILD=FAIL falta orion-profile/airootfs"; exit 2; }
 
 # --- Perfil de trabajo: releng + capa ORION -------------------------------
 rm -rf "$WORK_DIR"

@@ -21,7 +21,14 @@ sof-firmware
 # (~1,2 GB de RAM en idle). `plasma-desktop` es el mismo Plasma sin el resto:
 # mismo look, mucho menos peso. Si la maquina tiene <4 GB, ver
 # docs/roadmap/INSTALACION-SIN-PERDIDA-2026-12-13.md (perfil XFCE).
+#
+# OJO: `plasma-nm` (applet de red) y `plasma-pa` (applet de audio) NO son
+# dependencias de `plasma-desktop`; vienen del grupo. Sin ellos el live arranca
+# sin red ni sonido y el propio instalador necesita red.
 plasma-desktop
+plasma-nm
+plasma-pa
+breeze-gtk
 sddm
 konsole
 dolphin
