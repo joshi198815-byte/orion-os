@@ -1,6 +1,69 @@
-03:48:28Z desktop-prove: === DESKTOP PROVE 2026-12-11T21:48:28-06:00 ===
-03:48:28Z desktop-prove: DEPS=OK tools/lab/{desktop-verdict,dock-activity,ppm2png}.py + t1-dock-gate.sh
-03:48:28Z desktop-prove: == 1. detener cualquier QEMU previo ==
-03:48:30Z desktop-prove: == 2. arrancar QEMU (GPU ref / display gtk, ventana visible) ==
-FATAL: la copia no coincide con el sha esperado (a839b6dcf44dfcf99daffa311140fbb3ae424cd269831743b4a6848fbc7cc672 != b85804bfa78f667cc53bd835be040828669454687a62b8ea11dae1f918a21814)
-03:48:53Z desktop-prove: BOOT=FAIL el runner devolvio error
+p9 — T1.1: dos ventanas REALES reflejadas en la taskbar (in-guest)
+Fecha: 2026-12-12 (corrida 18:59–19:05 UTC-6)
+Runner: tools/lab/p9-taskbar-evidence.sh
+Evidencia: docs/evidence/desktop-mvp/p9-taskbar/in-guest/
+
+== Comando ==
+bash tools/lab/p9-taskbar-evidence.sh
+
+== Metodo (por que un screendump suelto no prueba nada) ==
+1. La sonda tools/lab/guest-p6-dock.sh se inyecta en la copia de trabajo como
+   orion-p6-dock.service, anclada a orion-graphical.target (el target que la
+   corrida activa) con Wants=orion-session@orion.service.
+2. Arranque con ORION_GPU=virtio + ORION_DISP=none: es el unico scanout que
+   `screendump` de QMP puede leer (con -vga std no hay render node; con
+   virtio-gpu-pci el dump sale negro).
+3. La sonda emite marcadores por ttyS0 y el host toma DOS frames del mismo guest:
+     P6MARK tracker_pre    -> frame BASE (sesion arriba, sin ventanas)
+     P6MARK windows_opened -> abre kate + konsole
+     P6MARK windows_tracked-> frame FINAL
+4. Cada frame se convierte PNG->P6 (tools/lab/png-to-p6.py) y se mide con
+   tools/lab/taskbar-activity.py.
+
+== Resultado (medido sobre la evidencia promovida) ==
+frame BASE   p9-base.png         1280x800  BAR_HEIGHT=40  TASKBAR_CHIPS=3
+frame FINAL  p9-dos-ventanas.png 1280x800  BAR_HEIGHT=40  TASKBAR_CHIPS=6
+
+  base  runs: 578-641 652-715 726-789        (3 chips = favoritos fijos del Dock)
+  final runs: 440-509 514-583 588-658 663-790 795-823 849-881  (6 chips)
+
+ANTI_VACUIDAD=OK: los chips AUMENTAN 3 -> 6 en el mismo guest al abrir dos
+ventanas. Un conteo fijo (3) se habria reportado como "taskbar vacia" y no
+prueba nada; la comparacion contra el baseline es lo que demuestra que la
+taskbar refleja ventanas reales.
+
+Tracker del shell en la misma corrida (serial ttyS0):
+  ORION_TASKBAR qml tag=ready total=6 available=true backend=kwin-scripting lastError=
+(antes de habilitar el plugin: `available=false ... lastError=` con total=0)
+
+== Causa raiz del fallo anterior (documentada para que no vuelva) ==
+El plugin JS que publica las ventanas (kwin/orion-windows) se copiaba a
+/usr/share/kwin/scripts/ pero KWin NO lo ejecuta hasta que figura habilitado
+como `orion-windowsEnabled=true` en la seccion [Plugins] del kwinrc. Sin eso:
+
+  ORION_TASKBAR ... total=0 available=false backend=kwin-scripting lastError=
+
+`lastError` vacio era la pista: el provider existia y funcionaba, no tenia
+ventanas porque el script nunca corrio. El dock pintaba solo los 3 favoritos
+fijos y parecia que "la taskbar no refleja ventanas".
+
+Fix aplicado en los DOS caminos:
+  * tools/graphical/install-graphical.sh -> escribe /etc/xdg/kwinrc
+    (aplica a usuarios nuevos, no hay que tocar cada HOME)
+  * tools/lab/img-inject-p6-dock.sh -> escribe $HOME/.config/kwinrc de orion
+    y de root al stagear la imagen de laboratorio
+El id del plugin NO se escribe a mano: se lee del campo KPlugin.Id de
+metadata.json, asi que renombrar el plugin no rompe el habilitado en silencio.
+
+== Otros dos defectos corregidos en el camino ==
+* `screendump` escribe PNG aunque el destino se llame .ppm (cabecera \x89PNG).
+  taskbar-activity.py solo acepta P6 y lo rechazaba: se veia como
+  TASKBAR_CHIPS=0. Ahora se convierte con tools/lab/png-to-p6.py (sin Pillow,
+  con autotest `--check`).
+* El frame BASE se tomaba al entrar al paso 3 y salia 720x400 (consola de
+  texto) -> IndexError del medidor. Ahora se espera `tracker_pre` y se
+  reintenta hasta obtener un baseline con BAR_HEIGHT > 0.
+
+== Veredicto ==
+P9_CHIPS=6  (base=3)
+P9_RESULTADO=OK

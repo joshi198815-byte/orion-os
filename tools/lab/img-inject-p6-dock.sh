@@ -106,6 +106,38 @@ if [ -d "$REPO/desktop/shell/orion-shell/kwin/orion-windows" ]; then
     staged=$((staged + 1))
     say "   publicador de ventanas stageado (orion-windows)"
 fi
+# --- habilitar el publicador en KWin ---------------------------------------
+# Copiar el script a /usr/share/kwin/scripts NO alcanza: KWin lo instala pero no
+# lo ejecuta hasta que figura habilitado en el kwinrc del usuario. Sintoma
+# medido 2026-12-12 (cierre p9): `ORION_TASKBAR ... available=false
+# backend=kwin-scripting lastError=` con lastError vacio, o sea el provider
+# existia y no tenia ventanas que publicar; el dock pintaba solo los fijos.
+# La clave es `<idDelScript>Enabled=true` en [Plugins] y el id es el campo `KPlugin.Id`
+# del metadata.json del script (no el nombre del directorio).
+if [ -d "$REPO/desktop/shell/orion-shell/kwin/orion-windows" ]; then
+    KLUGIN_ID=$(sed -n 's/.*"Id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' \
+        "$REPO/desktop/shell/orion-shell/kwin/orion-windows/metadata.json" 2>/dev/null | head -1)
+    [ -n "${KLUGIN_ID:-}" ] || KLUGIN_ID=orion-windows
+    KWINRC="$MNT/home/orion/.config/kwinrc"
+    install -d "$MNT/home/orion/.config"
+    [ -f "$KWINRC" ] || printf '[Plugins]\n' >"$KWINRC"
+    if ! grep -qa "^${KLUGIN_ID}Enabled=" "$KWINRC"; then
+        # Se inserta dentro de [Plugins]; si la seccion no existe se agrega.
+        if grep -qa '^\[Plugins\]' "$KWINRC"; then
+            sed -i "/^\[Plugins\]/a ${KLUGIN_ID}Enabled=true" "$KWINRC"
+        else
+            printf '\n[Plugins]\n%sEnabled=true\n' "$KLUGIN_ID" >>"$KWINRC"
+        fi
+        say "   kwinrc: ${KLUGIN_ID}Enabled=true (publicador habilitado)"
+    else
+        sed -i "s/^${KLUGIN_ID}Enabled=.*/${KLUGIN_ID}Enabled=true/" "$KWINRC"
+        say "   kwinrc: ${KLUGIN_ID}Enabled ya estaba (forzado a true)"
+    fi
+    # root tambien tiene su kwinrc en algunas sesiones de prueba.
+    install -d "$MNT/root/.config"
+    cp -f "$KWINRC" "$MNT/root/.config/kwinrc" 2>/dev/null || true
+    grep -a "^${KLUGIN_ID}Enabled=" "$KWINRC" | sed 's/^/   /'
+fi
 if [ -f "$REPO/tools/graphical/assets.map" ]; then
     while IFS='|' read -r src dst; do
         case "$src" in ''|'#'*) continue ;; esac

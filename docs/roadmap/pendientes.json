@@ -106,14 +106,13 @@
       "id": "p9",
       "task": "T1.1",
       "title": "Captura con 2 ventanas reales en la taskbar",
-      "status": "blocked",
-      "blocker": "Requiere dos clientes Wayland reales corriendo en el guest.",
-      "command": "tools/lab/desktop-prove.sh (2 clientes) && tools/lab/taskbar-activity.py",
-      "result": "",
-      "evidence": [],
-      "closer": [
-        "tools/lab/desktop-prove.sh",
-        "tools/lab/taskbar-activity.py"
+      "status": "closed",
+      "command": "tools/lab/p9-taskbar-evidence.sh",
+      "result": "P9_RESULTADO=OK: TASKBAR_CHIPS 3 (base, solo favoritos) -> 6 (kate+konsole), mismo guest, anti-vacuidad por comparacion; tracker available=true total=6",
+      "evidence": [
+        "docs/evidence/cierre/p9.txt",
+        "docs/evidence/desktop-mvp/p9-taskbar/in-guest/p9-base.png",
+        "docs/evidence/desktop-mvp/p9-taskbar/in-guest/p9-dos-ventanas.png"
       ]
     },
     {

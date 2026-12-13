@@ -98,6 +98,33 @@ state | sed 's/^/  /' | head -40
 echo "count_antes=$(count)"
 mark tracker_pre
 
+# --- 1b. esperar a que el tracker este DISPONIBLE -----------------------
+# Medido 2026-12-12: la sonda abria kate/konsole apenas arrancaba la sesion y el
+# tracker aun reportaba `available=false backend=kwin-scripting lastError=`
+# (vacio). Resultado: 60 s contando un modelo que no existia y una marca
+# `windows_missing` que se lee como "no hay ventanas" cuando el problema era que
+# KWin todavia no tenia el script publicador. Se espera a `available=true` y, si
+# nunca llega, se dice con una marca propia: son causas distintas.
+TRACKER_OK=no
+for _ in $(seq 1 50); do
+    if grep -ahqs 'ORION_TASKBAR .*available=true' \
+        "$DIAG" /home/*/.local/state/orion/*.log 2>/dev/null; then
+        TRACKER_OK=si
+        break
+    fi
+    sleep 3
+done
+echo "tracker_disponible=${TRACKER_OK}"
+if [ "$TRACKER_OK" != si ]; then
+    # Rastro de por que: la ultima linea del tracker, tal cual la escribio el shell.
+    LAST_TAG=$(grep -ah 'ORION_TASKBAR' "$DIAG" /home/*/.local/state/orion/*.log 2>/dev/null \
+        | tail -1)
+    printf 'P7TRACK ultimo=%s\n' "${LAST_TAG:-<sin linea ORION_TASKBAR>}" >/dev/ttyS0 2>/dev/null || true
+    mark tracker_unavailable
+    echo "P6_DOCK=TRACKER_UNAVAILABLE"
+    exit 1
+fi
+
 # --- 2. dos ventanas reales ----------------------------------------------
 # kate y konsole son las apps graficas KDE instaladas en la imagen (dolphin NO
 # esta: verificado con ls usr/bin/dolphin -> ausente).
@@ -136,6 +163,9 @@ echo "tracker_count=${COUNT:-<vacio>}"
 # serial y el host lo leia como exito (falso positivo medido el 2026-12-10).
 if [ -n "${COUNT:-}" ] && [ "${COUNT:-0}" -ge 1 ]; then
     mark windows_tracked
+elif grep -ahqs 'ORION_TASKBAR .*available=false' "$DIAG" /home/*/.local/state/orion/*.log 2>/dev/null; then
+    # El modelo no existe: no es "cero ventanas", es "sin tracker".
+    mark tracker_unavailable
 else
     mark windows_missing
 fi

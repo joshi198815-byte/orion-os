@@ -49,7 +49,7 @@ def test_ids_unicos_y_ordenados(ledger):
 
 def test_cerrados_tienen_comando_resultado_y_evidencia_real(ledger):
     cerrados = [i for i in ledger["items"] if i["status"] == "closed"]
-    assert len(cerrados) == 12
+    assert len(cerrados) == 13, "el ledger cerro los 13; si baja, es una regresion"
     for item in cerrados:
         assert item["command"].strip(), item["id"]
         assert item["result"].strip(), item["id"]
@@ -60,7 +60,7 @@ def test_cerrados_tienen_comando_resultado_y_evidencia_real(ledger):
 
 def test_bloqueados_tienen_motivo_y_closer_existente(ledger):
     bloqueados = [i for i in ledger["items"] if i["status"] == "blocked"]
-    assert len(bloqueados) == 1
+    assert bloqueados == [], "con 13/13 cerrados no puede quedar ningun bloqueado"
     for item in bloqueados:
         assert item["blocker"].strip(), item["id"]
         assert item["closer"], item["id"]
@@ -86,20 +86,40 @@ def test_negativo_cerrado_sin_resultado_se_detecta(ledger_mod, ledger):
     assert any("sin resultado" in e for e in ledger_mod.validate(roto))
 
 
+def _bloquear(item):
+    """Convierte una entrada cerrada en bloqueada, para probar los negativos.
+
+    El ledger real esta 13/13 cerrado: sin este helper los casos negativos de
+    "bloqueado sin motivo" o "bloqueado con evidencia" no tendrian insumo y
+    pasarian por vacio.
+    """
+    copia = dict(item)
+    copia["status"] = "blocked"
+    copia["result"] = ""
+    copia["evidence"] = []
+    copia["blocker"] = "motivo de prueba"
+    copia["closer"] = ["tools/ci/pendientes.py"]
+    return copia
+
+
 def test_negativo_closer_borrado_se_detecta(ledger_mod, ledger):
     roto = copy.deepcopy(ledger)
-    for item in roto["items"]:
+    for i, item in enumerate(roto["items"]):
         if item["id"] == "p9":
-            item["closer"] = ["tools/testing/t4-guest-audio.sh", "tools/lab/fantasma-t4.sh"]
+            bloqueado = _bloquear(item)
+            bloqueado["closer"] = ["tools/lab/fantasma-t4.sh"]
+            roto["items"][i] = bloqueado
     errors = ledger_mod.validate(roto)
     assert any("closer inexistente" in e for e in errors)
 
 
 def test_negativo_bloqueado_con_evidencia_se_detecta(ledger_mod, ledger):
     roto = copy.deepcopy(ledger)
-    for item in roto["items"]:
+    for i, item in enumerate(roto["items"]):
         if item["id"] == "p9":
-            item["evidence"] = ["docs/roadmap/T5-REPRODUCIBLE.md"]
+            bloqueado = _bloquear(item)
+            bloqueado["evidence"] = ["docs/roadmap/T5-REPRODUCIBLE.md"]
+            roto["items"][i] = bloqueado
     assert any("declara evidencia" in e for e in ledger_mod.validate(roto))
 
 
@@ -130,8 +150,9 @@ def test_main_report_y_strict_closed_exit_codes(ledger_mod, capsys):
     assert ledger_mod.main(["--json"]) == 0
     payload = json.loads(capsys.readouterr().out)
     assert payload["ok"] is True
-    assert payload["blocked"] == len(payload["blocked_ids"]) == 1
-    assert ledger_mod.main(["--strict-closed"]) == 2
+    assert payload["blocked"] == len(payload["blocked_ids"]) == 0
+    # 13/13 cerrados: --strict-closed (gate de release) tiene que dar 0.
+    assert ledger_mod.main(["--strict-closed"]) == 0
 
 
 def _ledger_tmp(tmp_path, ledger):
@@ -140,8 +161,22 @@ def _ledger_tmp(tmp_path, ledger):
     return destino
 
 
+def _ledger_con_p9_bloqueado(ledger):
+    """Ledger temporal con p9 bloqueado: insumo de los casos de --ingest.
+
+    El ledger real esta 13/13 cerrado; `ingest()` rechaza cerrar algo ya
+    cerrado, asi que sin este paso los casos de --ingest no tendrian sujeto y
+    pasarian por vacio (o fallarian por la razon equivocada).
+    """
+    copia = copy.deepcopy(ledger)
+    for i, item in enumerate(copia["items"]):
+        if item["id"] == "p9":
+            copia["items"][i] = _bloquear(item)
+    return copia
+
+
 def test_ingest_cierra_con_evidencia_real(ledger_mod, ledger, tmp_path):
-    ruta = _ledger_tmp(tmp_path, ledger)
+    ruta = _ledger_tmp(tmp_path, _ledger_con_p9_bloqueado(ledger))
     ev = tmp_path / "p9-taskbar.txt"
     ev.write_text("taskbar: 2 ventanas\nRESULTADO=OK\n", encoding="utf-8")
 
@@ -156,13 +191,13 @@ def test_ingest_cierra_con_evidencia_real(ledger_mod, ledger, tmp_path):
 
 
 def test_ingest_rechaza_evidencia_inexistente(ledger_mod, ledger, tmp_path):
-    ruta = _ledger_tmp(tmp_path, ledger)
+    ruta = _ledger_tmp(tmp_path, _ledger_con_p9_bloqueado(ledger))
     with pytest.raises(SystemExit):
         ledger_mod.ingest(ruta, "p8", str(tmp_path / "no-existe.txt"))
 
 
 def test_ingest_rechaza_evidencia_vacia(ledger_mod, ledger, tmp_path):
-    ruta = _ledger_tmp(tmp_path, ledger)
+    ruta = _ledger_tmp(tmp_path, _ledger_con_p9_bloqueado(ledger))
     ev = tmp_path / "vacia.txt"
     ev.write_text("   \n\n", encoding="utf-8")
     with pytest.raises(SystemExit):
@@ -170,7 +205,7 @@ def test_ingest_rechaza_evidencia_vacia(ledger_mod, ledger, tmp_path):
 
 
 def test_ingest_rechaza_evidencia_con_falla(ledger_mod, ledger, tmp_path):
-    ruta = _ledger_tmp(tmp_path, ledger)
+    ruta = _ledger_tmp(tmp_path, _ledger_con_p9_bloqueado(ledger))
     ev = tmp_path / "falla.txt"
     ev.write_text("RESULTADO=OK\nFALLA: no arranco el guest\n", encoding="utf-8")
     with pytest.raises(SystemExit):
@@ -178,7 +213,7 @@ def test_ingest_rechaza_evidencia_con_falla(ledger_mod, ledger, tmp_path):
 
 
 def test_ingest_rechaza_sin_marca_de_ok(ledger_mod, ledger, tmp_path):
-    ruta = _ledger_tmp(tmp_path, ledger)
+    ruta = _ledger_tmp(tmp_path, _ledger_con_p9_bloqueado(ledger))
     ev = tmp_path / "sinmarca.txt"
     ev.write_text("arrancando el guest...\n", encoding="utf-8")
     with pytest.raises(SystemExit):
@@ -186,7 +221,7 @@ def test_ingest_rechaza_sin_marca_de_ok(ledger_mod, ledger, tmp_path):
 
 
 def test_ingest_no_permite_recerrar(ledger_mod, ledger, tmp_path):
-    ruta = _ledger_tmp(tmp_path, ledger)
+    ruta = _ledger_tmp(tmp_path, _ledger_con_p9_bloqueado(ledger))
     ev = tmp_path / "ok.txt"
     ev.write_text("RESULTADO=OK\n", encoding="utf-8")
     ledger_mod.ingest(ruta, "p9", str(ev))
@@ -195,7 +230,7 @@ def test_ingest_no_permite_recerrar(ledger_mod, ledger, tmp_path):
 
 
 def test_ingest_con_allow_fail_markers_acepta_logs_del_guest(ledger_mod, ledger, tmp_path):
-    ruta = _ledger_tmp(tmp_path, ledger)
+    ruta = _ledger_tmp(tmp_path, _ledger_con_p9_bloqueado(ledger))
     ev = tmp_path / "journal.txt"
     ev.write_text("orion-session[42]: ERROR timer\nkwin_wayland started\nRESULTADO=OK\n", encoding="utf-8")
     with pytest.raises(SystemExit):

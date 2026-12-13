@@ -190,6 +190,30 @@ install_session_files() {
                     "$R$dest/contents/code/main.js"
             done
             log "publicador de ventanas instalado en /usr/share/kwin/scripts/orion-windows y /usr/share/orion/kwin/orion-windows"
+
+            # Copiar el script NO lo ejecuta: KWin solo corre los plugins que
+            # figuran habilitados en el kwinrc del usuario, como
+            # `<KPlugin.Id>Enabled=true` dentro de [Plugins]. Medido 2026-12-12
+            # (cierre p9): con el plugin copiado y sin habilitar, el shell
+            # reportaba `ORION_TASKBAR ... available=false backend=kwin-scripting
+            # lastError=` (vacio) y el dock solo pintaba los favoritos fijos.
+            # Se escribe el kwinrc de sistema (XDG_CONFIG_DIRS) para que aplique
+            # a cualquier usuario nuevo sin tocar cada HOME.
+            local kplugin_id
+            kplugin_id=$(sed -n 's/.*"Id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' \
+                "$windows_src/metadata.json" 2>/dev/null | head -1)
+            [ -n "$kplugin_id" ] || kplugin_id=orion-windows
+            install -d -m 0755 "$R/etc/xdg"
+            local kwinrc="$R/etc/xdg/kwinrc"
+            [ -f "$kwinrc" ] || printf '[Plugins]\n' >"$kwinrc"
+            if grep -qa "^${kplugin_id}Enabled=" "$kwinrc"; then
+                sed -i "s/^${kplugin_id}Enabled=.*/${kplugin_id}Enabled=true/" "$kwinrc"
+            elif grep -qa '^\[Plugins\]' "$kwinrc"; then
+                sed -i "/^\[Plugins\]/a ${kplugin_id}Enabled=true" "$kwinrc"
+            else
+                printf '\n[Plugins]\n%sEnabled=true\n' "$kplugin_id" >>"$kwinrc"
+            fi
+            log "publicador habilitado en /etc/xdg/kwinrc (${kplugin_id}Enabled=true)"
         else
             log "aviso: falta el publicador de ventanas del Dock ($windows_src)"
         fi
