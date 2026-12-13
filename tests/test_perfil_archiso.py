@@ -43,6 +43,14 @@ class PerfilArchisoTest(unittest.TestCase):
     def test_marca_el_asistente_como_ejecutable(self):
         self.assertIn("/usr/local/bin/orion-asistente", self.profiledef)
 
+    def test_declara_el_pacman_conf_del_perfil(self):
+        # mkarchiso busca `pacman.conf` por nombre dentro del perfil; la
+        # variable que lo hace explicito se llama `pacman_conf`.
+        # Se busca la asignacion, no la palabra: el comentario del archivo la
+        # menciona a proposito para explicar por que no se usa.
+        self.assertIn('pacman_conf="pacman.conf"', self.profiledef)
+        self.assertNotRegex(self.profiledef, r"(?m)^\s*pacman_chroot\s*=")
+
 
 class PaquetesTest(unittest.TestCase):
     def setUp(self):
@@ -125,6 +133,12 @@ class BuildScriptTest(unittest.TestCase):
     def test_verifica_que_la_iso_exista_y_no_sea_vacia(self):
         self.assertIn("BUILD=OK iso=", self.build)
         self.assertIn("100000000", self.build)
+
+    def test_copia_el_contenido_de_airootfs_y_no_la_carpeta(self):
+        # `cp -a airootfs destino/` anidaria airootfs/airootfs y la capa ORION
+        # se perderia en silencio dentro de una ISO que igual arranca.
+        self.assertIn('airootfs/.', self.build)
+        self.assertNotRegex(self.build, r"cp -a \"\$PROFILE_DIR/airootfs\" ")
 
     def test_no_usa_debootstrap(self):
         self.assertNotIn("debootstrap", self.build)

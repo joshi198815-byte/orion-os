@@ -24,7 +24,10 @@ mkdir -p "$WORK_DIR/profile" "$OUT_DIR"
 
 cp -a "$RELENG/." "$WORK_DIR/profile/"
 cp -a "$PROFILE_DIR/profiledef.sh" "$PROFILE_DIR/packages.x86_64" "$PROFILE_DIR/pacman.conf" "$WORK_DIR/profile/"
-cp -a "$PROFILE_DIR/airootfs" "$WORK_DIR/profile/"
+# Punto final en el origen: sin el, `cp -a airootfs` crea `profile/airootfs/airootfs`
+# y los archivos de ORION quedan en una ruta que mkarchiso nunca lee (el build
+# sale bien y la ISO arranca sin identidad, sin locale y sin asistente).
+cp -a "$PROFILE_DIR/airootfs/." "$WORK_DIR/profile/airootfs/"
 
 chmod +x "$WORK_DIR/profile/profiledef.sh"
 if [ -f "$WORK_DIR/profile/airootfs/usr/local/bin/orion-asistente" ]; then
