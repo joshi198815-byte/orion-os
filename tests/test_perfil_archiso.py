@@ -58,7 +58,10 @@ class PaquetesTest(unittest.TestCase):
                          leer(PROFILE / "packages.x86_64").splitlines() if linea.strip()]
 
     def test_trae_escritorio_kde(self):
-        self.assertIn("plasma-meta", self.paquetes)
+        # `plasma-desktop` y no `plasma-meta`: mismo look, sin el stack completo
+        # (Discover, KDE Games) que en una PC de pocos recursos no entra.
+        self.assertIn("plasma-desktop", self.paquetes)
+        self.assertNotIn("plasma-meta", self.paquetes)
         self.assertIn("sddm", self.paquetes)
 
     def test_trae_instalador(self):
@@ -80,6 +83,28 @@ class PaquetesTest(unittest.TestCase):
         # La cadena vieja usaba debootstrap/apt: ninguno debe sobrevivir.
         prohibidos = {"debootstrap", "apt", "dpkg", "ubuntu-keyring"}
         self.assertEqual(prohibidos & set(self.paquetes), set())
+
+    def test_trae_herramientas_para_codigo_con_jarvis(self):
+        # Jarvis es Node/Next: sin node+npm el asistente no arranca en el
+        # sistema destino aunque el repo este clonado.
+        for pkg in ("nodejs", "npm", "git", "base-devel", "code", "neovim"):
+            self.assertIn(pkg, self.paquetes)
+
+    def test_trae_wine_para_apps_de_windows(self):
+        for pkg in ("wine", "winetricks"):
+            self.assertIn(pkg, self.paquetes)
+
+    def test_trae_rescate_de_particiones_para_instalar_sin_perder_archivos(self):
+        # La particion se toca DESDE el live: sin gparted/rsync/testdisk no hay
+        # forma de redimensionar ni de copiar los documentos antes de instalar.
+        for pkg in ("gparted", "parted", "rsync", "testdisk"):
+            self.assertIn(pkg, self.paquetes)
+
+    def test_no_hay_paquetes_duplicados(self):
+        # Un duplicado hace fallar la resolucion de pacman en el chroot y el
+        # error aparece recien al final del build.
+        duplicados = {p for p in self.paquetes if self.paquetes.count(p) > 1}
+        self.assertEqual(duplicados, set(), f"duplicados: {sorted(duplicados)}")
 
 
 class PacmanConfTest(unittest.TestCase):

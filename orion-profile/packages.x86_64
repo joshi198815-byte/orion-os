@@ -17,7 +17,11 @@ pipewire-alsa
 wireplumber
 alsa-ucm-conf
 sof-firmware
-plasma-meta
+# Escritorio. `plasma-meta` arrastra Discover, KDE Games y el stack completo
+# (~1,2 GB de RAM en idle). `plasma-desktop` es el mismo Plasma sin el resto:
+# mismo look, mucho menos peso. Si la maquina tiene <4 GB, ver
+# docs/roadmap/INSTALACION-SIN-PERDIDA-2026-12-13.md (perfil XFCE).
+plasma-desktop
 sddm
 konsole
 dolphin
@@ -45,3 +49,40 @@ ntfs-3g
 os-prober
 grub
 efibootmgr
+
+# --- Trabajo en codigo con Jarvis -----------------------------------------
+# Jarvis es una app Node/Next: necesita node y npm en el sistema destino, no
+# solo en el repo. `base-devel` trae compilador, make y pkg-config, sin lo cual
+# npm no puede compilar modulos nativos.
+base-devel
+git
+nodejs
+npm
+python-pip
+python-virtualenv
+neovim
+code
+tmux
+ripgrep
+jq
+podman
+openssh
+
+# --- Apps de Windows -------------------------------------------------------
+# Wine corre programas .exe de Windows; no todos. Lo que dependa de kernel
+# (antivirus, drivers, apps con DRM) no funciona y se declara asi.
+wine
+wine-mono
+wine-gecko
+winetricks
+
+# --- Instalacion sin perder archivos --------------------------------------
+# Estas van en el live porque la particion se toca DESDE el live, antes de
+# instalar: gparted para redimensionar, testdisk para recuperar, rsync para
+# copiar los documentos a otra particion antes de escribir nada.
+gparted
+parted
+gptfdisk
+testdisk
+rsync
+squashfs-tools
