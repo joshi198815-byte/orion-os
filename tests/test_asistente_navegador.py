@@ -82,13 +82,60 @@ class AsistenteComandosTest(unittest.TestCase):
 
     def test_abrir_quita_el_articulo(self):
         # "abrir el navegador" y "abrir navegador" tienen que dar lo mismo.
-        self.assertEqual(self.a.responder("abrir el navegador"),
-                         self.a.responder("abrir navegador"))
+        # Popen parcheado: sin esto el test abre Firefox de verdad durante la
+        # suite (y en el host de desarrollo lanza una app real).
+        lanzados = []
+        original_popen = self.a.subprocess.Popen
+        original_which = self.a.shutil.which
+        self.a.subprocess.Popen = lambda cmd, **kw: lanzados.append(cmd)
+        self.a.shutil.which = lambda nombre: f"/usr/bin/{nombre}"
+        try:
+            con_articulo = self.a.responder("abrir el navegador")
+            sin_articulo = self.a.responder("abrir navegador")
+        finally:
+            self.a.subprocess.Popen = original_popen
+            self.a.shutil.which = original_which
+        self.assertEqual(con_articulo, sin_articulo)
+        self.assertEqual(len(lanzados), 2)
+        self.assertTrue(all("firefox" in cmd[0] for cmd in lanzados))
+
+    def test_abrir_una_app_real_lanza_el_ejecutable(self):
+        lanzados = []
+        original_popen = self.a.subprocess.Popen
+        original_which = self.a.shutil.which
+        self.a.subprocess.Popen = lambda cmd, **kw: lanzados.append(cmd)
+        self.a.shutil.which = lambda nombre: f"/usr/bin/{nombre}"
+        try:
+            salida = self.a.abrir_app("terminal")
+        finally:
+            self.a.subprocess.Popen = original_popen
+            self.a.shutil.which = original_which
+        self.assertIn("Abriendo konsole", salida)
+        self.assertEqual(lanzados, [["/usr/bin/konsole"]])
 
     def test_jarvis_sin_repo_dice_donde_lo_espera(self):
-        salida = self.a.abrir_jarvis()
+        # isfile parcheado: sin esto, si el host tuviera ~/jarvis, el test
+        # arrancaria `npm run dev` de verdad.
+        original = self.a.os.path.isfile
+        self.a.os.path.isfile = lambda _p: False
+        try:
+            salida = self.a.abrir_jarvis()
+        finally:
+            self.a.os.path.isfile = original
         self.assertIn("Jarvis no esta en", salida)
         self.assertIn(self.a.JARVIS_DIR, salida)
+
+    def test_jarvis_con_repo_pero_sin_npm_lo_dice(self):
+        original_isfile = self.a.os.path.isfile
+        original_which = self.a.shutil.which
+        self.a.os.path.isfile = lambda _p: True
+        self.a.shutil.which = lambda _x: None
+        try:
+            salida = self.a.abrir_jarvis()
+        finally:
+            self.a.os.path.isfile = original_isfile
+            self.a.shutil.which = original_which
+        self.assertIn("Falta npm", salida)
 
 
 class AsistenteNoMienteTest(unittest.TestCase):
@@ -100,24 +147,90 @@ class AsistenteNoMienteTest(unittest.TestCase):
         cls.src = ASISTENTE.read_text(encoding="utf-8")
 
     def test_sin_vosk_y_piper_el_modo_es_texto(self):
-        original_vosk, original_piper = self.a._tiene_vosk, self.a._tiene_piper
+        original_vosk, original_piper = self.a._tiene_vosk, self.a._piper_listo
         self.a._tiene_vosk = lambda: False
-        self.a._tiene_piper = lambda: False
+        self.a._piper_listo = lambda: False
         try:
             self.assertEqual(self.a.detectar_modo(), "texto")
         finally:
-            self.a._tiene_vosk, self.a._tiene_piper = original_vosk, original_piper
+            self.a._tiene_vosk, self.a._piper_listo = original_vosk, original_piper
 
-    def test_detecta_voz_solo_con_las_dos_piezas(self):
-        original_vosk, original_piper = self.a._tiene_vosk, self.a._tiene_piper
+    def test_detecta_voz_solo_con_las_tres_piezas(self):
+        # vosk (escucha) + piper (binario) + modelo (voz real). Falta una, es
+        # texto: declarar "voz" sin modelo es prometer audio que no suena.
+        original_vosk, original_piper = self.a._tiene_vosk, self.a._piper_listo
         try:
             self.a._tiene_vosk = lambda: True
-            self.a._tiene_piper = lambda: False
+            self.a._piper_listo = lambda: False
             self.assertEqual(self.a.detectar_modo(), "texto")
-            self.a._tiene_piper = lambda: True
+            self.a._tiene_vosk = lambda: False
+            self.a._piper_listo = lambda: True
+            self.assertEqual(self.a.detectar_modo(), "texto")
+            self.a._tiene_vosk = lambda: True
             self.assertEqual(self.a.detectar_modo(), "voz")
         finally:
-            self.a._tiene_vosk, self.a._tiene_piper = original_vosk, original_piper
+            self.a._tiene_vosk, self.a._piper_listo = original_vosk, original_piper
+
+    def test_piper_sin_modelo_no_se_declara_listo(self):
+        original_piper = self.a._tiene_piper
+        original_isfile = self.a.os.path.isfile
+        self.a._tiene_piper = lambda: True
+        self.a.os.path.isfile = lambda _p: False
+        try:
+            self.assertFalse(self.a._piper_listo())
+        finally:
+            self.a._tiene_piper = original_piper
+            self.a.os.path.isfile = original_isfile
+
+    def test_hablar_pasa_el_modelo_y_reproduce_el_pcm(self):
+        # Defecto original: piper se llamaba sin --model y su PCM iba a
+        # /dev/null, asi que el modo "voz" nunca sonaba.
+        original_piper = self.a._piper_listo
+        original_which = self.a.shutil.which
+        llamadas = []
+
+        def falso_run(cmd, **kw):
+            llamadas.append(cmd)
+            return subprocess.CompletedProcess(cmd, 0, stdout=b"PCM")
+
+        original_run = self.a.subprocess.run
+        self.a._piper_listo = lambda: True
+        self.a.shutil.which = lambda nombre: f"/usr/bin/{nombre}"
+        self.a.subprocess.run = falso_run
+        try:
+            self.a.hablar("hola")
+        finally:
+            self.a._piper_listo = original_piper
+            self.a.shutil.which = original_which
+            self.a.subprocess.run = original_run
+
+        self.assertEqual(llamadas[0][0], "piper")
+        self.assertIn("--model", llamadas[0])
+        self.assertIn(self.a.PIPER_MODELO, llamadas[0])
+        self.assertEqual(llamadas[1][0], "aplay")
+
+    def test_hablar_cae_a_espeak_si_piper_falla(self):
+        original_piper = self.a._piper_listo
+        original_which = self.a.shutil.which
+        llamadas = []
+
+        def falso_run(cmd, **kw):
+            llamadas.append(cmd)
+            return subprocess.CompletedProcess(cmd, 1, stdout=b"")
+
+        original_run = self.a.subprocess.run
+        self.a._piper_listo = lambda: True
+        self.a.shutil.which = lambda nombre: f"/usr/bin/{nombre}"
+        self.a.subprocess.run = falso_run
+        try:
+            self.a.hablar("hola")
+        finally:
+            self.a._piper_listo = original_piper
+            self.a.shutil.which = original_which
+            self.a.subprocess.run = original_run
+
+        self.assertEqual(llamadas[0][0], "piper")
+        self.assertEqual(llamadas[-1][0], "espeak-ng")
 
     def test_no_importa_ningun_sdk_de_modelo_de_lenguaje(self):
         # Si algun dia se integra uno, este test obliga a declararlo.
@@ -171,9 +284,10 @@ class LanzadorTest(unittest.TestCase):
     def test_tiene_nombre_en_espanol(self):
         self.assertIn("Name[es]=Asistente ORION", self.desktop)
 
-    def test_esta_en_una_categoria_que_los_menus_muestran(self):
-        linea = [ln for ln in self.desktop.splitlines() if ln.startswith("Categories=")][0]
-        self.assertTrue("Utility" in linea or "System" in linea)
+    def test_el_lanzador_no_envuelve_una_terminal_en_otra(self):
+        # Exec ya usa `konsole --hold -e`: con Terminal=true se abririan dos.
+        self.assertRegex(self.desktop, r"(?m)^Terminal=false$")
+        self.assertIn("konsole --hold -e orion-asistente", self.desktop)
 
 
 class PoliticasDeFirefoxTest(unittest.TestCase):
@@ -220,6 +334,26 @@ class PoliticasDeFirefoxTest(unittest.TestCase):
         # producto que nadie pidio.
         self.assertNotIn("ExtensionSettings", self.politicas)
 
+    def test_no_hay_bookmarks_a_rutas_inexistentes(self):
+        # Un bookmark a file:///usr/share/doc/orion/ moria en toda ISO porque
+        # ese directorio no se empaqueta: 404 garantizado en el navegador.
+        airoot = REPO / "orion-profile" / "airootfs"
+        for entrada in self.politicas.get("Bookmarks", []):
+            url = entrada["URL"]
+            if url.startswith("file:///"):
+                self.assertTrue((airoot / url[len("file:///"):]).exists(),
+                                f"bookmark a ruta inexistente: {url}")
+
+    def test_la_barra_muestra_los_bookmarks_si_se_declaran(self):
+        # "never" con bookmarks en Placement=toolbar los dejaba invisibles.
+        if self.politicas.get("Bookmarks"):
+            self.assertNotEqual(self.politicas["DisplayBookmarksToolbar"], "never")
+
+    def test_la_politica_de_motores_de_busqueda_frena_instalaciones(self):
+        # Contradecia el resto del archivo: todo lo demas frena servicios
+        # externos (telemetria, Pocket, guardar contrasenas).
+        self.assertTrue(self.politicas["SearchEngines"]["PreventInstalls"])
+
 
 class CoherenciaConElPerfilTest(unittest.TestCase):
     def setUp(self):
@@ -235,9 +369,22 @@ class CoherenciaConElPerfilTest(unittest.TestCase):
         self.assertIn("konsole", self.paquetes)
 
     def test_el_asistente_es_ejecutable_en_la_imagen(self):
-        # profiledef.sh le da permisos 0755; sin eso no arranca.
+        # profiledef.sh le da permisos 0755; un espacio o un modo invalido hace
+        # abortar mkarchiso (install -m) al final del build.
         profiledef = (REPO / "orion-profile" / "profiledef.sh").read_text(encoding="utf-8")
         self.assertIn('/usr/local/bin/orion-asistente"]="0:0:755"', profiledef)
+
+    def test_los_permisos_del_perfil_son_modo_octal_valido(self):
+        import re
+        profiledef = (REPO / "orion-profile" / "profiledef.sh").read_text(encoding="utf-8")
+        bloque = profiledef.split("file_permissions=(", 1)[1].split(")", 1)[0]
+        modos = re.findall(r'\]="([^"\n]+)"', bloque)
+        self.assertGreaterEqual(len(modos), 1)
+        for modo in modos:
+            usuario, grupo, permisos = modo.split(":")
+            self.assertRegex(usuario, r"^\d+$", modo)
+            self.assertRegex(grupo, r"^\d+$", modo)
+            self.assertRegex(permisos, r"^[0-7]{3,4}$", f"modo invalido: {modo!r}")
 
 
 class AntiVacuidadTest(unittest.TestCase):

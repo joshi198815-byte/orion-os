@@ -195,7 +195,13 @@ class AsistenteTest(unittest.TestCase):
 
     def test_no_finge_voz_si_falta_vosk(self):
         self.assertIn("def detectar_modo", self.src)
-        self.assertRegex(self.src, r'return "voz" if \(_tiene_vosk\(\) and _tiene_piper\(\)\)')
+        # El modo voz exige las tres piezas: vosk, binario piper y modelo .onnx.
+        # Verificar solo el binario declaraba "voz" y no sonaba nada.
+        self.assertRegex(self.src, r'return "voz" if \(_tiene_vosk\(\) and _piper_listo\(\)\)')
+
+    def test_definir_piper_listo_como_binario_mas_modelo(self):
+        self.assertIn("def _piper_listo", self.src)
+        self.assertRegex(self.src, r"def _piper_listo[\s\S]{0,200}os\.path\.isfile\(PIPER_MODELO\)")
 
     def test_compila_como_python_valido(self):
         compile(self.src, str(self.ruta), "exec")

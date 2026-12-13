@@ -45,6 +45,12 @@ APPS = {
 JARVIS_DIR = os.path.expanduser("~/jarvis")
 
 
+# Modelo de voz de Piper. Sin `.onnx` piper no sintetiza: se verifica el archivo,
+# no solo el binario, para no declarar "voz" cuando no puede hablar.
+PIPER_MODELO = os.environ.get(
+    "ORION_PIPER_MODEL", os.path.expanduser("~/.local/share/piper/es_AR.onnx"))
+
+
 def _tiene_vosk() -> bool:
     try:
         import vosk  # noqa: F401
@@ -57,9 +63,14 @@ def _tiene_piper() -> bool:
     return shutil.which("piper") is not None
 
 
+def _piper_listo() -> bool:
+    """piper sirve solo si tiene binario Y modelo."""
+    return _tiene_piper() and os.path.isfile(PIPER_MODELO)
+
+
 def detectar_modo() -> str:
-    """Devuelve ``voz`` solo si estan las dos piezas, si no ``texto``."""
-    return "voz" if (_tiene_vosk() and _tiene_piper()) else "texto"
+    """Devuelve ``voz`` solo si estan las tres piezas (vosk, piper, modelo)."""
+    return "voz" if (_tiene_vosk() and _piper_listo()) else "texto"
 
 
 def _leer_meminfo() -> dict:
@@ -91,6 +102,8 @@ def estado() -> dict:
         "modo": detectar_modo(),
         "vosk": _tiene_vosk(),
         "piper": _tiene_piper(),
+        "piper_modelo": _piper_listo(),
+        "aplay": shutil.which("aplay") is not None,
         "espeak": shutil.which("espeak-ng") is not None,
         "ram_total_mb": mem.get("MemTotal", 0),
         "ram_libre_mb": mem.get("MemAvailable", 0),
@@ -99,16 +112,31 @@ def estado() -> dict:
 
 
 def hablar(texto: str) -> None:
-    """Habla por el mejor motor disponible. Si no hay, no rompe."""
-    if _tiene_piper():
+    """Habla por el mejor motor disponible. Si no hay, no rompe.
+
+    piper escribe PCM crudo: se captura en vez de mandarlo a /dev/null (ahi se
+    perdia el audio) y se reproduce con aplay. Si piper falla -sin modelo, sin
+    datos-, se cae a espeak-ng: antes el `return` cortaba el fallback.
+    """
+    if _piper_listo():
         try:
-            subprocess.run(["piper", "--output-raw"], input=texto.encode(),
-                           stdout=subprocess.DEVNULL, check=False, timeout=20)
-            return
-        except Exception:
+            sintesis = subprocess.run(
+                ["piper", "--model", PIPER_MODELO, "--output-raw"],
+                input=texto.encode(), stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL, timeout=20)
+            if sintesis.returncode == 0 and sintesis.stdout and shutil.which("aplay"):
+                subprocess.run(["aplay", "-q", "-"], input=sintesis.stdout,
+                               stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL, check=False, timeout=30)
+                return
+        except (OSError, subprocess.SubprocessError):
             pass
     if shutil.which("espeak-ng"):
-        subprocess.run(["espeak-ng", "-v", "es", texto], check=False, timeout=20)
+        try:
+            subprocess.run(["espeak-ng", "-v", "es", texto],
+                           check=False, timeout=20)
+        except (OSError, subprocess.SubprocessError):
+            pass
 
 
 def abrir_app(nombre: str) -> str:

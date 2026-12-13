@@ -1,16 +1,10 @@
 {
   "policies": {
-    "DisplayBookmarksToolbar": "never",
+    "DisplayBookmarksToolbar": "always",
     "Bookmarks": [
       {
         "Title": "ORION OS",
         "URL": "about:home",
-        "Placement": "toolbar",
-        "Folder": "ORION"
-      },
-      {
-        "Title": "Documentacion ORION",
-        "URL": "file:///usr/share/doc/orion/",
         "Placement": "toolbar",
         "Folder": "ORION"
       }
@@ -22,7 +16,7 @@
     },
     "SearchEngines": {
       "Default": "DuckDuckGo",
-      "PreventInstalls": false
+      "PreventInstalls": true
     },
     "DisableTelemetry": true,
     "DisableFirefoxStudies": true,
