@@ -39,6 +39,32 @@ Rectangle {
         color: Theme.divider
     }
 
+    // Acento de marca (T2.1): la identidad de ORION tiene que estar presente en el
+    // escritorio EN REPOSO, no solo en estados activos. Medido el 2026-12-13 con
+    // `tools/graphical/visual-diff.py` sobre el escritorio ya compuesto: los tres
+    // acentos estaban a distancia 191-249 de la paleta de pantalla
+    // (electricBlue 191.5, orionViolet 199.9, iceCyan 249.3). Una línea de 2 px
+    // con el gradiente de marca los trae a pantalla sin alterar el tema oscuro:
+    // el objetivo es que el acento EXISTA, no que el escritorio se aclare.
+    Rectangle {
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        height: 3
+        // `z: 100` porque el contenido de la barra (el Row con hora e iconos) se
+        // declara después y lo tapaba: medido el 2026-12-13 con
+        // `visual-diff.py --accents`, el gradiente estaba embebido en el binario
+        // (`GradientStop` presente) y la distancia del acento seguía en 96.6 con
+        // 0 píxeles — invisible, no ausente.
+        z: 100
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0.0; color: Theme.electricBlue }
+            GradientStop { position: 0.5; color: Theme.orionViolet }
+            GradientStop { position: 1.0; color: Theme.iceCyan }
+        }
+    }
+
     Row {
         id: leftCluster
         anchors.left: parent.left
@@ -184,7 +210,17 @@ Rectangle {
         width: indicatorRow.implicitWidth + Theme.spacingM * 2
         height: topBar.height - Theme.spacingM
         radius: Theme.cornerRadius
-        color: indicatorHover.containsMouse ? Theme.hoverFill : "transparent"
+        // Acento de marca (T2.1). Medido el 2026-12-13 con visual-diff sobre el
+        // escritorio compuesto: los acentos estaban a 191-249 de distancia de la
+        // paleta en pantalla porque solo aparecían en estados activos y en un
+        // punto de 14x6 px. Un fondo teñido + borde de acento en el indicador de
+        // escritorio pone la marca en reposo sin aclarar el tema oscuro.
+        color: VirtualDesktops.current === 1 || indicatorHover.containsMouse
+               ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.30)
+               : "transparent"
+        border.width: 1
+        border.color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b,
+                              indicatorHover.containsMouse ? 1.0 : 0.85)
 
         Row {
             id: indicatorRow

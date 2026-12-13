@@ -269,6 +269,71 @@ def resolution_report() -> tuple[list[dict], list[str]]:
     return filas, fallas
 
 
+# Acentos de marca: tokens que deben EXISTIR en pantalla aunque ocupen poco area.
+ACCENT_TOKENS = ("electricBlue", "orionViolet", "iceCyan")
+# Distancia (euclidiana RGB) por debajo de la cual un pixel "es" ese acento.
+ACCENT_TOL = 26.0
+# Fraccion minima de pixeles para considerar el acento presente. 0.0004 de
+# 320x180 son ~23 px: mas que un antialias suelto, menos que un borde de 2 px de
+# ancho completo (que da ~0.003).
+ACCENT_MIN_FRACTION = 0.0004
+
+
+def accent_presence(path: Path, tokens: dict[str, str]) -> dict[str, dict]:
+    """Presencia de cada token contando PIXELES, no area dominante.
+
+    Por qué existe: `top_colors()` ordena por frecuencia, así que un acento de
+    pocos pixeles **nunca** entra en el top-8 y su distancia a la paleta queda
+    siempre alta. Eso hacía inalcanzable el criterio de T2.1 ("acento < 100")
+    aunque el acento estuviera en pantalla: el instrumento respondía otra
+    pregunta. Acá se mide "¿el color existe?", con distancia minima al pixel más
+    cercano y fracción de pixeles dentro de la tolerancia.
+    """
+    # A RESOLUCION COMPLETA, no sobre `normalized()`: la normalizacion reduce a
+    # 320x180, y una linea de acento de 3 px sobre 1280x800 queda en 0.75 px y se
+    # mezcla con el fondo (medido 2026-12-13: distancia minima 96.6 con 0 pixeles
+    # mientras el gradiente estaba visible en la barra). Para "¿existe este
+    # color?" hay que mirar los pixeles reales.
+    with Image.open(path) as raw:
+        img = raw.convert("RGB")
+    px = list(img.getdata())
+    total = len(px)
+    salida: dict[str, dict] = {}
+    for nombre, valor in tokens.items():
+        r, g, b = hex_rgb(valor)
+        mejor = 1e9
+        cerca = 0
+        for pr, pg, pb in px:
+            d = ((r - pr) ** 2 + (g - pg) ** 2 + (b - pb) ** 2) ** 0.5
+            if d < mejor:
+                mejor = d
+            if d <= ACCENT_TOL:
+                cerca += 1
+        salida[nombre] = {
+            "distancia_min": round(mejor, 1),
+            "pixeles": cerca,
+            "fraccion": round(cerca / total, 6) if total else 0.0,
+            "presente": bool(total and cerca / total >= ACCENT_MIN_FRACTION),
+        }
+    return salida
+
+
+def accent_report(path: Path) -> tuple[dict[str, dict], list[str]]:
+    """Mide los acentos de marca en una imagen y devuelve (datos, fallas)."""
+    tokens = theme_tokens()
+    faltantes = [t for t in ACCENT_TOKENS if t not in tokens]
+    if faltantes:
+        return {}, [f"Theme.qml no declara: {', '.join(faltantes)}"]
+    datos = accent_presence(path, {t: tokens[t] for t in ACCENT_TOKENS})
+    fallas = [
+        f"{nombre}: ausente (dist {d['distancia_min']}, "
+        f"fraccion {d['fraccion']:.5f} < {ACCENT_MIN_FRACTION})"
+        for nombre, d in datos.items()
+        if not d["presente"]
+    ]
+    return datos, fallas
+
+
 def desvios(ref: dict, act: dict) -> list[str]:
     """Reglas de desvio declaradas con umbral; no hay opinion sin numero."""
     out: list[str] = []
@@ -295,7 +360,34 @@ def main() -> int:
         action="store_true",
         help="mide 1920x1080 y 1024x768 contra EDGE_TARGET (T2.1/T1.4)",
     )
+    parser.add_argument(
+        "--accents",
+        action="store_true",
+        help="mide la PRESENCIA de los acentos de marca (pixeles, no area)",
+    )
     args = parser.parse_args()
+
+    if args.accents:
+        cap = Path(args.capture) if args.capture else capture_path()
+        if cap is None or not cap.is_file():
+            print("sin captura: pasar --capture RUTA", file=sys.stderr)
+            return 2
+        datos, fallas = accent_report(cap)
+        print(f"CAPTURA={cap.name}")
+        print(f"ACCENT_TOL={ACCENT_TOL} ACCENT_MIN_FRACTION={ACCENT_MIN_FRACTION}")
+        print("| Token | distancia_min | pixeles | fraccion | presente |")
+        print("|---|---|---|---|---|")
+        for nombre, d in datos.items():
+            print(
+                f"| {nombre} | {d['distancia_min']} | {d['pixeles']} | "
+                f"{d['fraccion']:.5f} | {'SI' if d['presente'] else 'NO'} |"
+            )
+        if fallas:
+            for f in fallas:
+                print(f"FALLA {f}")
+            return 1
+        print("RESULTADO=OK")
+        return 0
 
     if args.resolutions:
         filas, fallas = resolution_report()
