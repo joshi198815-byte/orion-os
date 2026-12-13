@@ -26,8 +26,13 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-GEN = REPO / ".jarvis" / "scripts" / "preview-aprobar.py"
-WRAPPER = REPO / ".jarvis" / "scripts" / "preview.sh"
+# Los scripts del preview viven en `tools/preview/` (versionado). Antes estaban en
+# `.jarvis/scripts/`, que esta en .gitignore: lo que genera los assets del perfil
+# es parte del producto y tiene que viajar en el repo.
+PREVIEW_DIR = REPO / "tools" / "preview"
+GEN = PREVIEW_DIR / "preview-aprobar.py"
+WRAPPER = PREVIEW_DIR / "preview.sh"
+REFERENCIA_WRAPPER = PREVIEW_DIR / "preview-referencia.sh"
 ESQUEMA = REPO / "orion-profile" / "airootfs" / "usr" / "share" / "color-schemes" / "ORION.colors"
 GLOBALS = REPO / "orion-profile" / "airootfs" / "etc" / "skel" / ".config" / "kdeglobals"
 
