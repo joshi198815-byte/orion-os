@@ -1,26 +1,33 @@
 #!/usr/bin/env bash
-# Perfil archiso de ORION OS. Derivado del perfil `releng` oficial de archiso:
-# ese es el camino probado que entrega arranque BIOS/UEFI e instalador.
-#
 # shellcheck disable=SC2034
+# Perfil archiso de ORION OS. Derivado del perfil `releng` oficial de archiso.
+#
+# Los nombres de bootmode cambiaron en archiso moderno: los validos hoy son
+# `bios.syslinux` y `uefi.systemd-boot`. Los antiguos (`bios.syslinux.mbr`,
+# `bios.syslinux.eltorito`, `uefi-x86_64.systemd-boot.esp`) hacen abortar el
+# build con "not a valid boot mode" — medido en la primera corrida.
 iso_name="orion-os"
 iso_label="ORION_OS"
 iso_publisher="ORION OS <https://orion.local>"
 iso_application="ORION OS - ligero, rapido, en espanol"
-iso_version="0.1.0"
+iso_version="0.2.0"
 install_dir="arch"
 buildmodes=('iso')
-bootmodes=('bios.syslinux.mbr' 'bios.syslinux.eltorito'
-           'uefi-x86_64.systemd-boot.esp' 'uefi-x86_64.systemd-boot.iso')
+bootmodes=('bios.syslinux'
+           'uefi.systemd-boot')
 arch="x86_64"
 # mkarchiso lee `pacman.conf` del directorio del perfil. La variable que lo
 # declara es `pacman_conf`; `pacman_chroot` no existe en archiso.
 pacman_conf="pacman.conf"
+# Compresion zstd y no xz: xz tarda ~30 min en comprimir 4 GB y descomprime
+# lento en el arranque; zstd tarda minutos y arranca mas rapido. Para una ISO
+# de uso personal la diferencia de tamano (~15%) no justifica la espera.
 airootfs_image_type="squashfs"
-airootfs_image_tool_options=('-comp' 'xz' '-Xbcj' 'x86' '-b' '1M' '-Xdict-size' '1M')
+airootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '15' '-b' '1M')
 file_permissions=(
   ["/etc/shadow"]="0:0:400"
   ["/etc/gshadow"]="0:0:400"
   ["/root"]="0:0:750"
+  ["/root/.gnupg"]="0:0:700"
   ["/usr/local/bin/orion-asistente"]="0:0:755"
 )

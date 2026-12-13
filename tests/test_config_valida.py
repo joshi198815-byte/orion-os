@@ -28,6 +28,13 @@ SDDM_CONF = AIROOT / "etc" / "sddm.conf.d" / "orion.conf"
 TEMA_SDDM = AIROOT / "usr" / "share" / "sddm" / "themes" / "orion"
 PAQUETES = REPO / "orion-profile" / "packages.x86_64"
 
+# Fondo del escritorio: derivado de la FOTO de referencia con el chrome tapado
+# por arte vecino (`.jarvis/scripts/verificar-replicas.py`). No es la maqueta del
+# kit, que trae la UI pintada: usarla como wallpaper mostraria la barra y el dock
+# dos veces, porque Plasma dibuja su propio panel encima.
+FONDO_ESCRITORIO = "escritorio-futurista-orion-os-espacial.png"
+RUTA_ESCRITORIO = f"file:///usr/share/orion/wallpapers/{FONDO_ESCRITORIO}"
+
 # El live entra autologueado como root; /etc/skel solo aplica al usuario que crea
 # Calamares. Los dos perfiles tienen que estar configurados y verificados: validar
 # solo skel deja sin probar el que realmente se usa en el live.
@@ -271,8 +278,11 @@ class WallpaperTest(unittest.TestCase):
         for perfil in PERFILES:
             appsrc = perfil / "plasma-org.kde.plasma.desktop-appletsrc"
             self.assertTrue(appsrc.is_file(), f"falta {appsrc}")
-            self.assertIn("file:///usr/share/wallpapers/orion/ORION_OS_Wallpaper_Interfaz.jpg",
-                          leer(appsrc))
+            # El fondo es el derivado de la foto de referencia (chrome tapado),
+            # NO la maqueta del kit: la maqueta trae la UI pintada y Plasma
+            # dibuja su panel encima, asi que se veria dos veces.
+            self.assertIn(RUTA_ESCRITORIO, leer(appsrc))
+            self.assertNotIn("ORION_OS_Wallpaper_Interfaz.jpg", leer(appsrc))
 
     def test_las_rutas_de_wallpaper_apuntan_a_archivos_presentes(self):
         # Un file:/// a una ruta inexistente deja el escritorio en negro.

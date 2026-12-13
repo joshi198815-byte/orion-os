@@ -31,10 +31,22 @@ class PerfilArchisoTest(unittest.TestCase):
         self.assertIn('iso_label="ORION_OS"', self.profiledef)
 
     def test_arranca_en_bios_y_uefi(self):
-        self.assertIn("bios.syslinux.mbr", self.profiledef)
-        self.assertIn("uefi-x86_64.systemd-boot.esp", self.profiledef)
-        self.assertIn("bios.syslinux.eltorito", self.profiledef)
-        self.assertIn("uefi-x86_64.systemd-boot.iso", self.profiledef)
+        # Nombres validos en archiso moderno. Los antiguos (bios.syslinux.mbr,
+        # uefi-x86_64.systemd-boot.esp) hacen abortar el build con
+        # "not a valid boot mode": medido en la primera corrida real.
+        #
+        # Se mira SOLO el bloque `bootmodes=( ... )`: el comentario de arriba
+        # nombra los valores viejos justamente para explicar por que no se usan,
+        # y buscarlos en todo el archivo daba un falso fallo. El bloque puede
+        # estar partido en varias lineas (asi lo escribe el perfil releng).
+        partes = self.profiledef.split("bootmodes=(", 1)
+        self.assertEqual(len(partes), 2, "falta bootmodes=(")
+        bootmodes = partes[1].split(")", 1)[0]
+
+        self.assertIn("bios.syslinux", bootmodes)
+        self.assertIn("uefi.systemd-boot", bootmodes)
+        self.assertNotIn("bios.syslinux.mbr", bootmodes)
+        self.assertNotIn("uefi-x86_64.systemd-boot.esp", bootmodes)
 
     def test_es_una_iso_de_x86_64(self):
         self.assertIn('arch="x86_64"', self.profiledef)
@@ -54,8 +66,14 @@ class PerfilArchisoTest(unittest.TestCase):
 
 class PaquetesTest(unittest.TestCase):
     def setUp(self):
-        self.paquetes = [linea.strip() for linea in
-                         leer(PROFILE / "packages.x86_64").splitlines() if linea.strip()]
+        # Solo lineas de paquete: un `split()` sobre el archivo entero mete los
+        # `#` de los comentarios como si fueran paquetes, y el detector de
+        # duplicados los contaba (falso fallo con 30+ comentarios en el archivo).
+        self.paquetes = [
+            linea.strip()
+            for linea in leer(PROFILE / "packages.x86_64").splitlines()
+            if linea.strip() and not linea.strip().startswith("#")
+        ]
 
     def test_trae_escritorio_kde(self):
         # `plasma-desktop` y no `plasma-meta`: mismo look, sin el stack completo
@@ -71,15 +89,26 @@ class PaquetesTest(unittest.TestCase):
             self.assertIn(pkg, self.paquetes)
 
     def test_trae_instalador(self):
-        self.assertIn("calamares", self.paquetes)
+        # `calamares` no esta en los repos oficiales de Arch (solo AUR) y su
+        # presencia hacia abortar mkarchiso. El instalador es `archinstall`.
+        self.assertIn("archinstall", self.paquetes)
+        self.assertNotIn("calamares", self.paquetes)
 
     def test_trae_navegador_y_juegos(self):
         self.assertIn("firefox", self.paquetes)
         self.assertIn("steam", self.paquetes)
         self.assertIn("gamemode", self.paquetes)
 
+    def test_trae_lo_que_necesita_el_boot_de_bios(self):
+        # mkarchiso aborta si falta syslinux para el bootmode bios.syslinux.
+        for pkg in ("syslinux", "memtest86+", "memtest86+-efi"):
+            self.assertIn(pkg, self.paquetes)
+
     def test_trae_soporte_de_gpu(self):
         self.assertTrue({"mesa", "vulkan-radeon", "vulkan-intel"} <= set(self.paquetes))
+        # libva-mesa-driver fue absorbido por `mesa`: pedirlo hace fallar la
+        # resolucion de dependencias.
+        self.assertNotIn("libva-mesa-driver", self.paquetes)
 
     def test_trae_voz_y_tipografia(self):
         self.assertIn("espeak-ng", self.paquetes)
@@ -215,8 +244,22 @@ class RebuildLimpioTest(unittest.TestCase):
             self.assertFalse((ROOT / vieja).exists(), f"{vieja}/ sobrevivio al rebuild")
 
     def test_no_quedan_artefactos_de_build(self):
+        # `build/` era el arbol de trabajo viejo (10 GB de imagenes QEMU).
         self.assertFalse((ROOT / "build").exists())
-        self.assertFalse((ROOT / "out").exists())
+
+    def test_out_contiene_solo_isos_validas(self):
+        # `out/` SI debe existir: es donde se publica la ISO. Lo que no puede
+        # pasar es que quede una ISO truncada o basura de una corrida fallida.
+        out = ROOT / "out"
+        if not out.exists():
+            return
+        for iso in out.glob("*.iso"):
+            self.assertGreater(iso.stat().st_size, 100_000_000,
+                               f"{iso.name} es demasiado chica: build incompleto")
+            with iso.open("rb") as fh:
+                fh.seek(32769)
+                self.assertEqual(fh.read(5), b"CD001",
+                                 f"{iso.name} no es una ISO 9660 valida")
 
     def test_el_perfil_esta_versionado_en_su_lugar(self):
         for archivo in ("profiledef.sh", "packages.x86_64", "pacman.conf", "build.sh"):

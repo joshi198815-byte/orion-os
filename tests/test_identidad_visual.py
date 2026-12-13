@@ -19,6 +19,14 @@ REPO = Path(__file__).resolve().parents[1]
 AIROOT = REPO / "orion-profile" / "airootfs"
 WALLPAPERS = AIROOT / "usr" / "share" / "wallpapers" / "orion"
 REFERENCIA = "ORION_OS_Wallpaper_Interfaz.jpg"
+# El escritorio NO usa la maqueta del kit como fondo: trae la UI pintada y
+# Plasma dibuja su panel encima, asi que se veria dos veces. Usa el fondo
+# derivado de la foto de referencia (chrome tapado con arte vecino), generado
+# por `.jarvis/scripts/verificar-replicas.py`.
+FONDO_ESCRITORIO = "escritorio-futurista-orion-os-espacial.png"
+RUTA_ESCRITORIO = f"file:///usr/share/orion/wallpapers/{FONDO_ESCRITORIO}"
+# La maqueta del kit SI se usa en el login: es una pantalla de presentacion, sin
+# panel de Plasma encima, asi que no duplica UI. Su ruta se sigue verificando.
 RUTA_REFERENCIA = f"file:///usr/share/wallpapers/orion/{REFERENCIA}"
 ACENTO = "61,139,255"           # #3D8BFF
 FONDO_OSCURO = "16,20,30"       # #10141E
@@ -57,7 +65,9 @@ class FondoPorDefectoTest(unittest.TestCase):
         for path in self.APPSRCS:
             self.assertTrue(path.is_file(), f"falta {path}")
             contenido = leer(path)
-            self.assertIn(RUTA_REFERENCIA, contenido, f"{path.name} sin el wallpaper de ORION")
+            self.assertIn(RUTA_ESCRITORIO, contenido, f"{path.name} sin el wallpaper de ORION")
+            # El fondo NO puede ser la maqueta: trae la UI pintada.
+            self.assertNotIn("ORION_OS_Wallpaper_Interfaz.jpg", contenido)
 
     def test_usa_el_plugin_de_imagen_de_plasma(self):
         # Sin `wallpaperplugin=org.kde.image` Plasma ignora la seccion Image.

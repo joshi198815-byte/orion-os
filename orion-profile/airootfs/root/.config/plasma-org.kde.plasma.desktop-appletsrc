@@ -8,6 +8,6 @@ plugin=org.kde.desktop
 wallpaperplugin=org.kde.image
 
 [Containments][1][Wallpaper][org.kde.image][General]
-Image=file:///usr/share/wallpapers/orion/ORION_OS_Wallpaper_Interfaz.jpg
+Image=file:///usr/share/orion/wallpapers/escritorio-futurista-orion-os-espacial.png
 FillMode=2
-PreviewImage=file:///usr/share/wallpapers/orion/ORION_OS_Wallpaper_Interfaz.jpg
+PreviewImage=file:///usr/share/orion/wallpapers/escritorio-futurista-orion-os-espacial.png

@@ -37,6 +37,21 @@ fi
 
 echo "BUILD_STAGE=perfil_listo perfil=$WORK_DIR/profile"
 
+# --- Preparacion en Linux (enlaces de systemd y verificacion de la capa) ---
+# Los symlinks de `multi-user.target.wants/` no se pueden versionar desde
+# Windows, asi que el repo trae un preset y los enlaces se crean aca. Sin este
+# paso la ISO arranca en consola de texto: nunca levanta sddm.
+if [ -f "$PROFILE_DIR/preparar.sh" ]; then
+  bash "$PROFILE_DIR/preparar.sh" "$WORK_DIR/profile" || {
+    CODIGO=$?
+    echo "BUILD=FAIL preparar.sh salio $CODIGO"
+    exit "$CODIGO"
+  }
+else
+  echo "BUILD=FAIL falta orion-profile/preparar.sh"
+  exit 2
+fi
+
 # --- Build ----------------------------------------------------------------
 mkarchiso -v -w "$WORK_DIR/mkarchiso" -o "$OUT_DIR" "$WORK_DIR/profile"
 

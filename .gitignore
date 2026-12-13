@@ -32,3 +32,7 @@ venv/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Enlaces de systemd: los crea orion-profile/preparar.sh en tiempo de build
+# (un symlink creado en WSL no se puede versionar desde Windows)
+orion-profile/airootfs/etc/systemd/system/*.wants/

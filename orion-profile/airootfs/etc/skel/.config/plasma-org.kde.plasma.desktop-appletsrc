@@ -11,6 +11,6 @@ wallpaperplugin=org.kde.image
 # Fondo de marca ORION. Es el arte de la referencia visual (real arquitectura/)
 # copiado dentro de la imagen por .jarvis/scripts/copiar-wallpapers.ps1.
 # FillMode=2 (recortar y escalar) para que no se deforme en 16:9 y 4:3.
-Image=file:///usr/share/wallpapers/orion/ORION_OS_Wallpaper_Interfaz.jpg
+Image=file:///usr/share/orion/wallpapers/escritorio-futurista-orion-os-espacial.png
 FillMode=2
-PreviewImage=file:///usr/share/wallpapers/orion/ORION_OS_Wallpaper_Interfaz.jpg
+PreviewImage=file:///usr/share/orion/wallpapers/escritorio-futurista-orion-os-espacial.png

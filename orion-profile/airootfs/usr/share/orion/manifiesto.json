@@ -1,0 +1,60 @@
+{
+  "referencias": [
+    {
+      "slug": "escritorio-futurista-orion-os-espacial",
+      "origen": "escritorio-futurista-orion-os-espacial.png",
+      "desvio_filas": 0.0,
+      "desvio_cols": 0.0,
+      "replica_bytes": 2302771,
+      "wallpaper": "orion-profile/airootfs/usr/share/orion/wallpapers/escritorio-futurista-orion-os-espacial.png",
+      "wallpaper_bytes": 2056624,
+      "wallpaper_desvio_vs_ref": 8.4,
+      "piezas_ok": 6,
+      "iconos": 6
+    },
+    {
+      "slug": "escritorio-futurista-sobre-un-planeta-al-amanecer",
+      "origen": "escritorio-futurista-sobre-un-planeta-al-amanecer.png",
+      "desvio_filas": 0.0,
+      "desvio_cols": 0.0,
+      "replica_bytes": 2198407,
+      "wallpaper": "orion-profile/airootfs/usr/share/orion/wallpapers/escritorio-futurista-sobre-un-planeta-al-amanecer.png",
+      "wallpaper_bytes": 1948129,
+      "wallpaper_desvio_vs_ref": 15.2,
+      "piezas_ok": 6,
+      "iconos": 4
+    },
+    {
+      "slug": "identidad-cosmica-de-orion-os",
+      "origen": "identidad-cosmica-de-orion-os.png",
+      "desvio_filas": 0.0,
+      "desvio_cols": 0.0,
+      "replica_bytes": 2272891,
+      "wallpaper": "orion-profile/airootfs/usr/share/orion/wallpapers/identidad-cosmica-de-orion-os.png",
+      "wallpaper_bytes": 1986452,
+      "wallpaper_desvio_vs_ref": 10.3,
+      "piezas_ok": 6,
+      "iconos": 1
+    },
+    {
+      "slug": "interfaz-futurista-de-orion-os-en-el-espacio",
+      "origen": "interfaz-futurista-de-orion-os-en-el-espacio.png",
+      "desvio_filas": 0.0,
+      "desvio_cols": 0.0,
+      "replica_bytes": 2805067,
+      "wallpaper": "orion-profile/airootfs/usr/share/orion/wallpapers/interfaz-futurista-de-orion-os-en-el-espacio.png",
+      "wallpaper_bytes": 2528235,
+      "wallpaper_desvio_vs_ref": 11.9,
+      "piezas_ok": 6,
+      "iconos": 7
+    }
+  ],
+  "piezas": [
+    "barra-superior",
+    "dock-inferior",
+    "launcher",
+    "panel-asistente",
+    "iconos-escritorio",
+    "logo"
+  ]
+}

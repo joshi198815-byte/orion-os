@@ -1,6 +1,24 @@
 # Paquetes del live e instalado. Todos existen en los repos oficiales de Arch;
 # nada de AUR aca, para que `mkarchiso` no falle en una maquina limpia.
+#
+# syslinux y memtest86+ son OBLIGATORIOS para el bootmode `bios.syslinux`:
+# mkarchiso aborta con "The 'syslinux' package is missing from the package list"
+# antes de empezar a construir (medido en la primera corrida del build).
 base
+syslinux
+memtest86+
+memtest86+-efi
+# mkinitcpio-archiso provee los hooks archiso*/archiso_pxe_nfs que el perfil
+# releng referencia en mkinitcpio.conf. Sin el, el build termina con
+# "Hook 'archiso_pxe_nfs' cannot be found" y "the image may not be complete".
+mkinitcpio-archiso
+mkinitcpio-nfs-utils
+# arch-install-scripts (pacstrap, genfstab, arch-chroot) es lo que usa
+# archinstall por dentro para instalar el sistema.
+# nbd aporta nbd-client: los hooks archiso_pxe_nbd lo buscan y su ausencia deja
+# "ERROR: binary not found: 'nbd-client'" en el log del build.
+arch-install-scripts
+nbd
 linux
 linux-firmware
 amd-ucode
@@ -41,10 +59,13 @@ noto-fonts
 mesa
 vulkan-radeon
 vulkan-intel
-libva-mesa-driver
 gamemode
 steam
-calamares
+# calamares: eliminado de los repos oficiales de Arch (solo queda en AUR). Un
+# paquete AUR no entra en un build reproducible sin infra propia, y mkarchiso
+# aborta si falta. El instalador del perfil es `archinstall`, que si es oficial.
+# Si mas adelante se quiere Calamares, va por repo local con los .pkg.tar.zst
+# precompilados, no por AUR en tiempo de build.
 archinstall
 espeak-ng
 python

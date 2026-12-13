@@ -1,0 +1,20 @@
+# Preset de systemd para ORION OS.
+#
+# Por que un preset y no un symlink
+# ---------------------------------
+# Habilitar un servicio se hace con un enlace en `multi-user.target.wants/`.
+# Ese enlace es un symlink, y un symlink no se puede versionar desde Windows
+# (git falla con "Function not implemented" al leerlo). El preset es texto plano:
+# viaja en el repo y `systemctl preset` crea el enlace en el sistema destino.
+#
+# `sddm` es el display manager: sin el habilitado, la ISO arranca en consola de
+# texto y nunca muestra el escritorio (fue exactamente el sintoma medido).
+enable sddm.service
+
+# Red de emergencia: si sddm falla, hay consola en tty2 para diagnosticar.
+enable getty@tty2.service
+
+# Red y audio: sin NetworkManager no hay red en el live ni en el sistema
+# instalado, y sin pipewire no hay sonido.
+enable NetworkManager.service
+enable bluetooth.service

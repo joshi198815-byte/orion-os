@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# Prepara el perfil antes de llamar a mkarchiso.
+#
+# Que resuelve
+# ------------
+# 1. **Enlaces de systemd.** Habilitar `sddm` requiere un symlink en
+#    `multi-user.target.wants/`. Un symlink no se puede versionar desde Windows
+#    (git falla al leerlo), asi que el repo trae un preset de texto
+#    (`99-orion.preset`) y los enlaces se crean ACA, en Linux, antes del build.
+#    Sin esto la ISO arranca en consola de texto y nunca llega al escritorio.
+#
+# 2. **Verificacion de la capa ORION.** Si el `airootfs` no se copio con su
+#    contenido (el clasico `cp -a airootfs destino/` que anida
+#    `airootfs/airootfs`), la ISO arranca vacia: sin locale, sin wallpaper y sin
+#    asistente. Se comprueba archivo por archivo y se corta con motivo.
+set -uo pipefail
+
+PERFIL="$1"
+[ -d "$PERFIL" ] || { echo "PREPARAR=FAIL falta el directorio $PERFIL"; exit 2; }
+
+WAITS="$PERFIL/airootfs/etc/systemd/system/multi-user.target.wants"
+mkdir -p "$WAITS"
+
+# 1. Enlaces de systemd. `ln -sfn` es idempotente.
+crear_enlace() {
+  local unidad="$1"
+  local destino="/usr/lib/systemd/system/$unidad"
+  ln -sfn "$destino" "$WAITS/$unidad"
+  if [ -L "$WAITS/$unidad" ] && [ "$(readlink "$WAITS/$unidad")" = "$destino" ]; then
+    echo "ENLACE=OK $unidad"
+  else
+    echo "ENLACE=FALLA $unidad"
+    return 1
+  fi
+}
+
+crear_enlace sddm.service || exit 3
+crear_enlace "getty@tty2.service" || exit 3
+
+# El preset tiene que estar para que tambien quede habilitado en el sistema
+# instalado (el live usa los enlaces de arriba; el instalado usa el preset).
+PRESET="$PERFIL/airootfs/etc/systemd/system-preset/99-orion.preset"
+if [ -f "$PRESET" ] && grep -q '^enable sddm.service' "$PRESET"; then
+  echo "PRESET=OK"
+else
+  echo "PRESET=FALLA falta enable sddm.service en 99-orion.preset"
+  exit 3
+fi
+
+# 2. La capa ORION tiene que estar completa en el perfil de trabajo.
+OBLIGATORIOS=(
+  "etc/locale.conf"
+  "etc/locale.gen"
+  "etc/mkinitcpio.conf"
+  "etc/skel/.config/kdeglobals"
+  "usr/local/bin/orion-asistente"
+  "usr/share/color-schemes/ORION.colors"
+  "usr/share/sddm/themes/orion/theme.conf"
+  "usr/share/wallpapers/orion/ORION_OS_Wallpaper_Interfaz.jpg"
+  "usr/share/orion/wallpapers/escritorio-futurista-orion-os-espacial.png"
+  "usr/share/orion/partes/escritorio-futurista-orion-os-espacial/dock-inferior.png"
+  "usr/share/orion/iconos/escritorio-futurista-orion-os-espacial-icono-01.png"
+  "usr/lib/firefox/distribution/policies.json"
+)
+
+FALTAN=0
+for archivo in "${OBLIGATORIOS[@]}"; do
+  if [ -f "$PERFIL/airootfs/$archivo" ]; then
+    echo "CAPA=OK $archivo"
+  else
+    echo "CAPA=FALTA $archivo"
+    FALTAN=$((FALTAN + 1))
+  fi
+done
+
+if [ "$FALTAN" -gt 0 ]; then
+  echo "PREPARAR=FAIL faltan $FALTAN archivos de la capa ORION"
+  exit 4
+fi
+
+# 3. El locale espanol tiene que estar en locale.gen, o el sistema arranca en
+#    ingles aunque locale.conf diga otra cosa.
+if grep -q '^es_AR.UTF-8' "$PERFIL/airootfs/etc/locale.gen"; then
+  echo "LOCALE_ES=OK"
+else
+  echo "LOCALE_ES=FALLA"
+  exit 4
+fi
+
+echo "PREPARAR=OK enlaces + capa + locale"
