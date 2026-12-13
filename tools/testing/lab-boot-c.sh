@@ -101,6 +101,18 @@ case "${ORION_GPU:-ref}" in
   ref|*) : ;;
 esac
 
+# El repo del host compartido por 9p: editar QML en C:\ORION OS y verlo en el
+# guest sin reconstruir la imagen. `security_model=none` evita que QEMU intente
+# mapear uids de NTFS; `multidevs=remap` permite un solo export con varios
+# subvolumenes. El guest lo monta con tools/lab/guest-mount-share.sh.
+SHARE_ARGS=()
+if [ "${ORION_SHARE:-0}" = "1" ]; then
+  SHARE_PATH="${ORION_SHARE_PATH:-/mnt/c/ORION OS}"
+  [ -d "$SHARE_PATH" ] || { echo "FATAL: no existe $SHARE_PATH para compartir"; exit 6; }
+  SHARE_ARGS=(-virtfs "local,path=$SHARE_PATH,mount_tag=orionrepo,security_model=none,multidevs=remap")
+  echo "share: 9p $SHARE_PATH -> mount_tag=orionrepo"
+fi
+
 echo "append: $APPEND"
 echo "display: $DISP ; gpu: ${ORION_GPU:-std} ; accel: tcg"
 
@@ -114,6 +126,7 @@ QEMU_CMD=(qemu-system-x86_64
   "${GPU_ARGS[@]}"
   -display "$DISP"
   -device qemu-xhci -device usb-tablet -device usb-kbd
+  ${SHARE_ARGS[@]+"${SHARE_ARGS[@]}"}
   -serial file:"$SER"
   -qmp unix:"$QMP",server=on,wait=off
   -monitor none
