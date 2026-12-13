@@ -1,1 +1,1 @@
-"""Paquete de pruebas de ORION OS (descubrimiento de unittest)."""
+"""Tests de contrato de ORION OS."""

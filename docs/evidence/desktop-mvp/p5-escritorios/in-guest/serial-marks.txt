@@ -1,4 +1,0 @@
-orion login: P5MARK selector_open t=1796669486
-P5MARK desktop_changed t=1796669513
-P5MARK selector_closed t=1796669539
-P5MARK done t=1796669540

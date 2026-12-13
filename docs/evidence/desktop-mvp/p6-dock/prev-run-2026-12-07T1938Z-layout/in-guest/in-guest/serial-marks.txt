@@ -1,4 +1,0 @@
-P6MARK tracker_pre t=1796672190
-P6MARK windows_opened t=1796672213
-P6MARK windows_tracked t=1796672279
-P6MARK activated t=1796672283

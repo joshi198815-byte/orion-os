@@ -1,3 +1,0 @@
-orion-shell:   win=0x5b46ef114ae0 tipo=1 visible=1 expuesta=0 geo=1280x800+0+0 pantalla=Virtual-1 titulo=ORION Desktop
-orion-shell:   win=0x5b46ef114ae0 tipo=1 visible=1 expuesta=1 geo=1280x800+0+0 pantalla=Virtual-1 titulo=ORION Desktop
-qml: orion-shell: wallpaper source=file:///usr/share/orion/assets/wallpapers/ORION_OS_Wallpaper_1920x1080.jpg status=1 size=1920x1080

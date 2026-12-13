@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Construye la ISO de ORION OS con archiso.
+#
+# Requiere un host Arch Linux (o contenedor archlinux con privilegios) con el
+# paquete `archiso`. No hay atajo: `mkarchiso` no corre en Windows ni en WSL sin
+# systemd completo.
+set -euo pipefail
+
+PROFILE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_DIR="$(cd "$PROFILE_DIR/.." && pwd)"
+OUT_DIR="${1:-$REPO_DIR/out}"
+WORK_DIR="$PROFILE_DIR/work"
+RELENG="/usr/share/archiso/configs/releng"
+
+# --- Guards: fallar temprano y con motivo, no a los 20 minutos -------------
+command -v pacman >/dev/null 2>&1 || { echo "BUILD=FAIL este host no es Arch (falta pacman)"; exit 2; }
+command -v mkarchiso >/dev/null 2>&1 || { echo "BUILD=FAIL falta archiso: sudo pacman -S archiso"; exit 2; }
+[ -d "$RELENG" ] || { echo "BUILD=FAIL falta el perfil releng en $RELENG"; exit 2; }
+[ -f "$PROFILE_DIR/profiledef.sh" ] || { echo "BUILD=FAIL falta profiledef.sh"; exit 2; }
+
+# --- Perfil de trabajo: releng + capa ORION -------------------------------
+rm -rf "$WORK_DIR"
+mkdir -p "$WORK_DIR/profile" "$OUT_DIR"
+
+cp -a "$RELENG/." "$WORK_DIR/profile/"
+cp -a "$PROFILE_DIR/profiledef.sh" "$PROFILE_DIR/packages.x86_64" "$PROFILE_DIR/pacman.conf" "$WORK_DIR/profile/"
+cp -a "$PROFILE_DIR/airootfs" "$WORK_DIR/profile/"
+
+chmod +x "$WORK_DIR/profile/profiledef.sh"
+if [ -f "$WORK_DIR/profile/airootfs/usr/local/bin/orion-asistente" ]; then
+  chmod +x "$WORK_DIR/profile/airootfs/usr/local/bin/orion-asistente"
+fi
+
+echo "BUILD_STAGE=perfil_listo perfil=$WORK_DIR/profile"
+
+# --- Build ----------------------------------------------------------------
+mkarchiso -v -w "$WORK_DIR/mkarchiso" -o "$OUT_DIR" "$WORK_DIR/profile"
+
+ISO_FILE="$(find "$OUT_DIR" -maxdepth 1 -name 'orion-os-*.iso' -print -quit)"
+if [ -z "${ISO_FILE:-}" ]; then
+  echo "BUILD=FAIL mkarchiso no dejo ninguna ISO en $OUT_DIR"
+  exit 1
+fi
+
+ISO_BYTES="$(stat -c %s "$ISO_FILE")"
+if [ "$ISO_BYTES" -lt 100000000 ]; then
+  echo "BUILD=FAIL la ISO pesa $ISO_BYTES bytes, sospechosamente chica"
+  exit 1
+fi
+
+echo "BUILD=OK iso=$ISO_FILE bytes=$ISO_BYTES"

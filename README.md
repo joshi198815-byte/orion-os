@@ -1,62 +1,56 @@
 # ORION OS
 
-Sistema operativo independiente basado en Linux, con experiencia propia para escritorio y servidores.
+Distribucion Linux propia sobre base Arch, con identidad ORION, en espanol y
+con asistente incluido. No es un kernel propio ni un escritorio escrito desde
+cero: es una capa de producto sobre `archiso`, el mismo camino que usa cualquier
+distro derivada de Arch.
 
-- **Base tecnológica:** Linux (Ubuntu 26.04 LTS, kernel de Ubuntu; sin kernel propio)
-- **Arquitectura inicial:** x86-64 · UEFI
-- **Escritorio:** Wayland (KWin como compositor) + shell propio en Qt 6 / QML + C++
-- **Perfiles:** ORION Desktop (funcional) · ORION Server (vacío)
-- **Licencia:** Apache-2.0
+## Estado real (2026-12-13)
 
-## Estado del proyecto
+Rebuild limpio. Lo anterior (shell QML propio sobre Debian) quedo archivado en el
+tag `legacy-pre-rebuild`; este repo arranca de cero por el camino probado.
 
-**v0.1 — escritorio propio + ISO *live* arrancable en QEMU; todavía no es un producto instalable
-en hardware real.** Lo que existe y se verifica en laboratorio:
+- [x] **F0** Limpieza: repo de 11.126 MB a menos de 20 MB, sin artefactos QEMU.
+- [x] **F1** Esqueleto `archiso` (`orion-profile/`) con BIOS+UEFI, espanol y KDE.
+- [ ] **F2** Identidad aplicada (tema, wallpapers, Inter) verificada en live.
+- [ ] **F3** Asistente con voz + navegador preconfigurado.
+- [ ] **F4** Instalador Calamares con branding y prueba BIOS/UEFI.
 
-- Shell propio (`desktop/shell/orion-shell/`, 24 QML + 29 C++/H) con dock, taskbar con ventanas
-  reales, launcher, panel de configuración, notificaciones y sesión.
-- ISO *live* (`build/out/orion-os-0.1.0-amd64.iso`) que arranca en **BIOS y UEFI** hasta
-  `orion login:` (hito H1), sobre un pipeline de imagen de disco GPT/UEFI con rootfs Ubuntu real.
-- Instalador (`installer/orion-install.sh`) con guardas de destino y verificación post-instalación
-  más segundo arranque (hito H2).
-- Canal de actualizaciones firmado y firma de artefactos con Ed25519 (hitos H3/H4,
-  `services/updates/` y `tools/release/sign-artifacts.py`), en stdlib puro y con tests.
-- Servicios de hardware con D-Bus/sysfs reales; evidencia in-guest en `docs/evidence/`.
+Detalle y criterio de cierre de cada fase: `docs/roadmap/REBUILD-CAMINO-FACIL-2026-12-13.md`.
 
-Lo que **no** existe todavía: ORIÓN AI (`ai/`), perfil Server (`server/`), compositor y kernel
-propios, empaquetado DEB, instalación validada en hardware físico, repositorio de paquetes con
-descarga por red y el servicio `orion-update` en systemd/D-Bus (la verificación y la aplicación ya
-existen y tienen contrato). Estado medible en `docs/UPDATES.md`; recomendaciones en
-[la auditoría end-to-end](docs/audit/AUDITORIA-END-TO-END.md).
+## Construir la ISO
 
-## Estructura
-
-- `docs/` — arquitectura, desarrollo, decisiones (ADR) y roadmap.
-- `platform/` — kernel, arranque, base del sistema, paquetes y configuración.
-- `desktop/` — compositor, shell, aplicaciones y temas.
-- `services/` — hardware, red, energía, actualizaciones y seguridad.
-- `ai/` — ORIÓN AI (core, interfaces, permisos).
-- `server/` — perfil ORION Server.
-- `installer/` — instalador y recuperación.
-- `tools/` — build, testing y desarrollo.
-- `tests/` — unitarias, integración y sistema.
-- `packaging/` — empaquetado DEB/ISO.
-
-## Documentación clave
-
-- [Arquitectura maestra](docs/architecture/MASTER-ARCHITECTURE.md)
-- [Diseño del sistema](docs/architecture/SYSTEM-DESIGN.md)
-- [Entorno de desarrollo](docs/development/DEVELOPMENT-ENVIRONMENT.md)
-- [Estándares de código](docs/development/CODING-STANDARDS.md)
-- [Guía de compilación](docs/development/BUILD-GUIDE.md)
-- [Roadmap de implementación](docs/roadmap/IMPLEMENTATION-ROADMAP.md)
-- [Contribución](CONTRIBUTING.md) · [Seguridad](SECURITY.md)
-
-## Validación
+Necesita un host **Arch Linux** (o contenedor `archlinux` con privilegios) con:
 
 ```bash
-python tools/testing/validate_repo.py
-python -m unittest discover tests
+sudo pacman -S --needed archiso
 ```
 
-La especificación de la fase vigente está en `FASE1.md`; la arquitectura maestra de referencia en `ARQUITECTURA.md`.
+Despues:
+
+```bash
+bash orion-profile/build.sh
+```
+
+Salida esperada: `BUILD=OK iso=out/orion-os-0.1.0-x86_64.iso bytes=...`.
+
+Si el host no es Arch, el script falla temprano con `BUILD=FAIL este host no es
+Arch (falta pacman)`. No hay build desde Windows.
+
+## Que trae
+
+- Escritorio **KDE Plasma 6** con tema oscuro, acento ORION y tipografia Inter.
+- **Espanol** por defecto (`es_AR.UTF-8`, teclado `la-latin1`).
+- **Firefox**, **Steam** + `gamemode`, drivers Mesa y Vulkan (AMD/Intel), NVIDIA via
+  paquete aparte.
+- **Asistente** `orion-asistente` en `/usr/local/bin` (voz solo si estan Vosk+Piper;
+  si no, modo texto sin fingir).
+- **Calamares** y `archinstall` como instaladores.
+- Arranque **BIOS y UEFI**.
+
+## Que NO es
+
+- No es un SO con kernel propio.
+- No es mas liviano que Plasma por escribir un shell nuevo: es Plasma afinado.
+- No incluye navegador escrito desde cero (es Firefox configurado).
+- No hay ISO publicada todavia: falta correr `build.sh` en un host Arch.

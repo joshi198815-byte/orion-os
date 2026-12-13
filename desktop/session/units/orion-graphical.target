@@ -1,9 +1,0 @@
-[Unit]
-Description=ORION OS graphical target
-Documentation=file:///usr/share/doc/orion/GRAPHICAL-ARCHITECTURE.md
-Requires=multi-user.target
-After=multi-user.target
-AllowIsolate=yes
-
-[Install]
-Alias=graphical.target

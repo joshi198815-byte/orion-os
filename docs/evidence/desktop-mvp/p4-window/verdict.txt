@@ -1,5 +1,0 @@
-source=orion-os-test.img
-collected_at=2026-12-09T15:59:56Z
-P4_VERDICT=WINDOW_RUNNING
-frame=p4-window/frame-p4-window.png
-guest_log=p4-window/guest-p4-window.txt

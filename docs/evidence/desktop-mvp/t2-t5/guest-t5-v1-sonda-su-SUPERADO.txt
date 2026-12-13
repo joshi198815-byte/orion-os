@@ -1,39 +1,0 @@
-start utc=2026-12-08T01:04:33Z
-rule=PRESENTE lines=52
-rule_action="org.freedesktop.timedate1.set-timezone",
-rule_group=if (!subject.isInGroup("sudo") && !subject.isInGroup("wheel")) {
-polkitd=inactive
-polkitd_bin=/usr/lib/polkit-1/polkitd
-orion login: T5MARK polkit_arrancado=active
-admin_user=orion groups=orion,adm,sudo,audio,video,input,render
-hostnamed=active
-timedated=active
-session_probe=script+su
-loginctl_dentro_sesion=]3008;start=52b93b772d7b43acac00646cd9a83ec9;user=root;hostname=orion;machineid=8554e15a09e645d6ba13a7d8e4acd1d7;bootid=3864bf85ff074e91a814bae2eba5cfea;pid=782;pidfdid=4561;comm=su;targetuser=orion;sessionid=c2;type=session\ 1 1000 orion - 632 manager -     no -|c2 1000 orion - 782 user    pts/0 no -|]3008;end=52b93b772d7b43acac00646cd9a83ec9\
-set_timezone_out=]3008;start=df519d17f0844fa886a66f870738298e;user=root;hostname=orion;machineid=8554e15a09e645d6ba13a7d8e4acd1d7;bootid=3864bf85ff074e91a814bae2eba5cfea;pid=804;pidfdid=326;comm=su;targetuser=orion;sessionid=c3;type=session\Failed to set time zone: Access denied as the requested operation requires interactive authentication. However, interactive authentication has not been enabled by the calling program.|rc=1|]3008;end=df519d17f0844fa886a66f870738298e\
-timezone_after=Etc/UTC
-SET_TIMEZONE=FAIL
-set_hostname_out=]3008;start=8a84104fce8f41f2adc7869f88514121;user=root;hostname=orion;machineid=8554e15a09e645d6ba13a7d8e4acd1d7;bootid=3864bf85ff074e91a814bae2eba5cfea;pid=849;pidfdid=4594;comm=su;targetuser=orion;sessionid=c4;type=session\Could not set static hostname: Access denied as the requested operation requires interactive authentication. However, interactive authentication has not been enabled by the calling program.|rc=1|]3008;end=8a84104fce8f41f2adc7869f88514121\
-hostname_after=orion
-SET_HOSTNAME=FAIL
-set_ntp_out=]3008;start=9da2335ddd1b4780aa98b13e452cab48;user=root;hostname=orion;machineid=8554e15a09e645d6ba13a7d8e4acd1d7;bootid=3864bf85ff074e91a814bae2eba5cfea;pid=881;pidfdid=4614;comm=su;targetuser=orion;sessionid=c5;type=session\Failed to set ntp: Access denied as the requested operation requires interactive authentication. However, interactive authentication has not been enabled by the calling program.|rc=1|]3008;end=9da2335ddd1b4780aa98b13e452cab48\
-ntp_after=yes
-SET_NTP=SIN_CAMBIO
-sin_sesion_tz=America/Bogota
-sin_sesion_out=Failed to set time zone: Access denied as the requested operation requires interactive authentication. However, interactive authentication has not been enabled by the calling program.|rc=1
-sin_sesion_timezone=Etc/UTC
-SIN_SESION=BLOQUEADO_ESPERADO
-probe_user=t5probe groups=t5probe
-fuera_grupo_tz=Europe/Lisbon
-fuera_grupo_out=]3008;start=5ffe80fd45554067a3136c26e5dbf611;user=root;hostname=orion;machineid=8554e15a09e645d6ba13a7d8e4acd1d7;bootid=3864bf85ff074e91a814bae2eba5cfea;pid=958;pidfdid=402;comm=su;targetuser=t5probe;sessionid=c6;type=session\Failed to set time zone: Access denied as the requested operation requires interactive authentication. However, interactive authentication has not been enabled by the calling program.|rc=1|]3008;end=5ffe80fd45554067a3136c26e5dbf611\
-fuera_grupo_timezone=Etc/UTC
-FUERA_GRUPO=BLOQUEADO_ESPERADO
-diag_polkit_version=Error parsing options: Unknown option --version
-session 1 uid=1000 active=yes remote=no seat=none type=unspecified
-session 2 uid=1001 active=yes remote=no seat=none type=unspecified
-pkcheck_root=
-pkcheck_en_sesion=PKCHECK=polkit\56result=auth_admin_keep polkit\56retains_authorization_after_challenge=1 Authorization requires authentication and -u wasn't passed. rc=2|
-journal_polkit=Dec 08 00:59:33 orion systemd[1]: Starting polkit.service - Authorization Manager...|Dec 08 00:59:35 orion polkitd[817]: Started polkitd version 127|Dec 08 00:59:36 orion systemd[1]: Started polkit.service - Authorization Manager.|-- Boot 9f7dcc757a2c4483b8a67b4dafc582be --|Dec 08 01:02:40 orion systemd[1]: Starting polkit.service - Authorization Manager...|Dec 08 01:02:41 orion polkitd[675]: Started polkitd version 127|Dec 08 01:02:42 orion systemd[1]: Started polkit.service - Authorization Manager.|-- Boot 3864bf85ff074e91a814bae2eba5cfea --|Dec 08 01:04:34 orion systemd[1]: Starting polkit.service - Authorization Manager...|Dec 08 01:04:37 orion polkitd[693]: Started polkitd version 127|Dec 08 01:04:38 orion systemd[1]: Started polkit.service - Authorization Manager.|
-journal_polkit_all=Dec 08 01:04:37 orion polkitd[693]: Started polkitd version 127|Dec 08 01:04:38 orion systemd[1]: Started polkit.service - Authorization Manager.|Dec 08 01:04:40 orion orion-t5.sh[629]: T5MARK polkit_arrancado=active|Dec 08 01:04:54 orion orion-t5.sh[629]: T5MARK diag_polkit_version=Error parsing options: Unknown option --version|Dec 08 01:05:01 orion orion-t5.sh[629]: T5MARK pkcheck_en_sesion=PKCHECK=polkit\56result=auth_admin_keep polkit\56retains_authorization_after_challenge=1 Authorization requires authentication and -u wasn't passed. rc=2||Dec 08 01:05:02 orion orion-t5.sh[629]: T5MARK journal_polkit=Dec 08 00:59:33 orion systemd[1]: Starting polkit.service - Authorization Manager...|Dec 08 00:59:35 orion polkitd[817]: Started polkitd version 127|Dec 08 00:59:36 orion systemd[1]: Started polkit.service - Authorization Manager.|-- Boot 9f7dcc757a2c4483b8a67b4dafc582be --|Dec 08 01:02:40 orion systemd[1]: Starting polkit.service - Authorization Manager...|Dec 08 01:02:41 orion polkitd[675]: Started polkitd version 127|Dec 08 01:02:42 orion systemd[1]: Started polkit.service - Authorization Manager.|-- Boot 3864bf85ff074e91a814bae2eba5cfea --|Dec 08 01:04:34 orion systemd[1]: Starting polkit.service - Authorization Manager...|Dec 08 01:04:37 orion polkitd[693]: Started polkitd version 127|Dec 08 01:04:38 orion systemd[1]: Started polkit.service - Authorization Manager.||
-done
-restore tz=Etc/UTC host=orion ntp=yes

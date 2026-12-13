@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Asistente de ORION OS.
+
+Modo de operacion segun lo que este realmente instalado:
+
+- ``voz``  : si existen los modulos ``vosk`` (reconocimiento) y el binario
+             ``piper`` (sintesis). Requiere los paquetes AUR correspondientes.
+- ``texto``: fallback siempre disponible, por consola. No finge escuchar.
+
+Nada de esto promete respuestas inteligentes: el asistente de esta version
+resuelve comandos locales (abrir apps, estado del sistema) y delega el resto.
+"""
+
+from __future__ import annotations
+
+import argparse
+import shutil
+import subprocess
+import sys
+
+VERSION = "0.1.0"
+
+
+def _tiene_vosk() -> bool:
+    try:
+        import vosk  # noqa: F401
+    except Exception:
+        return False
+    return True
+
+
+def _tiene_piper() -> bool:
+    return shutil.which("piper") is not None
+
+
+def detectar_modo() -> str:
+    """Devuelve ``voz`` solo si estan las dos piezas, si no ``texto``."""
+    return "voz" if (_tiene_vosk() and _tiene_piper()) else "texto"
+
+
+def estado() -> dict:
+    return {
+        "version": VERSION,
+        "modo": detectar_modo(),
+        "vosk": _tiene_vosk(),
+        "piper": _tiene_piper(),
+        "espeak": shutil.which("espeak-ng") is not None,
+    }
+
+
+def hablar(texto: str) -> None:
+    """Habla por el mejor motor disponible. Si no hay, no rompe."""
+    if _tiene_piper():
+        try:
+            subprocess.run(["piper", "--output-raw"], input=texto.encode(),
+                           stdout=subprocess.DEVNULL, check=False, timeout=20)
+            return
+        except Exception:
+            pass
+    if shutil.which("espeak-ng"):
+        subprocess.run(["espeak-ng", "-v", "es", texto], check=False, timeout=20)
+
+
+def responder(entrada: str) -> str:
+    texto = entrada.strip().lower()
+    if not texto:
+        return "No escuche nada."
+    if texto in {"estado", "status", "/estado"}:
+        e = estado()
+        return (f"ORION OS {e['version']}, modo {e['modo']}, "
+                f"vosk={'si' if e['vosk'] else 'no'}, piper={'si' if e['piper'] else 'no'}")
+    if texto in {"salir", "exit", "quit"}:
+        return "__SALIR__"
+    return ("Todavia no tengo una accion para eso. Comandos: estado, salir.")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="orion-asistente")
+    parser.add_argument("--check", action="store_true",
+                        help="imprime el estado y sale 0")
+    parser.add_argument("--texto", metavar="FRASE", help="responde una frase y sale")
+    args = parser.parse_args(argv)
+
+    if args.check:
+        e = estado()
+        print(f"ASISTENTE=OK modo={e['modo']} vosk={e['vosk']} "
+              f"piper={e['piper']} espeak={e['espeak']} version={e['version']}")
+        return 0
+
+    if args.texto:
+        print(responder(args.texto))
+        return 0
+
+    e = estado()
+    print(f"ORION {e['version']} — modo {e['modo']}. Escribi 'salir' para terminar.")
+    for linea in sys.stdin:
+        salida = responder(linea)
+        if salida == "__SALIR__":
+            break
+        print(salida)
+        hablar(salida)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

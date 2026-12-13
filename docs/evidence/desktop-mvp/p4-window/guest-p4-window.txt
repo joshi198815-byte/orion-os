@@ -1,4 +1,0 @@
-APP=konsole WAYLAND=/run/user/1000/wayland-0
-STATE=RUNNING
-VERDICT=WINDOW_RUNNING
--- p4-app.log --

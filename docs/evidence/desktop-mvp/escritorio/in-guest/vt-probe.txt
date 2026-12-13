@@ -1,2 +1,0 @@
-VT_PROBE active=tty1 wayland=si kwin=tty1 shell=?
-VT_SESIONES=2

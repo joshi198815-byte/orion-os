@@ -1,1 +1,0 @@
-T1_DOCK=CAPTURADO DOCK_peak=2.82% dock_dots=48 windows_tracked_mark=0

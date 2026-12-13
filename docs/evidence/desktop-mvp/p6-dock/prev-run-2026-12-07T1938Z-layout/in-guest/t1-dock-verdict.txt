@@ -1,6 +1,0 @@
-FRAME=/mnt/c/ORION OS/docs/evidence/desktop-mvp/p6-dock/in-guest/dock-ventanas.ppm
-DOCK_PEAK=2.82%
-DOCK_ACTIVITY=SI
-DOCK_DOTS=48
-WINDOWS_TRACKED_MARK=1
-T1_DOCK=CAPTURADO

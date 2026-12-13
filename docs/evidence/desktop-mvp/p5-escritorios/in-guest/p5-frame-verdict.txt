@@ -1,4 +1,0 @@
-FRAME=/var/tmp/orion-lab/logs/shots/desk-p5-5.ppm
-MID_peak=29.11% (umbral 2%)
-P5_SELECTOR=PRESENTE
-NOTA=medicion de la banda media; el veredicto de superficie del escritorio se emite en fb-desktop.txt sobre los frames base

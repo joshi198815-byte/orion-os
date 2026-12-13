@@ -1,81 +1,34 @@
-# Herramientas del agente (no parte del producto)
+# Herramientas del agente (no son producto)
 .jarvis/
 
-# Basura de herramienta (ver docs/development/DISK-HYGIENE.md): archivos
-# creados por error al invocar comandos con variables vacias, caches de test.
-$M
-$LOG
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
-
-# Builds y artefactos (anclado a la raíz: tools/build/ es código del producto)
+# Artefactos de build de la ISO
+/out/
 /build/
-*.log
-out/
-dist/
-*.o
-*.obj
-*.a
-*.so
-*.dll
-*.dylib
-*.exe
-CMakeFiles/
-CMakeCache.txt
-cmake_install.cmake
-
-# Imagenes y artefactos del sistema
+orion-profile/work/
 *.iso
 *.img
 *.qcow2
 *.vdi
 *.vmdk
 
-# Paquetes de assets entregados por el usuario (se versiona la copia extraida en
-# desktop/ORION_OS_Brand_Kit y desktop/ORION_OS_Desktop_Visual_Final, no el zip)
-/*.zip
+# Paquetes de assets entregados (el contenido extraido si se versiona)
+real arquitectura/*.zip
 
 # Python
 __pycache__/
 *.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 .venv/
 venv/
 *.egg-info/
 
-# Node
-node_modules/
-.next/
-npm-debug.log*
-
-# Rust
-target/
-
-# Qt/QML
-moc_*
-qrc_*.cpp
-*.qm
-
-# Evidencia de sondas VirGL: se versionan los resúmenes fijos
-# (host-virgl.txt, guest-virgl.txt, preflight-virgl.txt, inspect-new.txt),
-# NO los volcados por corrida VIRGL-<timestamp>/ (logs qemu, capturas, dumps
-# de sesión que sólo sirven para diagnosticar esa ejecución puntual).
-docs/evidence/phase4-virgl/VIRGL-*/
+# Logs
+*.log
 
 # IDE / SO
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
-
-# Frames crudos del laboratorio: se versionan las exportaciones PNG y los
-# veredictos; los PPM completos pesan ~3 MB por frame y se regeneran.
-# Archivo de corridas anteriores de la evidencia visual: se copia fuera del
-# arbol (ver tools/lab/t1-recapture.sh). Si alguna corrida vieja dejo copias
-# dentro del repo, no se versionan.
-docs/evidence/**/prev-run-*/
-
-# Insumos de diseno locales (moodboard y ZIP ya extraidos en desktop/): no se
-# versionan. La fuente rectora de texto (REALARQUITECTURA.MD) y el plan si.
-real arquitectura/*.zip
-real arquitectura/*.png
