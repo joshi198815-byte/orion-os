@@ -67,11 +67,18 @@ número del v1):
 
 ### FASE 0 — Desbloqueo visual (bloquea FASE 2)
 
+**Estado medido al 2026-12-13:** el compositor **sí expone** el escritorio; el
+problema es el capturador. En `shell-stderr.log` del guest la misma ventana pasa
+de `expuesta=0` a `expuesta=1` (líneas 28 y 76). Y `grim` quedó **descartado con
+causa**: habla `wlr-screencopy`, que es de wlroots y KWin no implementa
+(`docs/development/CAPTURA-IN-GUEST.md`). Por eso T0.1 cambia de objetivo.
+
 | ID | Tarea | Verificación |
 |---|---|---|
-| T0.1 | **Determinar por qué KWin no expone `ORION Desktop`**: cliente layer-shell mínimo que pida `LayerBottom` y reporte `isExposed()` dentro del guest | `expuesta=1` en el cliente de prueba |
-| T0.2 | Según T0.1: corregir la causa en el shell **o** documentar el ajuste de KWin (una sola fuente de fondo) | frame in-guest con el wallpaper visible: `lum > 0.02` y `color > 5` medido con `measure-frame.py` |
-| T0.3 | Re-baseline: `pytest` completo + C++ + `validate_repo.py` con los números de esta fecha | los tres comandos del gate en verde |
+| T0.1 | **Confirmar la VT gráfica antes de capturar** (`fgconsole` en el guest + `screendump` sólo si es la VT del compositor) | un frame con `measure-frame.py` → `COMPUESTO=SI` |
+| T0.2 | Si `screendump` no alcanza: `org.kde.KWin.ScreenShot2` por `qdbus`/`busctl` (el portal como alternativa; `grim` **no aplica**) | mismo criterio: `COMPUESTO=SI` sobre el PNG del guest |
+| T0.3 | Con captura fiable, verificar que el escritorio se ve: wallpaper + barra + dock | `lum > 0.02`, `color > 5`, `TASKBAR_CHIPS >= 1` |
+| T0.4 | Re-baseline: `pytest` completo + C++ + `validate_repo.py` con los números de esta fecha | los tres comandos del gate en verde |
 
 Si T0.2 no se puede cerrar, el plan **no** avanza a FASE 2: se sigue midiendo ahí.
 

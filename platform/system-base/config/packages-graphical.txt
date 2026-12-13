@@ -168,3 +168,4 @@ fontconfig
 # la regla versionada es platform/system-base/config/polkit/50-orion-settings.rules
 # y la instala tools/build/build-base-image.sh en /etc/polkit-1/rules.d/.
 polkitd
+grim
