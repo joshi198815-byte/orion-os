@@ -476,6 +476,13 @@ int main(int argc, char *argv[])
     context->setContextProperty(QStringLiteral("Settings"), &settings);
     context->setContextProperty(QStringLiteral("SystemServices"), &services);
     context->setContextProperty(QStringLiteral("OrionVersion"), app.applicationVersion());
+    // `AssetPaths` se registra ademas como singleton de `Orion.Assets`, pero los
+    // QML del shell (Main, LockScreen, SettingsPanel) lo usan sin ese import y
+    // Qt lo reportaba como `ReferenceError: AssetPaths is not defined`: el
+    // `Image` del fondo quedaba sin `source` y el escritorio salia NEGRO
+    // (medido 2026-12-13, shell-stderr.log del guest). Se publica tambien como
+    // context property para que el nombre resuelva en cualquier QML sin import.
+    context->setContextProperty(QStringLiteral("AssetPaths"), &assets);
 
     QObject::connect(
         &engine, &QQmlApplicationEngine::objectCreationFailed, &app,

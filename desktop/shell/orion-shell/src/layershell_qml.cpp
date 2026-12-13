@@ -82,6 +82,19 @@ void OrionLayerShell::configure(QObject *window, int role) const
     // forzarlo al ancho del output lo convertiria en una banda que cruza la
     // pantalla y bloquea clics.
     const bool ownSize = (role == ToastPanel);
+
+    // El escritorio (rol Background) se configura con keyboard=false y sin
+    // reserva. Evidencia: la medicion in-guest registrada en layershell_qml.h:37-43
+    // muestra que las superficies con keyboard=1 NUNCA llegan a pantalla,
+    // mientras barra, dock y toast (keyboard=0) se pintan siempre. El sintoma
+    // medido el 2026-12-13 fue exactamente ese: el Image del fondo en
+    // status=Ready 1920x1080, la ventana con visible=true y geo=1280x800, y el
+    // frame NEGRO (lum 0.0006) salvo barra y dock. Se fija antes del switch para
+    // que valga sin depender de la rama.
+    if (role == Background) {
+        orion::layershell::configure(quickWindow, kAnchorsFull, -1, false);
+        return;
+    }
     const int targetWidth = ownSize
         ? (quickWindow->width() > 0 ? quickWindow->width() : out.width())
         : out.width();

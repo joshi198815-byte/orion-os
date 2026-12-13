@@ -230,6 +230,14 @@ Item {
             // Si el JPG no esta instalado se usa la base SVG del paquete
             // Desktop Visual Final (no se inventa un fondo).
             onStatusChanged: {
+                // Rastro medible: el frame negro puede ser "no se mapeo la
+                // superficie" o "el Image quedo en Error/null". Sin este log los
+                // dos casos se ven igual desde afuera (medido 2026-12-13: el
+                // escritorio salia negro con los 6 fondos instalados y
+                // AssetPaths resolved=1).
+                console.info("orion-shell: wallpaper source=" + source
+                             + " status=" + status + " size=" + sourceSize.width
+                             + "x" + sourceSize.height)
                 if (status === Image.Error && source !== Theme.wallpaperFallback)
                     source = Theme.wallpaperFallback;
             }
@@ -254,6 +262,17 @@ Item {
         Component.onCompleted: {
             LayerShell.configure(desktopWindow, OrionLayerShell.Background);
             desktopWindow.show();
+            // El background puede quedar sin mapear si el compositor recibe la
+            // configuracion antes de conocer el output; se re-configura y se
+            // reasegura visible-1 en el primer ciclo, cuando el output virtual
+            // ya tiene tamano. El log hace visible cual de los dos caminos mapeo.
+            Qt.callLater(function() {
+                LayerShell.configure(desktopWindow, OrionLayerShell.Background);
+                desktopWindow.show();
+                console.info("orion-shell: desktop background visible="
+                             + desktopWindow.visible + " geo="
+                             + desktopWindow.width + "x" + desktopWindow.height)
+            })
         }
     }
 

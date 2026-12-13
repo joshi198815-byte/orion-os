@@ -226,6 +226,12 @@ install_assets() {
     local src dst n=0
     log "instalando assets de marca (brand kit + desktop visual final)"
     while IFS='|' read -r src dst; do
+        # CRLF fuera: en un mapa editado en Windows el \r se pega al origen y el
+        # `-f` falla con "asset declarado y ausente" (medido 2026-12-13: 93
+        # lineas con CR, la instalacion abortaba y la imagen quedaba sin
+        # wallpapers ni iconos; el escritorio se veia con fondo plano).
+        src=${src%$'\r'}
+        dst=${dst%$'\r'}
         case "$src" in ''|\#*) continue ;; esac
         [ -f "$REPO_ROOT/$src" ] || die "asset declarado y ausente: $src"
         install -D -m 0644 "$REPO_ROOT/$src" "$R$dst" || return 1

@@ -67,14 +67,70 @@ python -m pytest tests/unit -q --timeout=120        -> 789 passed, 17 skipped, 3
 ./build/test-cpp/test-settings-service              -> FALLOS=0
 ```
 
-## Lo que esto NO cubre todavía
+## Segundo fix: `AssetPaths` no resolvía y el fondo quedaba negro
+
+Con el Dock ya visible, el frame seguía con **fondo negro**. La causa estaba en
+`shell-stderr.log` del guest:
+
+```
+qrc:/qt/qml/Orion/Shell/LockScreen.qml:21: ReferenceError: AssetPaths is not defined
+qrc:/qt/qml/Orion/Shell/SettingsPanel.qml:723: ReferenceError: AssetPaths is not defined
+```
+
+`AssetPaths` se registraba **sólo** como singleton de `Orion.Assets`
+(`main.cpp`), y los QML del shell lo usan sin importar ese módulo. Qt no
+resolvía el nombre, `AssetPaths.wallpaperFor(...)` lanzaba, y el `Image` del
+fondo quedaba **sin `source`**.
+
+Fix en `src/main.cpp`: además del singleton se publica como context property,
+que resuelve el nombre en cualquier QML sin import:
+
+```cpp
+context->setContextProperty(QStringLiteral("AssetPaths"), &assets);
+```
+
+Cubierto por `tests/unit/test_assetpaths_injection.py` (4 casos): la context
+property existe, el singleton se conserva, la instancia sobrevive al bloque (no
+es un puntero a stack) y todo QML que usa `AssetPaths.` está cubierto por una de
+las dos vías.
+
+## Tercer fix: `assets.map` con CRLF abortaba la instalación de assets
+
+El rootfs se quedó sin `/usr/share/orion/assets/` porque
+`install-graphical.sh` moría con `asset declarado y ausente`: el mapa venía con
+**93 líneas CRLF**, así que `read -r src dst` dejaba un `\r` pegado al origen y
+`[ -f "$REPO_ROOT/$src" ]` nunca lo encontraba.
+
+- `tools/graphical/assets.map` normalizado a LF.
+- `install-graphical.sh` limpia el `\r` en el borde (`src=${src%$'\r'}`), para
+  que un checkout de Windows no vuelva a romper la imagen.
+
+Resultado: `wallpapers instalados: 6` y `/usr/share/kwin/scripts/orion-windows`
+presente. **Regla**: un archivo de datos leído por un script POSIX no puede
+depender de cómo lo guardó el editor.
+
 
 El frame in-guest con el escritorio nuevo (Dock visible + imagen del kit) requiere
 una corrida con la imagen rebuildeada con este binario: la copia de trabajo
-`/var/tmp/orion-lab/runtime/orion-os-test.img` tiene el `/usr/bin/orion-shell`
-anterior. Comando para cerrarlo:
+`/var/tmp/orion-lab/runtime/orion-os-test.img` tenía el `/usr/bin/orion-shell`
+anterior.
+
+**Estado del rebuild (2026-12-13 06:03Z):** `.jarvis/scripts/orion-shell-build.sh`
+compiló el shell nuevo y su smoke test confirma el cambio de autohide **en el
+binario**, antes de tocar la imagen:
+
+```
+orion-shell:   win=0x5aba280eb7f0 tipo=1 visible=1 expuesta=1 geo=800x56+0+744 titulo=ORION Dock
+orion-shell:   pantalla primaria= geo=800x800 dpr=1.00
+SMOKE=PASS (vivo y con superficies)
+```
+
+`ORION Dock ... visible=1` es la prueba directa de que el Dock ya no nace en
+`opacity: 0`. Después de eso, `tools/testing/t6-chain.sh` stageó el binario en el
+rootfs (6967515615093e50) y lanzó la reconstrucción de la imagen; el frame
+in-guest queda para cuando esa corrida termine. Comando:
 
 ```bash
-tools/testing/t6-chain.sh     # reinstala el binario en el rootfs y reconstruye
+tools/testing/t6-chain.sh     # stage + imagen + boot-prepare + sonda in-guest
 # luego: screenshot por QMP y comparar contra real arquitectura/*.png
 ```
