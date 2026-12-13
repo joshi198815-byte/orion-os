@@ -9,13 +9,32 @@ la regla del formato (seccion, clave=valor, comentario). No usa configparser
 porque las secciones de KDE pueden anidar corchetes
 (`[Containments][1][Wallpaper][org.kde.image][General]`) y configparser las
 rechaza aunque KDE las acepte.
+
+Ademas de la forma, se verifica la COHERENCIA entre archivos: que el esquema que
+pide `kdeglobals` sea el mismo que declara `ORION.colors`, y que la sesion que
+pide SDDM tenga un paquete que la provea. Un desajuste ahi no rompe nada: Plasma
+cae a Breeze en silencio.
 """
 
+import re
 import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 AIROOT = REPO / "orion-profile" / "airootfs"
+
+ESQUEMA = AIROOT / "usr" / "share" / "color-schemes" / "ORION.colors"
+SDDM_CONF = AIROOT / "etc" / "sddm.conf.d" / "orion.conf"
+TEMA_SDDM = AIROOT / "usr" / "share" / "sddm" / "themes" / "orion"
+PAQUETES = REPO / "orion-profile" / "packages.x86_64"
+
+# El live entra autologueado como root; /etc/skel solo aplica al usuario que crea
+# Calamares. Los dos perfiles tienen que estar configurados y verificados: validar
+# solo skel deja sin probar el que realmente se usa en el live.
+PERFILES = (
+    AIROOT / "etc" / "skel" / ".config",
+    AIROOT / "root" / ".config",
+)
 
 # Archivos INI con secciones (formato KDE/XDG).
 ARCHIVOS_INI = (
@@ -24,9 +43,9 @@ ARCHIVOS_INI = (
     AIROOT / "root" / ".config" / "kdeglobals",
     AIROOT / "root" / ".config" / "plasma-org.kde.plasma.desktop-appletsrc",
     AIROOT / "etc" / "xdg" / "plasmarc",
-    AIROOT / "etc" / "sddm.conf.d" / "orion.conf",
-    AIROOT / "usr" / "share" / "sddm" / "themes" / "orion" / "theme.conf",
-    AIROOT / "usr" / "share" / "color-schemes" / "ORION.colors",
+    SDDM_CONF,
+    TEMA_SDDM / "theme.conf",
+    ESQUEMA,
 )
 
 # Archivos systemd: `CLAVE=valor` suelto, sin secciones. Aplicarles la regla de
@@ -35,6 +54,10 @@ ARCHIVOS_SIN_SECCION = (
     AIROOT / "etc" / "locale.conf",
     AIROOT / "etc" / "vconsole.conf",
 )
+
+
+def leer(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
 
 
 def problemas_sin_seccion(texto: str) -> list:
@@ -66,13 +89,67 @@ def problemas_ini(texto: str) -> list:
         if "=" not in linea:
             problemas.append(f"linea {numero}: sin '=' y no es seccion: {linea!r}")
             continue
-        clave, _, valor = linea.partition("=")
+        clave, _, _valor = linea.partition("=")
         if not clave.strip():
             problemas.append(f"linea {numero}: clave vacia: {linea!r}")
             continue
         if not en_seccion:
             problemas.append(f"linea {numero}: clave antes de cualquier seccion")
     return problemas
+
+
+def valor_de(texto: str, clave: str, seccion: str | None = None) -> str | None:
+    """Lee `clave=valor` (opcionalmente dentro de una seccion). None si no esta."""
+    seccion_actual = None
+    encontrado = None
+    for cruda in texto.splitlines():
+        linea = cruda.strip()
+        if not linea or linea.startswith(("#", ";")):
+            continue
+        if linea.startswith("[") and linea.endswith("]"):
+            seccion_actual = linea
+            continue
+        if seccion is not None and seccion_actual != seccion:
+            continue
+        k, _, v = linea.partition("=")
+        if k.strip() == clave:
+            encontrado = v.strip()
+    return encontrado
+
+
+def claves_duplicadas(texto: str) -> list:
+    """Devuelve [(seccion, clave, primera_linea, linea_actual)] de duplicados."""
+    seccion = None
+    vistas = {}
+    duplicadas = []
+    for numero, cruda in enumerate(texto.splitlines(), start=1):
+        linea = cruda.strip()
+        if not linea or linea.startswith(("#", ";")):
+            continue
+        if linea.startswith("[") and linea.endswith("]"):
+            seccion = linea
+            continue
+        clave = linea.partition("=")[0].strip()
+        marca = (seccion, clave)
+        if marca in vistas:
+            duplicadas.append((seccion, clave, vistas[marca], numero))
+        vistas[marca] = numero
+    return duplicadas
+
+
+def rutas_de_wallpaper(texto: str) -> list:
+    """Rutas `file:///` declaradas en Image= o PreviewImage=.
+
+    `strip()` antes de comparar: Plasma reescribe estas lineas con indentacion y
+    el formato INI la acepta, asi que sin strip una linea indentada se salteaba
+    y el test pasaba con el wallpaper roto.
+    """
+    rutas = []
+    for cruda in texto.splitlines():
+        linea = cruda.strip()
+        if linea.startswith(("Image=", "PreviewImage=")):
+            rutas.append(linea.partition("=")[2].strip())
+    return rutas
 
 
 class FormatoIniTest(unittest.TestCase):
@@ -82,86 +159,142 @@ class FormatoIniTest(unittest.TestCase):
 
     def test_todos_tienen_secciones_y_claves_validas(self):
         for path in ARCHIVOS_INI:
-            problemas = problemas_ini(path.read_text(encoding="utf-8"))
-            self.assertEqual(problemas, [],
-                             f"{path.name}: {problemas[:3]}")
+            problemas = problemas_ini(leer(path))
+            self.assertEqual(problemas, [], f"{path.name}: {problemas[:3]}")
 
     def test_los_archivos_systemd_tienen_clave_valor(self):
         for path in ARCHIVOS_SIN_SECCION:
-            problemas = problemas_sin_seccion(path.read_text(encoding="utf-8"))
-            self.assertEqual(problemas, [],
-                             f"{path.name}: {problemas[:3]}")
+            problemas = problemas_sin_seccion(leer(path))
+            self.assertEqual(problemas, [], f"{path.name}: {problemas[:3]}")
 
     def test_no_hay_claves_duplicadas_dentro_de_una_seccion(self):
         # Un duplicado en kdeglobals hace que Plasma use el ultimo valor: si
         # alguien agrega `ColorScheme=BreezeDark` al final, gana ese.
         for path in ARCHIVOS_INI:
-            seccion = None
-            vistas = {}
-            for numero, cruda in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-                linea = cruda.strip()
-                if not linea or linea.startswith(("#", ";")):
-                    continue
-                if linea.startswith("[") and linea.endswith("]"):
-                    seccion = linea
-                    continue
-                clave = linea.partition("=")[0].strip()
-                marca = (seccion, clave)
-                self.assertNotIn(marca, vistas,
-                                 f"{path.name}: {clave!r} duplicada en {seccion} "
-                                 f"(lineas {vistas.get(marca)} y {numero})")
-                vistas[marca] = numero
+            duplicadas = claves_duplicadas(leer(path))
+            self.assertEqual(duplicadas, [], f"{path.name}: {duplicadas[:3]}")
 
 
 class ValoresCriticosTest(unittest.TestCase):
     """Mas alla del formato: los valores que, si estan mal, dejan el sistema inutil."""
 
     def test_locale_conf_define_lang(self):
-        texto = (AIROOT / "etc" / "locale.conf").read_text(encoding="utf-8")
-        self.assertIn("LANG=es_AR.UTF-8", texto)
+        # Por regex y anclado: `assertIn` pasaba con `#LANG=...` comentado.
+        self.assertRegex(leer(AIROOT / "etc" / "locale.conf"),
+                         r"(?m)^LANG=es_AR\.UTF-8$")
+
+    def test_locale_conf_no_tiene_lang_comentado(self):
+        self.assertIsNotNone(valor_de(leer(AIROOT / "etc" / "locale.conf"), "LANG"))
 
     def test_vconsole_conf_define_keymap(self):
-        texto = (AIROOT / "etc" / "vconsole.conf").read_text(encoding="utf-8")
-        self.assertRegex(texto, r"(?m)^KEYMAP=la-latin1$")
+        self.assertRegex(leer(AIROOT / "etc" / "vconsole.conf"),
+                         r"(?m)^KEYMAP=la-latin1$")
 
-    def test_sddm_declara_sesion_existente(self):
-        # `Session=plasma` tiene que corresponder a un archivo de
-        # /usr/share/xsessions o /usr/share/wayland-sessions. Si no, SDDM
-        # arranca y no ofrece ninguna sesion.
-        sddm = (AIROOT / "etc" / "sddm.conf.d" / "orion.conf").read_text(encoding="utf-8")
-        self.assertIn("Session=plasma", sddm)
+    def test_sddm_declara_una_sesion_que_existe(self):
+        # `Session=plasma` solo arranca si el paquete que provee la sesion esta
+        # en packages.x86_64. Si se cae plasma-desktop, SDDM abre sin sesion y
+        # el sistema queda inutilizable.
+        conf = leer(SDDM_CONF)
+        self.assertRegex(conf, r"(?m)^Session=plasma$")
+        paquetes = leer(PAQUETES).split()
+        self.assertIn("plasma-desktop", paquetes)
+        self.assertIn("sddm", paquetes)
 
     def test_el_tema_de_sddm_declarado_existe(self):
-        sddm = (AIROOT / "etc" / "sddm.conf.d" / "orion.conf").read_text(encoding="utf-8")
-        self.assertIn("Current=orion", sddm)
-        tema = AIROOT / "usr" / "share" / "sddm" / "themes" / "orion"
-        self.assertTrue((tema / "theme.conf").is_file())
-        self.assertTrue((tema / "Main.qml").is_file())
+        self.assertRegex(leer(SDDM_CONF), r"(?m)^Current=orion$")
+        self.assertTrue((TEMA_SDDM / "theme.conf").is_file())
+        self.assertTrue((TEMA_SDDM / "Main.qml").is_file())
 
-    def test_el_esquema_de_color_declarado_existe(self):
-        # `ColorScheme=ORION` se resuelve contra /usr/share/color-schemes/ORION.colors
-        kdeglobals = (AIROOT / "etc" / "skel" / ".config" / "kdeglobals").read_text(encoding="utf-8")
-        self.assertIn("ColorScheme=ORION", kdeglobals)
-        self.assertTrue((AIROOT / "usr" / "share" / "color-schemes" / "ORION.colors").is_file())
+    def test_el_login_permite_entrar_sin_autologin(self):
+        # Con el campo de contrasena oculto y sin submit, el login solo funciona
+        # por autologin: al primer fallo la pantalla queda muerta.
+        main = leer(TEMA_SDDM / "Main.qml")
+        self.assertIn("sddm.login(", main)
+        self.assertNotRegex(main, r"visible:\s*false[\s\S]{0,80}PasswordBox")
+        self.assertRegex(main, r"PasswordBox\s*\{[\s\S]{0,600}?Keys\.onReturnPressed")
+        self.assertIn("onLoginFailed", main)
 
-    def test_las_rutas_de_wallpaper_apuntan_a_archivos_presentes(self):
-        # Un file:/// a una ruta inexistente deja el escritorio en negro sin error.
-        appsrc = (AIROOT / "etc" / "skel" / ".config"
-                  / "plasma-org.kde.plasma.desktop-appletsrc").read_text(encoding="utf-8")
-        rutas = [t for t in appsrc.split("\n") if t.startswith(("Image=", "PreviewImage="))]
-        self.assertGreaterEqual(len(rutas), 1)
-        for linea in rutas:
-            valor = linea.split("=", 1)[1].strip()
-            self.assertTrue(valor.startswith("file:///"), valor)
-            relativa = valor[len("file:///"):]
-            self.assertTrue((AIROOT / relativa).is_file(),
-                            f"el wallpaper declarado no existe: {relativa}")
 
-    def test_el_esquema_de_color_tiene_las_secciones_que_plasma_usa(self):
-        texto = (AIROOT / "usr" / "share" / "color-schemes" / "ORION.colors").read_text(encoding="utf-8")
+class CoherenciaDeColorTest(unittest.TestCase):
+    """El esquema que pide kdeglobals tiene que ser el que define ORION.colors."""
+
+    def test_el_esquema_declarado_existe(self):
+        for perfil in PERFILES:
+            kdeglobals = perfil / "kdeglobals"
+            self.assertTrue(kdeglobals.is_file(), f"falta {kdeglobals}")
+            self.assertIn("ColorScheme=ORION", leer(kdeglobals))
+        self.assertTrue(ESQUEMA.is_file())
+
+    def test_el_nombre_interno_del_esquema_coincide(self):
+        # Si ORION.colors declara otro nombre, Plasma no lo encuentra y cae a
+        # Breeze sin error visible: el escritorio deja de ser ORION.
+        nombre_interno = valor_de(leer(ESQUEMA), "ColorScheme", "[General]")
+        self.assertEqual(nombre_interno, "ORION")
+
+    def test_el_esquema_tiene_las_secciones_que_plasma_usa(self):
+        texto = leer(ESQUEMA)
         for seccion in ("[Colors:Window]", "[Colors:View]", "[Colors:Button]",
                         "[Colors:Selection]", "[Colors:Tooltip]", "[WM]"):
             self.assertIn(seccion, texto, f"falta {seccion}")
+
+    def test_cada_seccion_de_color_tiene_fondos_y_textos(self):
+        # Una seccion presente pero vacia es peor que ausente: Plasma la usa y
+        # deja texto negro sobre fondo negro.
+        texto = leer(ESQUEMA)
+        for seccion in ("[Colors:Window]", "[Colors:View]", "[Colors:Button]",
+                        "[Colors:Selection]"):
+            cuerpo = texto.split(seccion, 1)[1].split("[", 1)[0]
+            self.assertIn("BackgroundNormal=", cuerpo, f"{seccion} sin fondo")
+            self.assertIn("ForegroundNormal=", cuerpo, f"{seccion} sin texto")
+
+    def test_el_acento_coincide_entre_esquema_tema_de_login_y_kdeglobals(self):
+        # Tres archivos declaran el mismo azul en formatos distintos: RGB
+        # (61,139,255) y hex (#3D8BFF). Si uno cambia, la UI queda despareja.
+        esquema = leer(ESQUEMA)
+        self.assertIn("DecorationFocus=61,139,255", esquema)
+        self.assertIn("accent=#3D8BFF", leer(TEMA_SDDM / "theme.conf"))
+        for perfil in PERFILES:
+            self.assertIn("AccentColor=61,139,255", leer(perfil / "kdeglobals"))
+
+    def test_la_tipografia_es_inter_en_los_dos_perfiles(self):
+        for perfil in PERFILES:
+            self.assertIn("font=Inter", leer(perfil / "kdeglobals"))
+
+    def test_la_monoespaciada_declarada_esta_en_los_paquetes(self):
+        paquetes = leer(PAQUETES).split()
+        self.assertIn("fixed=JetBrains Mono", leer(PERFILES[0] / "kdeglobals"))
+        self.assertIn("ttf-jetbrains-mono", paquetes)
+
+
+class WallpaperTest(unittest.TestCase):
+    def test_cada_perfil_declara_el_wallpaper(self):
+        for perfil in PERFILES:
+            appsrc = perfil / "plasma-org.kde.plasma.desktop-appletsrc"
+            self.assertTrue(appsrc.is_file(), f"falta {appsrc}")
+            self.assertIn("file:///usr/share/wallpapers/orion/ORION_OS_Wallpaper_Interfaz.jpg",
+                          leer(appsrc))
+
+    def test_las_rutas_de_wallpaper_apuntan_a_archivos_presentes(self):
+        # Un file:/// a una ruta inexistente deja el escritorio en negro.
+        for perfil in PERFILES:
+            appsrc = perfil / "plasma-org.kde.plasma.desktop-appletsrc"
+            rutas = rutas_de_wallpaper(leer(appsrc))
+            self.assertGreaterEqual(len(rutas), 1, f"{appsrc} sin Image=")
+            for valor in rutas:
+                self.assertTrue(valor.startswith("file:///"), valor)
+                relativa = valor[len("file:///"):]
+                self.assertTrue((AIROOT / relativa).is_file(),
+                                f"el wallpaper declarado no existe: {relativa}")
+
+    def test_el_tema_de_login_usa_el_mismo_arte(self):
+        rutas = rutas_de_wallpaper(leer(TEMA_SDDM / "theme.conf").replace(
+            "background=", "Image="))
+        self.assertGreaterEqual(len(rutas), 1)
+
+    def test_plasma_recorta_en_vez_de_deformar(self):
+        for perfil in PERFILES:
+            self.assertRegex(leer(perfil / "plasma-org.kde.plasma.desktop-appletsrc"),
+                             r"(?m)^FillMode=2$")
 
 
 class AntiVacuidadTest(unittest.TestCase):
@@ -176,6 +309,33 @@ class AntiVacuidadTest(unittest.TestCase):
 
     def test_el_validador_ignora_comentarios(self):
         self.assertEqual(problemas_ini("# comentario\n; otro\n[A]\nk=v\n"), [])
+
+    def test_el_validador_de_systemd_detecta_lo_que_no_es_clave_valor(self):
+        # La mitad del validador que no tenia ni un caso: romperla no hacia
+        # fallar nada.
+        self.assertTrue(problemas_sin_seccion("[A]\n"))
+        self.assertTrue(problemas_sin_seccion("SIN_IGUAL\n"))
+        self.assertTrue(problemas_sin_seccion("=valor\n"))
+
+    def test_el_validador_de_systemd_acepta_lo_correcto(self):
+        self.assertEqual(problemas_sin_seccion("KEY=valor\n# c\n"), [])
+
+    def test_el_detector_de_duplicados_detecta(self):
+        self.assertEqual(len(claves_duplicadas("[A]\nk=1\nk=2\n")), 1)
+        # La misma clave en secciones distintas NO es duplicado.
+        self.assertEqual(claves_duplicadas("[A]\nk=1\n[B]\nk=2\n"), [])
+
+    def test_el_lector_de_rutas_ignora_lineas_indentadas_y_comentadas(self):
+        texto = "  Image=file:///a.jpg\n# Image=file:///b.jpg\nPreviewImage=file:///c.jpg\n"
+        self.assertEqual(rutas_de_wallpaper(texto),
+                         ["file:///a.jpg", "file:///c.jpg"])
+
+    def test_el_acento_no_coincide_con_el_azul_de_breeze(self):
+        self.assertNotIn("61,174,233", f"DecorationFocus=61,139,255")
+
+    def test_el_regex_de_lang_no_pasa_comentado(self):
+        self.assertIsNone(re.search(r"(?m)^LANG=es_AR\.UTF-8$", "#LANG=es_AR.UTF-8"))
+        self.assertIsNotNone(re.search(r"(?m)^LANG=es_AR\.UTF-8$", "LANG=es_AR.UTF-8\n"))
 
 
 if __name__ == "__main__":

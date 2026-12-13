@@ -1,8 +1,15 @@
 // Tema de login de ORION OS para SDDM.
 //
-// Deliberadamente minimo: fondo de marca + titulo + campo de usuario. Un tema
+// Deliberadamente minimo: fondo de marca + titulo + usuario + contrasena. Un tema
 // con animaciones consume RAM en el momento de arranque, que es justo cuando la
 // maquina tiene menos disponible. Mantenerlo chico es parte del objetivo.
+//
+// El campo de contrasena NO puede estar oculto: con autologin de root el login
+// funciona de casualidad, pero al primer fallo de autologin (o al cerrar sesion)
+// la pantalla queda muerta y no hay forma de entrar.
+//
+// `sddm.login(usuario, clave, sesion)` no devuelve valor; el error se conoce por
+// la senal `loginFailed`, que se conecta para limpiar la contrasena.
 import QtQuick 2.15
 import SddmComponents 2.0
 
@@ -16,11 +23,21 @@ Rectangle {
     property string acento: config.accent || "#3D8BFF"
     property string titulo: config.title || "ORION OS"
     property string subtitulo: config.subtitle || ""
+    property string sesion: "plasma"
+
+    function entrar() {
+        sddm.login(usuario.text, clave.text, root.sesion);
+    }
+
+    function limpiar() {
+        clave.text = "";
+        clave.forceActiveFocus();
+    }
 
     Image {
         anchors.fill: parent
         source: root.fondo
-        // 1 = PreserveAspectCrop: cubre la pantalla sin deformar el arte.
+        // PreserveAspectCrop: cubre la pantalla sin deformar el arte.
         fillMode: Image.PreserveAspectCrop
     }
 
@@ -66,6 +83,23 @@ Rectangle {
             focusColor: root.acento
             hoverColor: root.acento
             KeyNavigation.tab: clave
+            KeyNavigation.backtab: clave
+        }
+
+        PasswordBox {
+            id: clave
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: 320
+            height: 46
+            font.pointSize: 12
+            focusColor: root.acento
+            hoverColor: root.acento
+            KeyNavigation.tab: usuario
+            KeyNavigation.backtab: usuario
+            // Enter en el campo de contrasena es el camino normal para entrar.
+            Keys.onReturnPressed: root.entrar()
+            Keys.onEnterPressed: root.entrar()
+            onAccepted: root.entrar()
         }
 
         Text {
@@ -77,18 +111,9 @@ Rectangle {
         }
     }
 
-    PasswordBox {
-        id: clave
-        visible: false
-        width: 320
-        height: 46
-        font.pointSize: 12
-        focusColor: root.acento
-    }
-
     Connections {
         target: sddm
-        function onLoginSucceeded() {}
+        function onLoginFailed() { root.limpiar(); }
     }
 
     Component.onCompleted: usuario.forceActiveFocus()
