@@ -1,0 +1,16 @@
+[Containments][1]
+activityId=00000000-0000-0000-0000-000000000000
+formfactor=0
+immutability=1
+lastScreen=0
+location=0
+plugin=org.kde.desktop
+wallpaperplugin=org.kde.image
+
+[Containments][1][Wallpaper][org.kde.image][General]
+# Fondo de marca ORION. Es el arte de la referencia visual (real arquitectura/)
+# copiado dentro de la imagen por .jarvis/scripts/copiar-wallpapers.ps1.
+# FillMode=2 (recortar y escalar) para que no se deforme en 16:9 y 4:3.
+Image=file:///usr/share/wallpapers/orion/ORION_OS_Wallpaper_Interfaz.jpg
+FillMode=2
+PreviewImage=file:///usr/share/wallpapers/orion/ORION_OS_Wallpaper_Interfaz.jpg

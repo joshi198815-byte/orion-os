@@ -1,0 +1,5 @@
+[Theme]
+# Tema visual de Plasma (widgets). BreezeDark es la base; el color y la
+# tipografia los pone ORION.colors + kdeglobals.
+name=breeze-dark
+widgetStyle=Breeze
