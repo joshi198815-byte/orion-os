@@ -107,7 +107,11 @@ esac
 # subvolumenes. El guest lo monta con tools/lab/guest-mount-share.sh.
 SHARE_ARGS=()
 if [ "${ORION_SHARE:-0}" = "1" ]; then
-  SHARE_PATH="${ORION_SHARE_PATH:-/mnt/c/ORION OS}"
+  # Staging angosto: exportar el repo completo cuelga el mount 9p (drvfs +
+  # build/ con GB: el serial deja de crecer en "Starting orion-share").
+  REPO_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+  SHARE_PATH="${ORION_SHARE_PATH:-$REPO_DIR/.jarvis/share}"
+  [ -d "$SHARE_PATH" ] || bash "$REPO_DIR/tools/lab/stage-share.sh" >/dev/null 2>&1
   [ -d "$SHARE_PATH" ] || { echo "FATAL: no existe $SHARE_PATH para compartir"; exit 6; }
   SHARE_ARGS=(-virtfs "local,path=$SHARE_PATH,mount_tag=orionrepo,security_model=none,multidevs=remap")
   echo "share: 9p $SHARE_PATH -> mount_tag=orionrepo"

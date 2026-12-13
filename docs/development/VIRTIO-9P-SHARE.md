@@ -31,6 +31,42 @@ verificó con dos arranques de prueba:
 
 Ambas arrancan; se usa la primera (una línea, sin device extra).
 
+## Límite medido (y por qué no se sigue insistiendo aquí)
+
+El transporte se verificó, el **montaje dentro del guest no completa**:
+
+```
+share: 9p /mnt/c/ORION OS/.jarvis/share -> mount_tag=orionrepo
+QEMU_VIRTFS=SI
+[ OK ] Starting orion-share.service - ORI…- montar el repo del host por 9p...
+        (el serial deja de crecer en 63047 B, sin "Finished"/"Stopped")
+```
+
+Descartes hechos, cada uno con evidencia:
+
+| Probado | Resultado |
+|---|---|
+| `path=/mnt/c/ORION OS` (repo entero) | cuelga — drvfs + `build/` con GB |
+| `path=.jarvis/share` (8.2 MB, 24 QML + 6 assets + binario) | **también cuelga** |
+| `share=on` en `-virtfs` | QEMU lo rechaza: `Invalid parameter 'share'` |
+| `-fsdev local` + `-device virtio-9p-pci` | arranca igual; mismo cuelgue |
+| `9p.ko` en el rootfs | presente, 12 claves `9P` en el config del kernel |
+
+O sea: no es el tamaño, no es el flag y no falta el módulo. El `mount -t 9p -o
+trans=virtio` no retorna contra un export servido sobre drvfs/NTFS.
+
+**No se insiste más por ahora** porque el objetivo de esta pieza —iterar el shell
+sin reconstruir la imagen— ya está cubierto por el medidor de sway
+(`check-composicion-sway.sh`: 15 s, `COMPUESTO=SI`), y cada intento de 9p cuesta
+~3 min de arranque.
+
+### Siguiente intento, si se retoma (en este orden)
+
+1. `trans=tcp` con `qemu-9pfsd`/`virtfs-proxy-helper` en el host: no pasa por
+   virtio y el error del mount es legible.
+2. Exportar desde ext4 (`/var/tmp/orion-lab/share`) en vez de `/mnt/c`, para
+   descartar drvfs como causa del cuelgue.
+
 ## Lo que ya está probado
 
 ```
