@@ -77,6 +77,47 @@ imagen permita medir las tres variantes:
 `tools/lab/try-desktop-layer.sh <capa>` inyecta el drop-in y reporta si el Desktop
 quedó `expuesta=1` leído del log, no del ojo.
 
+## Diagnóstico cerrado con números (2026-12-13, T0.1/T0.2)
+
+La sonda reportó la VT activa desde dentro del guest:
+
+```
+VT_PROBE active=tty1 wayland=si kwin=tty1 shell=tty1
+```
+
+Es decir: **la VT era la correcta** y KWin estaba en ella. Se capturó igual y el
+frame salió con barra superior y dock perfectos, pero **sin wallpaper**.
+
+El medidor, corregido para mirar la banda central (20%..80%, que excluye barra y
+dock), da la diferencia exacta:
+
+| Frame | central lum | central color | UI | FONDO | COMPUESTO |
+|---|---|---|---|---|---|
+| sway (mismo binario, mismos assets) | 0.0634 | 15.0 | SI | **SI** | SI |
+| guest (KWin) | 0.0356 | 7.0 | SI | **NO** | **NO** |
+
+Conclusión medida: **el shell pinta la UI (barra, dock) en KWin, pero la capa
+`LayerBottom` con el wallpaper no llega al scanout**. En wlroots sí llega.
+
+Antes de esta corrección el medidor decía `COMPUESTO=SI` en el guest con
+`color=7.2`, porque el promedio del frame completo se salvaba con la barra. Era un
+falso positivo: cualquier frame con dock "pasaba". Los umbrales quedan calibrados
+con estos dos frames y escritos junto al código (`tools/lab/measure-frame.py`).
+
+### Lo que queda para FASE 0 (una sola cosa)
+
+Saber por qué KWin no compone `LayerBottom` y sí `LayerTop`/`Overlay`. Vías
+medibles, en orden de coste:
+
+1. Probar `ORION_DESKTOP_LAYER=top` (la variable ya existe): si con `top` el
+   wallpaper aparece, es que KWin ignora `Bottom` para layer-shell en este setup.
+2. Si `top` tampoco: mover el wallpaper a un `Window` normal (no layer-shell) y
+   dejarlo detrás con `lower()`, que es lo que hace un escritorio sin compositor
+   especializado.
+
+El runner `tools/lab/try-desktop-layer.sh <capa>` ya hace la prueba 1 completa:
+inyecta el drop-in, arranca, captura y reporta `expuesta=` leído del log.
+
 ## Siguiente paso, ya acotado (no es adivinar)
 
 Medir por qué KWin no expone la capa `Bottom` en este setup. Dos candidatos

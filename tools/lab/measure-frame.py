@@ -71,8 +71,19 @@ def medir(path: Path) -> dict:
     bordes = 0
     umbral = 24
 
+    # Banda central: 20%..80% del alto y del ancho. Es donde debe estar el
+    # wallpaper; la barra (arriba) y el dock (abajo) quedan fuera a proposito,
+    # porque su contenido puede dar "compuesto" a un escritorio vacio.
+    y0 = int(alto * 0.20)
+    y1 = max(y0 + 1, int(alto * 0.80))
+    x0 = int(ancho * 0.20)
+    x1 = max(x0 + 1, int(ancho * 0.80))
+    c_total = 0
+    c_l = 0
+    c_color = 0
+
     previa = None
-    for fila in filas:
+    for y, fila in enumerate(filas):
         n = len(fila) // 3
         for i in range(n):
             r, g, b = fila[i * 3 : i * 3 + 3]
@@ -84,11 +95,21 @@ def medir(path: Path) -> dict:
                 pr, pg, pb = previa[i * 3 : i * 3 + 3]
                 if abs(l - (299 * pr + 587 * pg + 114 * pb) // 1000) > umbral:
                     bordes += 1
+            if y0 <= y < y1 and x0 <= i < x1:
+                c_l += l
+                c_color += max(r, g, b) - min(r, g, b)
+                c_total += 1
             total += 1
         previa = fila
 
     if total == 0:
         raise ValueError(f"{path.name}: frame vacío")
+
+    central = {
+        "luminancia": round(c_l / c_total / 255.0, 4) if c_total else 0.0,
+        "colorfulness": round(c_color / c_total * 100.0 / 255.0, 1) if c_total else 0.0,
+        "pixeles": c_total,
+    }
 
     return {
         "ancho": ancho,
@@ -96,6 +117,7 @@ def medir(path: Path) -> dict:
         "luminancia": round(suma_l / total / 255.0, 4),
         "colorfulness": round(suma_color / total * 100.0 / 255.0, 1),
         "bordes": round(bordes / total, 4),
+        "central": central,
     }
 
 
@@ -162,12 +184,26 @@ def main(argv: list[str] | None = None) -> int:
         print(f"FALLA: {exc}", file=sys.stderr)
         return 2
 
+    cen = m["central"]
     print(f"FRAME={m['ancho']}x{m['alto']} lum={m['luminancia']} "
           f"color={m['colorfulness']} bordes={m['bordes']}")
-    # Umbrales calibrados contra dos frames reales del 2026-12-13: escritorio
-    # negro in-guest (lum 0.0006, color 2.2) y escritorio compuesto en sway
-    # (lum 0.0591, color 17.4).
-    compuesto = m["luminancia"] > 0.02 and m["colorfulness"] > 5.0
+    print(f"CENTRAL lum={cen['luminancia']} color={cen['colorfulness']} "
+          f"pixeles={cen['pixeles']}")
+
+    # Veredicto en dos niveles, porque un frame con solo barra y dock NO es un
+    # escritorio (falso positivo real: color=7.2 sin wallpaper).
+    #   UI=SI       hay algo pintado (barra/dock): el compositor compone
+    #   FONDO=SI    la banda central tiene imagen (el wallpaper)
+    #   COMPUESTO   exige AMBOS
+    ui = m["colorfulness"] > 3.0 or m["luminancia"] > 0.02
+    # El fondo exige MAS que "hay algo de color": un degradado plano del tema
+    # pasa cualquier umbral bajo. Valores de referencia medidos el 2026-12-13:
+    #   sway  con wallpaper: central color=15.0  lum=0.0634
+    #   guest sin wallpaper: central color=7.0   lum=0.0356
+    fondo = cen["colorfulness"] > 11.0 and cen["luminancia"] > 0.05
+    print(f"UI={'SI' if ui else 'NO'}")
+    print(f"FONDO={'SI' if fondo else 'NO'}")
+    compuesto = ui and fondo
     print("COMPUESTO=SI" if compuesto else "COMPUESTO=NO")
     return 0 if compuesto else 1
 
