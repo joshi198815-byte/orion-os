@@ -7,18 +7,42 @@ Modo de operacion segun lo que este realmente instalado:
              ``piper`` (sintesis). Requiere los paquetes AUR correspondientes.
 - ``texto``: fallback siempre disponible, por consola. No finge escuchar.
 
-Nada de esto promete respuestas inteligentes: el asistente de esta version
-resuelve comandos locales (abrir apps, estado del sistema) y delega el resto.
+El asistente resuelve comandos locales (abrir apps, estado del sistema, abrir el
+asistente web de Jarvis) y delega el resto. No hay modelo de lenguaje incluido:
+decir lo contrario seria mentir sobre lo que hace.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
+import os
 import shutil
 import subprocess
 import sys
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
+
+# Apps que se pueden abrir por nombre. Se resuelve con el nombre del ejecutable
+# real: si el paquete no esta instalado, el asistente lo dice en vez de fallar.
+APPS = {
+    "navegador": ("firefox", "firefox"),
+    "firefox": ("navegador", "firefox"),
+    "terminal": ("konsole", "konsole"),
+    "consola": ("terminal", "konsole"),
+    "archivos": ("dolphin", "dolphin"),
+    "dolphin": ("archivos", "dolphin"),
+    "editor": ("kate", "kate"),
+    "kate": ("editor", "kate"),
+    "codigo": ("code", "code"),
+    "vscode": ("codigo", "code"),
+    "ajustes": ("systemsettings", "systemsettings"),
+    "configuracion": ("ajustes", "systemsettings"),
+}
+
+# Carpeta del repo de Jarvis en el sistema destino. Si no existe, se avisa: el
+# asistente no inventa una ruta.
+JARVIS_DIR = os.path.expanduser("~/jarvis")
 
 
 def _tiene_vosk() -> bool:
@@ -38,13 +62,39 @@ def detectar_modo() -> str:
     return "voz" if (_tiene_vosk() and _tiene_piper()) else "texto"
 
 
+def _leer_meminfo() -> dict:
+    """RAM total y disponible en MB, sin depender de psutil."""
+    datos: dict[str, int] = {}
+    try:
+        with open("/proc/meminfo", encoding="utf-8") as fh:
+            for linea in fh:
+                clave, _, resto = linea.partition(":")
+                if clave in ("MemTotal", "MemAvailable"):
+                    datos[clave] = int(resto.split()[0]) // 1024
+    except OSError:
+        pass
+    return datos
+
+
+def _cargar_promedio() -> str:
+    try:
+        with open("/proc/loadavg", encoding="utf-8") as fh:
+            return fh.read().split()[0]
+    except OSError:
+        return "?"
+
+
 def estado() -> dict:
+    mem = _leer_meminfo()
     return {
         "version": VERSION,
         "modo": detectar_modo(),
         "vosk": _tiene_vosk(),
         "piper": _tiene_piper(),
         "espeak": shutil.which("espeak-ng") is not None,
+        "ram_total_mb": mem.get("MemTotal", 0),
+        "ram_libre_mb": mem.get("MemAvailable", 0),
+        "carga": _cargar_promedio(),
     }
 
 
@@ -61,17 +111,73 @@ def hablar(texto: str) -> None:
         subprocess.run(["espeak-ng", "-v", "es", texto], check=False, timeout=20)
 
 
+def abrir_app(nombre: str) -> str:
+    """Abre una app conocida. Devuelve la respuesta, exitosa o no."""
+    ejecutable = APPS.get(nombre, (None, None))[1]
+    if ejecutable is None:
+        return f"No conozco la app {nombre!r}."
+    ruta = shutil.which(ejecutable)
+    if ruta is None:
+        return f"{ejecutable} no esta instalado."
+    try:
+        subprocess.Popen([ruta], stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError as exc:
+        return f"No pude abrir {ejecutable}: {exc}"
+    return f"Abriendo {ejecutable}."
+
+
+def abrir_jarvis() -> str:
+    """Lanza Jarvis si el repo esta clonado. No adivina rutas."""
+    paquete = os.path.join(JARVIS_DIR, "package.json")
+    if not os.path.isfile(paquete):
+        return f"Jarvis no esta en {JARVIS_DIR}. Clona el repo ahi primero."
+    if shutil.which("npm") is None:
+        return "Falta npm: sin Node no puedo arrancar Jarvis."
+    try:
+        subprocess.Popen(["npm", "run", "dev"], cwd=JARVIS_DIR,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True)
+    except OSError as exc:
+        return f"No pude arrancar Jarvis: {exc}"
+    return "Arrancando Jarvis en segundo plano."
+
+
 def responder(entrada: str) -> str:
     texto = entrada.strip().lower()
     if not texto:
         return "No escuche nada."
+
     if texto in {"estado", "status", "/estado"}:
         e = estado()
-        return (f"ORION OS {e['version']}, modo {e['modo']}, "
-                f"vosk={'si' if e['vosk'] else 'no'}, piper={'si' if e['piper'] else 'no'}")
+        ram = f"{e['ram_libre_mb']}/{e['ram_total_mb']} MB libres" if e["ram_total_mb"] else "RAM desconocida"
+        return (f"ORION OS {e['version']}, modo {e['modo']}, {ram}, "
+                f"carga {e['carga']}, vosk={'si' if e['vosk'] else 'no'}, "
+                f"piper={'si' if e['piper'] else 'no'}")
+
     if texto in {"salir", "exit", "quit"}:
         return "__SALIR__"
-    return ("Todavia no tengo una accion para eso. Comandos: estado, salir.")
+
+    if texto in {"ayuda", "help", "?"}:
+        return ("Comandos: estado, abrir <app>, jarvis, apps, salir. "
+                f"Apps: {', '.join(sorted(APPS))}.")
+
+    if texto in {"apps", "aplicaciones"}:
+        return "Puedo abrir: " + ", ".join(sorted(APPS)) + "."
+
+    if texto in {"jarvis", "abrir jarvis"}:
+        return abrir_jarvis()
+
+    if texto.startswith("abrir ") or texto.startswith("abri "):
+        nombre = texto.split(" ", 1)[1].strip()
+        # "abrir el navegador" / "abrir la terminal": se descarta el articulo.
+        for articulo in ("el ", "la ", "los ", "las "):
+            if nombre.startswith(articulo):
+                nombre = nombre[len(articulo):]
+        return abrir_app(nombre)
+
+    return ("Todavia no tengo una accion para eso. Escribi 'ayuda' para ver "
+            "los comandos.")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -79,12 +185,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--check", action="store_true",
                         help="imprime el estado y sale 0")
     parser.add_argument("--texto", metavar="FRASE", help="responde una frase y sale")
+    parser.add_argument("--json", action="store_true",
+                        help="con --check, imprime JSON en vez de una linea")
     args = parser.parse_args(argv)
 
     if args.check:
         e = estado()
-        print(f"ASISTENTE=OK modo={e['modo']} vosk={e['vosk']} "
-              f"piper={e['piper']} espeak={e['espeak']} version={e['version']}")
+        if args.json:
+            print(json.dumps(e, ensure_ascii=False))
+        else:
+            print(f"ASISTENTE=OK modo={e['modo']} vosk={e['vosk']} "
+                  f"piper={e['piper']} espeak={e['espeak']} version={e['version']}")
         return 0
 
     if args.texto:
@@ -92,7 +203,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     e = estado()
-    print(f"ORION {e['version']} — modo {e['modo']}. Escribi 'salir' para terminar.")
+    print(f"ORION {e['version']} — modo {e['modo']}. Escribi 'ayuda' o 'salir'.")
     for linea in sys.stdin:
         salida = responder(linea)
         if salida == "__SALIR__":

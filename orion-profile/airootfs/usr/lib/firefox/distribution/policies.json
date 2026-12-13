@@ -1,0 +1,69 @@
+{
+  "policies": {
+    "DisplayBookmarksToolbar": "never",
+    "Bookmarks": [
+      {
+        "Title": "ORION OS",
+        "URL": "about:home",
+        "Placement": "toolbar",
+        "Folder": "ORION"
+      },
+      {
+        "Title": "Documentacion ORION",
+        "URL": "file:///usr/share/doc/orion/",
+        "Placement": "toolbar",
+        "Folder": "ORION"
+      }
+    ],
+    "Homepage": {
+      "URL": "about:home",
+      "StartPage": "homepage",
+      "Locked": true
+    },
+    "SearchEngines": {
+      "Default": "DuckDuckGo",
+      "PreventInstalls": false
+    },
+    "DisableTelemetry": true,
+    "DisableFirefoxStudies": true,
+    "DisablePocket": true,
+    "DisableFeedbackCommands": true,
+    "DontCheckDefaultBrowser": true,
+    "OfferToSaveLogins": false,
+    "PasswordManagerEnabled": false,
+    "SearchSuggestEnabled": false,
+    "NetworkPrediction": false,
+    "FirefoxHome": {
+      "Search": true,
+      "TopSites": true,
+      "SponsoredTopSites": false,
+      "Highlights": false,
+      "Pocket": false,
+      "SponsoredPocket": false,
+      "Snippets": false,
+      "Locked": true
+    },
+    "Preferences": {
+      "browser.startup.homepage_override.mstone": {
+        "Value": "ignore",
+        "Status": "locked"
+      },
+      "browser.newtabpage.activity-stream.feeds.telemetry": {
+        "Value": false,
+        "Status": "locked"
+      },
+      "toolkit.telemetry.enabled": {
+        "Value": false,
+        "Status": "locked"
+      },
+      "browser.tabs.warnOnClose": {
+        "Value": false,
+        "Status": "default"
+      },
+      "media.ffmpeg.vaapi.enabled": {
+        "Value": true,
+        "Status": "default"
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=ORION Asistente
+Name[es]=Asistente ORION
+Comment=Asistente de ORION OS
+Comment[es]=Asistente de ORION OS
+# Terminal=true porque el asistente de esta version es de consola: abrirlo sin
+# terminal lo dejaria corriendo invisible, sin que el usuario vea respuesta.
+Exec=konsole --hold -e orion-asistente
+Icon=utilities-terminal
+Terminal=false
+Categories=Utility;Accessibility;
+Keywords=orion;asistente;assistant;voz;voice;
+StartupNotify=true
