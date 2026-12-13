@@ -600,7 +600,7 @@ OrionSurface {
             }
             Text {
                 width: parent.width
-                visible: SystemServices.updatesState.updatedAt.length > 0
+                visible: (SystemServices.updatesState.updatedAt || "").length > 0
                 text: qsTr("Índice de paquetes: %1").arg(SystemServices.updatesState.updatedAt)
                 color: Theme.muted
                 wrapMode: Text.WordWrap
@@ -609,8 +609,8 @@ OrionSurface {
             }
             Text {
                 width: parent.width
-                visible: SystemServices.updatesState.pending.length > 0
-                text: qsTr("Pendientes: %1").arg(SystemServices.updatesState.pending.join(" · "))
+                visible: (SystemServices.updatesState.pending || []).length > 0
+                text: qsTr("Pendientes: %1").arg((SystemServices.updatesState.pending || []).join(" · "))
                 color: Theme.muted
                 wrapMode: Text.WordWrap
                 font.family: Theme.fontFamily
@@ -691,8 +691,8 @@ OrionSurface {
             }
             Text {
                 width: parent.width
-                visible: SystemServices.applicationsState.apps.length > 0
-                text: SystemServices.applicationsState.apps.join(" · ")
+                visible: (SystemServices.applicationsState.apps || []).length > 0
+                text: (SystemServices.applicationsState.apps || []).join(" · ")
                 color: Theme.muted
                 wrapMode: Text.WordWrap
                 font.family: Theme.fontFamily
@@ -707,7 +707,7 @@ OrionSurface {
                 id: wallpaperSection
                 width: parent.width
                 spacing: Theme.spacingXs
-                visible: AssetPaths.wallpapers.length > 0
+                visible: (AssetPaths.wallpapers || []).length > 0
                 Text {
                     width: parent.width
                     text: qsTr("Fondo de escritorio · %1").arg(Settings.wallpaper)
@@ -779,8 +779,8 @@ OrionSurface {
             }
             Text {
                 width: parent.width
-                visible: SystemServices.hardwareState.disks.length > 0
-                text: qsTr("Discos: %1").arg(SystemServices.hardwareState.disks.join(" · "))
+                visible: (SystemServices.hardwareState.disks || []).length > 0
+                text: qsTr("Discos: %1").arg((SystemServices.hardwareState.disks || []).join(" · "))
                 color: Theme.muted
                 wrapMode: Text.WordWrap
                 font.family: Theme.fontFamily
