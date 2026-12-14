@@ -44,9 +44,11 @@ if grep -q '^DisplayServer=x11' "$CONF"; then
 else
   echo "CONF_DISPLAYSERVER=FALTA"
 fi
-if grep -q 'Backend=Software' "$REPO/orion-profile/airootfs/root/.config/kwinrc" 2>/dev/null; then
-  echo "CONF_KWINRC=OK"
+if grep -q '^Backend=' "$REPO/orion-profile/airootfs/root/.config/kwinrc" 2>/dev/null \
+   || grep -q '^KWIN_COMPOSE=' "$REPO/orion-profile/airootfs/etc/environment" 2>/dev/null \
+   || grep -q '^QT_QPA_PLATFORM=xcb' "$REPO/orion-profile/airootfs/etc/environment" 2>/dev/null; then
+  echo "CONF_KWINRC=FALTA (backend/vars invalidas para KWin 6 Wayland)"
 else
-  echo "CONF_KWINRC=FALTA"
+  echo "CONF_KWINRC=OK"
 fi
 echo "FIN=ok"

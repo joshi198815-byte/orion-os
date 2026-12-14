@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""Mide si una captura QMP tiene contenido (PNG o P6).
+
+QMP `screendump` escribe PNG aunque el destino se llame .ppm (medido 2026-12-12),
+asi que NO se asume extension: se mira la cabecera.
+
+Salida (siempre se imprime, se lee):
+  FORMATO=PNG|P6|OTRO
+  DIM=<w>x<h>
+  COLORES=<unicos cuantizados a 5 bits por canal, sobre muestra>
+  VEREDICTO=IMAGEN_CON_CONTENIDO|UNIFORME_O_NEGRA
+exit 0 solo si VEREDICTO=IMAGEN_CON_CONTENIDO
+"""
+import struct
+import sys
+import zlib
+
+
+def paeth(a, b, c):
+    p = a + b - c
+    pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+    if pa <= pb and pa <= pc:
+        return a
+    return b if pb <= pc else c
+
+
+def leer_png(d):
+    off, idat = 8, []
+    w = h = bd = ct = None
+    while off + 8 <= len(d):
+        largo = struct.unpack(">I", d[off:off + 4])[0]
+        tipo = d[off + 4:off + 8]
+        cuerpo = d[off + 8:off + 8 + largo]
+        off += 12 + largo
+        if tipo == b"IHDR":
+            w, h, bd, ct = struct.unpack(">IIBB", cuerpo[:10])
+        elif tipo == b"IDAT":
+            idat.append(cuerpo)
+        elif tipo == b"IEND":
+            break
+    if w is None or bd != 8 or ct not in (0, 2, 4, 6):
+        return None
+    canales = {0: 1, 2: 3, 4: 2, 6: 4}[ct]
+    fila = w * canales
+    crudo = zlib.decompress(b"".join(idat))
+    prev = bytearray(fila)
+    px = bytearray()
+    p = 0
+    for _ in range(h):
+        f = crudo[p]
+        p += 1
+        act = bytearray(crudo[p:p + fila])
+        p += fila
+        if f == 1:
+            for i in range(canales, fila):
+                act[i] = (act[i] + act[i - canales]) & 0xFF
+        elif f == 2:
+            for i in range(fila):
+                act[i] = (act[i] + prev[i]) & 0xFF
+        elif f == 3:
+            for i in range(fila):
+                izq = act[i - canales] if i >= canales else 0
+                act[i] = (act[i] + ((izq + prev[i]) >> 1)) & 0xFF
+        elif f == 4:
+            for i in range(fila):
+                izq = act[i - canales] if i >= canales else 0
+                arr = prev[i - canales] if i >= canales else 0
+                act[i] = (act[i] + paeth(izq, prev[i], arr)) & 0xFF
+        px += act
+        prev = act
+    return w, h, canales, px
+
+
+def medir(d):
+    if d[:8] == b"\x89PNG\r\n\x1a\n":
+        print("FORMATO=PNG")
+        r = leer_png(d)
+        if not r:
+            print("ERROR=png_no_soportado")
+            return 2
+        w, h, canales, px = r
+    elif d[:2] == b"P6":
+        print("FORMATO=P6")
+        cab, _, resto = d.partition(b"\n255\n")
+        w, h = [int(x) for x in cab.split()[1:3]]
+        canales, px = 3, resto
+    else:
+        print("FORMATO=OTRO cabecera=%r" % d[:8])
+        return 2
+
+    print("DIM=%dx%d" % (w, h))
+    total = w * h
+    paso = max(1, total // 200000)
+    cols = set()
+    for i in range(0, total, paso):
+        o = i * canales
+        cols.add((px[o] >> 3, px[o + 1] >> 3, px[o + 2] >> 3))
+    print("COLORES=%d" % len(cols))
+    con = len(cols) > 12
+    print("VEREDICTO=%s" % ("IMAGEN_CON_CONTENIDO" if con else "UNIFORME_O_NEGRA"))
+    return 0 if con else 1
+
+
+if __name__ == "__main__":
+    sys.exit(medir(open(sys.argv[1], "rb").read()))

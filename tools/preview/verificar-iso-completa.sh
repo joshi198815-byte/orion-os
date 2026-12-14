@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Verifica si la ISO actual incluye la configuracion de render por SOFTWARE.
 #
-# Contexto: los archivos `/etc/environment` y `kwinrc` (Backend=Software) se
-# agregaron al perfil DESPUES de que esta ISO se compilara (18:17). Si no estan
-# dentro del squashfs, la pantalla negra de la VM se explica: KWin sigue
-# intentando OpenGL por hardware y sin GPU no pinta nada.
+# Contexto: los archivos `/etc/environment` (llvmpipe, sin overrides que rompen
+# Wayland) se agregaron al perfil DESPUES de que esta ISO se compilara (18:17).
+# Si no estan dentro del squashfs, la pantalla negra de la VM se explica: KWin
+# intenta OpenGL por hardware y sin GPU no pinta.
 #
 # Se usa `unsquashfs -l` (listar) porque WSL no puede montar squashfs.
 set -uo pipefail

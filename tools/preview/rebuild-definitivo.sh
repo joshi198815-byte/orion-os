@@ -3,10 +3,11 @@
 #
 # Correcciones acumuladas que entran en esta ISO:
 #   1. Enlace de sddm (via preparar.sh, que ahora SI llama archwsl-build.sh).
-#   2. /etc/environment + kwinrc con render por SOFTWARE (el compositor no pinta
-#      sin GPU: se midio pantalla negra de 1 solo color).
+#   2. /etc/environment con render por SOFTWARE (llvmpipe) y SIN overrides que
+#      rompen Wayland (QT_QPA_PLATFORM=xcb, KWIN_COMPOSE=Q: este ultimo hacia
+#      segfault a kwin_wayland 6.8).
 #   3. sddm con `DisplayServer=x11` + xorg-server/xf86-video-vesa en el perfil,
-#      porque kwin_wayland no logra inicializar sin GPU.
+#      porque el greeter de sddm necesita X11 y kwin_wayland no inicializa sin GPU.
 #
 # Sin (3) el greeter X11 no arrancaria y el sistema quedaria SIN login. Por eso
 # se verifica que los paquetes existan antes de gastar 40 minutos.
@@ -37,10 +38,13 @@ CONF="$REPO/orion-profile/airootfs/etc/sddm.conf.d/orion.conf"
 grep -q '^DisplayServer=x11' "$CONF" 2>/dev/null && echo "SDDM_X11=OK" \
   || { echo "SDDM_X11=FALTA"; fallas=$((fallas + 1)); }
 
-# 3. kwinrc con software en ambas ubicaciones (live y skel).
+# 3. kwinrc SIN backend invalido (KWin 6 es Wayland-only) en ambas ubicaciones.
 for f in root/.config/kwinrc etc/skel/.config/kwinrc; do
-  grep -q 'Backend=Software' "$REPO/orion-profile/airootfs/$f" 2>/dev/null \
-    && echo "KWINRC=OK $f" || { echo "KWINRC=FALTA $f"; fallas=$((fallas + 1)); }
+  if grep -q '^Backend=' "$REPO/orion-profile/airootfs/$f" 2>/dev/null; then
+    echo "KWINRC=FALTA $f (Backend invalido)"; fallas=$((fallas + 1))
+  else
+    echo "KWINRC=OK $f"
+  fi
 done
 
 # 4. /etc/environment con las variables de software GL.

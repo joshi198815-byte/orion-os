@@ -1,0 +1,78 @@
+name: ISO + escritorio real (KVM)
+
+# Unica forma de ver el escritorio REAL de ORION OS sin gastar la PC del usuario:
+# el runner de GitHub tiene /dev/kvm (virtualizacion anidada), asi que QEMU
+# arranca a velocidad casi nativa. Es el mismo esquema que usa MoonOS en su CI
+# (.github/scripts/moonos-vm-test.py con -enable-kvm).
+#
+# Contrato: el job falla si no imprime `ESCRITORIO=OK` con una captura medida con
+# tools/ci/medir-captura.py (mas de 12 colores = hay algo dibujado).
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'orion-profile/**'
+      - 'tools/ci/**'
+      - '.github/workflows/iso-vm-test.yml'
+
+concurrency:
+  group: iso-vm-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  iso-y-escritorio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Liberar disco del runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost 2>/dev/null || true
+          df -h /
+
+      - name: Herramientas (QEMU + KVM)
+        run: |
+          command -v qemu-system-x86_64 || {
+            sudo apt-get update
+            sudo apt-get install -y qemu-system-x86 qemu-utils
+          }
+          ls -l /dev/kvm || echo "SIN /dev/kvm"
+          qemu-system-x86_64 -accel help
+
+      - name: Construir la ISO (archiso en contenedor)
+        run: |
+          set -o pipefail
+          mkdir -p out
+          docker run --rm --privileged \
+            -v "$PWD":/work -w /work \
+            -e REPO=/work -e WORK=/tmp/orion-build -e OUT=/work/out \
+            archlinux:latest \
+            bash -c 'pacman -Sy --noconfirm --needed archiso >/dev/null && bash /work/tools/ci/construir-iso.sh' \
+            | tee build.log
+          grep -q '^ISO=OK' build.log || { echo "ISO=FAIL"; exit 1; }
+          ls -l out/
+
+      - name: Arrancar la ISO y medir el escritorio
+        run: |
+          ISO=$(ls -t out/*.iso | head -1)
+          echo "ISO=$ISO bytes=$(stat -c %s "$ISO")"
+          bash tools/ci/verificar-escritorio.sh "$ISO" ./evidencia | tee verificar.log
+          grep -q '^ESCRITORIO=OK' verificar.log || { echo "ESCRITORIO=FAIL"; exit 1; }
+
+      - name: Subir evidencia
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidencia-escritorio
+          path: |
+            evidencia/escritorio.png
+            evidencia/serial.log
+            evidencia/serial-final.log
+            evidencia/qemu.log
+            verificar.log
+            build.log
+          if-no-files-found: warn
+          retention-days: 7
