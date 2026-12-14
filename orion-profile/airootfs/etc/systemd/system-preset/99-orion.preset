@@ -11,6 +11,11 @@
 # texto y nunca muestra el escritorio (fue exactamente el sintoma medido).
 enable sddm.service
 
+# Prepara el live ANTES de sddm: crea el usuario live (shell /bin/bash) y
+# escribe /etc/sddm.conf.d/90-live-autologin.conf. Sin esto el autologin
+# apunta a un usuario inexistente y sddm cae al greeter (pantalla negra).
+enable orion-live-setup.service
+
 # Red de emergencia: si sddm falla, hay consola en tty2 para diagnosticar.
 enable getty@tty2.service
 

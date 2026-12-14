@@ -78,6 +78,10 @@ espeak-ng
 python
 unzip
 bash-completion
+# zsh: el /etc/passwd base de archiso (releng) define el shell de root como
+# /usr/bin/zsh. Sin este paquete, pam_shells rechaza el autologin de root con
+# "User has an invalid shell" y el live queda en negro sin sesion.
+zsh
 btrfs-progs
 dosfstools
 e2fsprogs

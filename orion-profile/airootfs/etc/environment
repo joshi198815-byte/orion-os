@@ -1,18 +1,15 @@
 # Variables de entorno del sistema ORION OS.
 #
-# Por que este archivo existe
-# ---------------------------
-# En una VM sin GPU (QEMU con `-vga std`, sin passthrough ni virtio-gpu) KWin
-# intenta OpenGL por hardware, no lo consigue y la pantalla queda en NEGRO
-# uniforme: medido en vivo, la captura daba COLORES=1 (un solo color) con SDDM
-# ya arrancado. No es que el escritorio no arranque: arranca y no puede dibujar.
+# VACIO A PROPOSITO. MoonOS no define ningun override global de Mesa/Qt y
+# arranca igual en QEMU: con -vga virtio/std Mesa ya elige llvmpipe solo.
 #
-# Forzar el renderizado por software hace que Plasma SI pinte en esas maquinas.
-# El costo es mas CPU en el compositor, aceptable en un live.
-LIBGL_ALWAYS_SOFTWARE=1
-QT_QUICK_BACKEND=software
-QT_QPA_PLATFORM=xcb
-GALLIUM_DRIVER=llvmpipe
-KWIN_COMPOSE=Q
-MESA_GL_VERSION_OVERRIDE=4.5
-MESA_GLSL_VERSION_OVERRIDE=450
+# Lo que se quito y por que (medido en la ISO 0.2.0):
+#   LIBGL_ALWAYS_SOFTWARE / GALLIUM_DRIVER=llvmpipe -> forzaban software
+#     tambien donde hay GPU (el greeter de sddm y la sesion no lo necesitan).
+#   QT_QUICK_BACKEND=software -> Qt Quick por CPU para TODAS las apps.
+#   MESA_GL_VERSION_OVERRIDE / GLSL -> mentian la version de GL a las apps.
+#   KWIN_DRM_USE_MODIFIERS=0 -> global; si hace falta va por sesion en
+#     /etc/xdg/plasma-workspace/env/orion-vm.sh (solo VirtualBox/VMware).
+#
+# Prohibido volver a poner aca: QT_QPA_PLATFORM=xcb (rompe la sesion Wayland)
+# y KWIN_COMPOSE=Q (eliminado en KWin 6: segfault y pantalla negra).

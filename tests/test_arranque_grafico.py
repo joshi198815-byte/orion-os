@@ -1,4 +1,4 @@
-"""Contrato de arranque grafico de ORION (las 4 correcciones de video).
+"""Contrato de arranque grafico de ORION.
 
 Cada caso corresponde a un defecto REAL medido en QEMU, no a una precaucion
 teorica. Si alguno se rompe, la ISO arranca en consola de texto o muestra una
@@ -13,8 +13,11 @@ Los defectos y su evidencia:
    implemented"), el enlace lo crea `preparar.sh` en Linux y el build lo exige.
 
 2. **Pantalla negra con sddm "activo"** -> captura de 1280x800 con 1 solo color.
-   KWin intenta OpenGL por hardware, no lo consigue sin GPU y no pinta.
-   Arreglo: `Backend=Software` en kwinrc (root y skel) + `/etc/environment`.
+   Evidencia recogida en ArchWSL: Plasma 6.8 elimino la sesion X11 y KWin 6 es
+   Wayland-only; `KWIN_COMPOSE=Q` hacia **segfault** a `kwin_wayland` y
+   `QT_QPA_PLATFORM=xcb` rompia las apps Wayland.
+   Arreglo: `/etc/environment` con llvmpipe y sin esos overrides, y `kwinrc`
+   sin `Backend=` (atributo invalido en KWin 6).
 
 3. **Greeter Wayland** -> sddm levanta kwin_wayland como greeter y falla igual,
    antes de que la sesion aplique `/etc/environment`. Arreglo:
@@ -28,6 +31,7 @@ nunca se aplicaba aunque el script existiera. El test lo verifica explicitamente
 """
 
 import configparser
+import re
 import unittest
 from pathlib import Path
 
@@ -54,6 +58,18 @@ def lineas_paquete() -> list[str]:
         for linea in leer(PAQUETES).splitlines()
         if linea.strip() and not linea.strip().startswith("#")
     ]
+
+
+def variable_activa(texto: str, clave: str) -> str | None:
+    """Devuelve el valor de `clave=valor` activo (ignora comentarios)."""
+    for cruda in texto.splitlines():
+        linea = cruda.strip()
+        if not linea or linea.startswith(("#", ";")):
+            continue
+        k, _, v = linea.partition("=")
+        if k.strip() == clave:
+            return v.strip()
+    return None
 
 
 class Defecto1SddmHabilitadoTest(unittest.TestCase):
@@ -89,24 +105,48 @@ class Defecto1SddmHabilitadoTest(unittest.TestCase):
 
 
 class Defecto2RenderPorSoftwareTest(unittest.TestCase):
-    """Sin GPU, KWin no pinta: la captura daba 1 solo color."""
+    """Sin GPU, KWin 6 no pinta si se le fuerza un backend/overrides invalidos."""
 
-    def test_kwinrc_del_live_usa_backend_software(self):
+    def test_kwinrc_del_live_no_declara_backend(self):
         self.assertTrue(KWINRC_ROOT.is_file(), "falta root/.config/kwinrc")
-        texto = leer(KWINRC_ROOT)
-        self.assertIn("Backend=Software", texto)
-        self.assertIn("[Compositing]", texto)
+        self.assertIsNone(variable_activa(leer(KWINRC_ROOT), "Backend"),
+                          "kwinrc no debe declarar Backend= (KWin 6 es Wayland)")
 
-    def test_kwinrc_del_usuario_nuevo_tambien(self):
+    def test_kwinrc_del_usuario_nuevo_tampoco(self):
         self.assertTrue(KWINRC_SKEL.is_file(), "falta etc/skel/.config/kwinrc")
-        self.assertIn("Backend=Software", leer(KWINRC_SKEL))
+        self.assertIsNone(variable_activa(leer(KWINRC_SKEL), "Backend"))
 
-    def test_environment_fuerza_render_por_software(self):
+    def test_environment_no_fuerza_nada(self):
+        """MoonOS no define overrides globales y arranca igual en QEMU.
+
+        En QEMU con -vga virtio/std Mesa ya elige llvmpipe solo; forzar
+        LIBGL_ALWAYS_SOFTWARE/QT_QUICK_BACKEND a nivel sistema le quitaba la
+        GPU a quien la tiene y mentia la version de GL (MESA_GL_VERSION_OVERRIDE).
+        El workaround de DRM va por sesion: plasma-workspace/env/orion-vm.sh.
+        """
         self.assertTrue(ENVIRONMENT.is_file(), "falta /etc/environment")
         texto = leer(ENVIRONMENT)
-        for variable in ("LIBGL_ALWAYS_SOFTWARE=1", "QT_QUICK_BACKEND=software",
-                         "GALLIUM_DRIVER=llvmpipe"):
-            self.assertIn(variable, texto, f"falta {variable}")
+        for variable in ("LIBGL_ALWAYS_SOFTWARE", "QT_QUICK_BACKEND",
+                         "GALLIUM_DRIVER", "MESA_GL_VERSION_OVERRIDE",
+                         "MESA_GLSL_VERSION_OVERRIDE", "KWIN_DRM_USE_MODIFIERS"):
+            self.assertIsNone(variable_activa(texto, variable),
+                              f"/etc/environment no debe forzar {variable}")
+
+    def test_el_workaround_de_drm_es_por_sesion_y_solo_en_vm_exotica(self):
+        script = AIROOT / "etc" / "xdg" / "plasma-workspace" / "env" / "orion-vm.sh"
+        self.assertTrue(script.is_file(), "falta plasma-workspace/env/orion-vm.sh")
+        texto = leer(script)
+        self.assertIn("systemd-detect-virt", texto)
+        self.assertIn("KWIN_DRM_NO_AMS=1", texto)
+        # QEMU queda fuera a proposito: ahi KWin funciona sin el workaround.
+        self.assertRegex(texto, r"oracle\|vmware")
+
+    def test_environment_no_tiene_overrides_que_rompen_wayland(self):
+        texto = leer(ENVIRONMENT)
+        self.assertIsNone(variable_activa(texto, "KWIN_COMPOSE"),
+                          "KWIN_COMPOSE=Q aborta kwin_wayland")
+        self.assertIsNone(variable_activa(texto, "QT_QPA_PLATFORM"),
+                          "QT_QPA_PLATFORM=xcb rompe la sesion Wayland")
 
 
 class Defecto3GreeterX11Test(unittest.TestCase):
@@ -123,8 +163,73 @@ class Defecto3GreeterX11Test(unittest.TestCase):
             parser.read(SDDM_CONF, encoding="utf-8")
         except configparser.Error as exc:
             self.fail(f"orion.conf invalido: {exc}")
+        self.assertTrue(parser.has_section("General"))
+
+    def test_el_autologin_de_orion_conf_no_apunta_a_root(self):
+        """root + shell inexistente -> pam_shells rechaza -> greeter X11 -> negro."""
+        parser = configparser.ConfigParser(strict=False)
+        parser.optionxform = str
+        parser.read(SDDM_CONF, encoding="utf-8")
+        if parser.has_section("Autologin"):
+            self.assertNotEqual(parser.get("Autologin", "User"), "root",
+                                "el autologin a root fue la causa de la pantalla negra")
+
+
+class Defecto5AutologinUsuarioLiveTest(unittest.TestCase):
+    """Contrato de MoonOS: el live autologuea a un usuario normal, no a root.
+
+    Con un autologin valido sddm NO arranca su greeter: el primer compositor
+    que abre /dev/dri es el de la sesion Plasma (nada de Xorg robando el DRM
+    master ni de kwin_wayland como greeter).
+    """
+
+    AUTOLOGIN = AIROOT / "etc" / "sddm.conf.d" / "90-live-autologin.conf"
+    LIVE_SETUP = AIROOT / "usr" / "local" / "bin" / "orion-live-setup"
+    LIVE_UNIT = AIROOT / "etc" / "systemd" / "system" / "orion-live-setup.service"
+
+    def test_el_autologin_apunta_al_usuario_live(self):
+        self.assertTrue(self.AUTOLOGIN.is_file(), "falta 90-live-autologin.conf")
+        parser = configparser.ConfigParser(strict=False)
+        parser.optionxform = str
+        parser.read(self.AUTOLOGIN, encoding="utf-8")
         self.assertTrue(parser.has_section("Autologin"))
-        self.assertEqual(parser.get("Autologin", "User"), "root")
+        self.assertEqual(parser.get("Autologin", "User"), "orion")
+        self.assertEqual(parser.get("Autologin", "Session"), "plasma")
+
+    def test_el_live_setup_crea_el_usuario_con_un_shell_que_existe(self):
+        self.assertTrue(self.LIVE_SETUP.is_file(), "falta orion-live-setup")
+        texto = leer(self.LIVE_SETUP)
+        self.assertIn("useradd", texto)
+        self.assertRegex(texto, r"-s\s+\"?\$?\{?LIVE_SHELL\}?\"?")
+        self.assertIn('LIVE_SHELL="/bin/bash"', texto)
+        self.assertIn("passwd -d", texto)
+        self.assertIn("NOPASSWD: ALL", texto)
+        self.assertIn("90-live-autologin.conf", texto)
+
+    def test_el_live_setup_cubre_el_directorio_de_sddm(self):
+        texto = leer(self.LIVE_SETUP)
+        self.assertIn(".local/share/sddm", texto,
+                      "sddm escribe ~/.local/share/sddm: tiene que existir y ser del usuario")
+
+    def test_el_live_setup_arregla_el_shell_de_root_si_falta_zsh(self):
+        texto = leer(self.LIVE_SETUP)
+        self.assertIn("/usr/bin/zsh", texto)
+        self.assertIn("usermod -s", texto)
+
+    def test_la_unit_corre_antes_de_sddm_y_solo_en_el_live(self):
+        self.assertTrue(self.LIVE_UNIT.is_file(), "falta orion-live-setup.service")
+        texto = leer(self.LIVE_UNIT)
+        self.assertIn("ConditionKernelCommandLine=archisobasedir", texto)
+        self.assertRegex(texto, r"Before=.*\bdisplay-manager\.service")
+        self.assertIn("ExecStart=/usr/local/bin/orion-live-setup", texto)
+        self.assertIn("WantedBy=multi-user.target", texto)
+
+    def test_el_preset_habilita_el_live_setup(self):
+        self.assertRegex(leer(PRESET), r"(?m)^enable orion-live-setup\.service$")
+
+    def test_profiledef_le_da_permiso_de_ejecucion(self):
+        texto = leer(REPO / "orion-profile" / "profiledef.sh")
+        self.assertIn('["/usr/local/bin/orion-live-setup"]="0:0:755"', texto)
 
 
 class Defecto4XorgEnElPerfilTest(unittest.TestCase):
@@ -146,7 +251,9 @@ class CoherenciaTest(unittest.TestCase):
         paquetes = lineas_paquete()
         self.assertIn("plasma-desktop", paquetes)
         self.assertIn("sddm", paquetes)
-        self.assertRegex(leer(SDDM_CONF), r"(?m)^Session=plasma$")
+        # La sesion del autologin vive en 90-live-autologin.conf (usuario live).
+        self.assertRegex(leer(AIROOT / "etc" / "sddm.conf.d" / "90-live-autologin.conf"),
+                         r"(?m)^Session=plasma$")
 
     def test_no_hay_duplicados_de_paquetes(self):
         paquetes = lineas_paquete()
@@ -159,12 +266,15 @@ class AntiVacuidadTest(unittest.TestCase):
 
     def test_el_regex_de_displayserver_no_pasa_con_wayland(self):
         self.assertIsNone(
-            __import__("re").search(r"(?m)^DisplayServer=x11$", "DisplayServer=wayland"))
+            re.search(r"(?m)^DisplayServer=x11$", "DisplayServer=wayland"))
         self.assertIsNotNone(
-            __import__("re").search(r"(?m)^DisplayServer=x11$", "DisplayServer=x11\n"))
+            re.search(r"(?m)^DisplayServer=x11$", "DisplayServer=x11\n"))
 
-    def test_backend_hardware_no_cumple_el_contrato(self):
-        self.assertNotIn("Backend=Software", "[Compositing]\nBackend=OpenGL\n")
+    def test_backend_invalido_se_detecta(self):
+        self.assertEqual(variable_activa("[Compositing]\nBackend=Software\n",
+                                         "Backend"), "Software")
+        self.assertIsNone(variable_activa("[Compositing]\nEnabled=true\n",
+                                          "Backend"))
 
     def test_una_linea_comentada_de_paquete_no_cuenta(self):
         # #xorg-server no es un paquete instalado.

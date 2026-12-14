@@ -35,6 +35,10 @@ crear_enlace() {
 }
 
 crear_enlace sddm.service || exit 3
+
+# Prepara el live antes de sddm: crea el usuario live y su autologin.
+# Sin el enlace, la unit no corre y sddm busca un usuario que no existe.
+crear_enlace orion-live-setup.service || exit 3
 crear_enlace "getty@tty2.service" || exit 3
 
 # El preset tiene que estar para que tambien quede habilitado en el sistema

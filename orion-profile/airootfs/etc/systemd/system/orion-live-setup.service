@@ -1,0 +1,14 @@
+[Unit]
+Description=ORION OS: prepara la sesion Live (usuario live + autologin)
+# Solo en el live (la ISO arranca con archisobasedir=arch).
+ConditionKernelCommandLine=archisobasedir
+# Tiene que terminar ANTES de sddm: sddm lee el autologin al arrancar.
+Before=display-manager.service systemd-user-sessions.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/orion-live-setup
+
+[Install]
+WantedBy=multi-user.target

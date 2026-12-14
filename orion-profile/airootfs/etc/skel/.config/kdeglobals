@@ -2,7 +2,6 @@
 # Esquema de marca ORION: fondo azul muy oscuro (16,20,30) y acento #3D8BFF,
 # tomados de la referencia visual. El esquema vive en
 # /usr/share/color-schemes/ORION.colors.
-ColorScheme=ORION
 AccentColor=61,139,255
 font=Inter,10,-1,5,50,0,0,0,0,0
 menuFont=Inter,10,-1,5,50,0,0,0,0,0
@@ -11,6 +10,7 @@ smallestReadableFont=Inter,8,-1,5,50,0,0,0,0,0
 desktopFont=Inter,10,-1,5,50,0,0,0,0,0
 fixed=JetBrains Mono,10,-1,5,50,0,0,0,0,0
 
+ColorScheme=ORION
 [Icons]
 Theme=breeze-dark
 
@@ -18,3 +18,77 @@ Theme=breeze-dark
 AnimationDurationFactor=0.8
 SingleClick=false
 LookAndFeelPackage=org.kde.breezedark.desktop
+
+contrast=4
+[Colors:Button]
+BackgroundAlternate=42,52,72
+BackgroundNormal=22,28,40
+DecorationFocus=61,139,255
+DecorationHover=61,139,255
+ForegroundActive=96,165,250
+ForegroundInactive=150,163,183
+ForegroundLink=96,165,250
+ForegroundNegative=248,113,113
+ForegroundNeutral=251,191,36
+ForegroundNormal=232,238,248
+ForegroundPositive=74,222,128
+ForegroundVisited=167,139,250
+[Colors:Selection]
+BackgroundAlternate=61,139,255
+BackgroundNormal=61,139,255
+DecorationFocus=61,139,255
+DecorationHover=120,175,255
+ForegroundActive=255,255,255
+ForegroundInactive=224,232,244
+ForegroundLink=255,255,255
+ForegroundNegative=255,255,255
+ForegroundNeutral=255,255,255
+ForegroundNormal=255,255,255
+ForegroundPositive=255,255,255
+ForegroundVisited=224,232,244
+[Colors:Tooltip]
+BackgroundAlternate=22,28,40
+BackgroundNormal=16,20,30
+DecorationFocus=61,139,255
+DecorationHover=61,139,255
+ForegroundActive=96,165,250
+ForegroundInactive=150,163,183
+ForegroundLink=96,165,250
+ForegroundNegative=248,113,113
+ForegroundNeutral=251,191,36
+ForegroundNormal=232,238,248
+ForegroundPositive=74,222,128
+ForegroundVisited=167,139,250
+[Colors:View]
+BackgroundAlternate=16,20,30
+BackgroundNormal=22,28,40
+DecorationFocus=61,139,255
+DecorationHover=61,139,255
+ForegroundActive=96,165,250
+ForegroundInactive=150,163,183
+ForegroundLink=96,165,250
+ForegroundNegative=248,113,113
+ForegroundNeutral=251,191,36
+ForegroundNormal=232,238,248
+ForegroundPositive=74,222,128
+ForegroundVisited=167,139,250
+[Colors:Window]
+BackgroundAlternate=22,28,40
+BackgroundNormal=16,20,30
+DecorationFocus=61,139,255
+DecorationHover=61,139,255
+ForegroundActive=96,165,250
+ForegroundInactive=150,163,183
+ForegroundLink=96,165,250
+ForegroundNegative=248,113,113
+ForegroundNeutral=251,191,36
+ForegroundNormal=232,238,248
+ForegroundPositive=74,222,128
+ForegroundVisited=167,139,250
+[WM]
+activeBackground=16,20,30
+activeBlend=232,238,248
+activeForeground=232,238,248
+inactiveBackground=22,28,40
+inactiveBlend=150,163,183
+inactiveForeground=150,163,183

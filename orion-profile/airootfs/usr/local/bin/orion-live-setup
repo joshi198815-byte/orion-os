@@ -1,0 +1,60 @@
+#!/bin/bash
+# Prepara la sesion Live de ORION OS.
+#
+# Contrato copiado de MoonOS (github.com/Himplacencio/mi-p-gina, moonos/):
+# el live autologuea a un USUARIO NORMAL, no a root. Con un autologin valido
+# sddm no arranca su greeter, entonces ni Xorg ni KWin-como-greeter abren
+# /dev/dri: el primer compositor que toma el DRM master es el de la sesion
+# Plasma. Eso es lo que evita la PANTALLA NEGRA del live.
+#
+# No toca /etc/environment ni los overrides de Mesa: en QEMU Mesa ya elige
+# llvmpipe solo (MoonOS vive sin ninguno de esos overrides).
+set -u
+
+LIVE_USER="orion"
+LIVE_SHELL="/bin/bash"
+LIVE_DESC="ORION OS Live"
+
+# --- Usuario live ---------------------------------------------------------
+if ! id "$LIVE_USER" &>/dev/null; then
+    # -s /bin/bash: el shell tiene que existir. Un usuario con un shell que no
+    # esta instalado es rechazado por pam_shells y sddm cae al greeter X11
+    # (fue la causa medida de la pantalla negra en la 0.2.0).
+    useradd -m -G wheel,audio,video,storage,optical,input -s "$LIVE_SHELL" -c "$LIVE_DESC" "$LIVE_USER"
+fi
+passwd -d "$LIVE_USER" >/dev/null
+
+# root con un shell inexistente tambien rompe pam_shells: red de seguridad.
+if [ "$(getent passwd root | cut -d: -f7)" = "/usr/bin/zsh" ] && [ ! -x /usr/bin/zsh ]; then
+    usermod -s "$LIVE_SHELL" root
+fi
+
+# --- Home del usuario live ------------------------------------------------
+install -dm755 -o "$LIVE_USER" -g "$LIVE_USER" "/home/$LIVE_USER"
+install -dm755 -o "$LIVE_USER" -g "$LIVE_USER" "/home/$LIVE_USER/.config"
+# sddm guarda aca el estado de la ultima sesion; sin el directorio escribe
+# como root y la sesion siguiente no puede leerlo.
+install -dm755 -o "$LIVE_USER" -g "$LIVE_USER" "/home/$LIVE_USER/.local" 
+install -dm755 -o "$LIVE_USER" -g "$LIVE_USER" "/home/$LIVE_USER/.local/share"
+install -dm755 -o "$LIVE_USER" -g "$LIVE_USER" "/home/$LIVE_USER/.local/share/sddm"
+
+# En vivo la pantalla no se bloquea sola (si alguien deja instalando, no debe
+# encontrarse con el bloqueo a mitad de la instalacion).
+printf '[Daemon]\nAutolock=false\nLockOnResume=false\n' > "/home/$LIVE_USER/.config/kscreenlockerrc"
+chown "$LIVE_USER:$LIVE_USER" "/home/$LIVE_USER/.config/kscreenlockerrc"
+
+# --- sudo sin contraseña --------------------------------------------------
+install -dm750 /etc/sudoers.d
+echo "$LIVE_USER ALL=(ALL:ALL) NOPASSWD: ALL" > "/etc/sudoers.d/90-$LIVE_USER"
+chmod 440 "/etc/sudoers.d/90-$LIVE_USER"
+
+# --- Autologin ------------------------------------------------------------
+mkdir -p /etc/sddm.conf.d
+cat > /etc/sddm.conf.d/90-live-autologin.conf <<CONF
+[Autologin]
+User=$LIVE_USER
+Session=plasma
+Relogin=false
+CONF
+
+exit 0

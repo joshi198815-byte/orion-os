@@ -1,8 +1,6 @@
 [Compositing]
-# Igual que en /etc/skel: el live entra como root, asi que sin este archivo el
-# escritorio de la sesion viva sigue intentando OpenGL por hardware y queda en
-# negro. Medido: captura con COLORES=1 con SDDM ya corriendo.
+# El live entra como root. KWin 6 usa OpenGL sobre llvmpipe (ver /etc/environment);
+# el backend "Software"/QPainter ya no existe y hacia fallar el compositor.
 Enabled=true
-Backend=Software
 OpenGLIsUnsafe=false
 LatencyPolicy=Low

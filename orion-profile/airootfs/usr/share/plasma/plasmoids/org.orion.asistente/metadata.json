@@ -1,0 +1,17 @@
+{
+  "KPlugin": {
+    "Id": "org.orion.asistente",
+    "Name": "Asistente ORION",
+    "Name[es]": "Asistente ORION",
+    "Description": "Panel del asistente ORION: identidad, estado y acceso directo.",
+    "Description[es]": "Panel del asistente ORION: identidad, estado y acceso directo.",
+    "Icon": "orion",
+    "License": "GPL-3.0-or-later",
+    "Version": "1.0.0",
+    "Authors": [
+      { "Name": "ORION OS", "Email": "orion@localhost" }
+    ]
+  },
+  "KPackageStructure": "Plasma/Applet",
+  "X-Plasma-API-Minimum-Version": "6.0"
+}
