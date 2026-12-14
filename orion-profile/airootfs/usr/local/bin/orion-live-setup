@@ -84,8 +84,17 @@ systemctl start --no-block getty@tty1.service >/dev/null 2>&1 || true
 
 cat > "/home/$LIVE_USER/.bash_profile" <<'CONF'
 # ORION OS live: la consola 1 (VT 1) arranca Plasma Wayland sin display manager.
+#
+# NO envolver en `dbus-run-session`: crea un bus de sesion privado que deja de
+# lado el del gestor de usuario (systemd --user), y entonces falla cada
+# activacion de D-Bus. Medido en el live (run 49412713028, consola):
+#   dbus-daemon[1061]: Activated service 'org.freedesktop.systemd1' failed:
+#     Process org.freedesktop.systemd1 exited with status 1
+# ... repetido en bucle, la sesion dibujaba el fondo y la barra y se caia a la
+# consola. Con `exec startplasma-wayland` a secas, Plasma usa el bus que logind
+# ya preparo en /run/user/<uid>/bus y el gestor de usuario arranca.
 if [ -z "${WAYLAND_DISPLAY:-}" ] && [ "${XDG_VTNR:-0}" = "1" ] && [ "$(id -u)" != "0" ]; then
-    exec dbus-run-session -- startplasma-wayland
+    exec startplasma-wayland
 fi
 CONF
 chown "$LIVE_USER:$LIVE_USER" "/home/$LIVE_USER/.bash_profile"

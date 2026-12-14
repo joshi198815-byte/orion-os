@@ -66,13 +66,19 @@ class BarraSuperiorTest(unittest.TestCase):
 
     def test_el_orden_centra_el_reloj(self):
         orden = seccion(self.texto, "[Containments][3][General]").strip()
-        self.assertEqual(orden, "AppletOrder=4;5;22;23;6")
-        # 4=espacios, 5=spacer, 22=reloj, 23=spacer, 6=bandeja
+        self.assertEqual(orden, "AppletOrder=4;5;16;23;6")
+        # 4=espacios, 5=spacer, 16=reloj, 23=spacer, 6=bandeja
         self.assertIn("plugin=org.kde.plasma.panelspacer",
                       seccion(self.texto, "[Containments][3][Applets][23]"))
 
+    def test_hay_un_solo_reloj_en_la_barra(self):
+        """El appletsrc ya traia un digitalclock (16): agregar otro duplicaba."""
+        barra = self.texto.split("[Containments][3][Applets]")[1].split("[ScreenMapping]")[0]
+        self.assertEqual(barra.count("plugin=org.kde.plasma.digitalclock"), 1)
+        self.assertNotIn("[Containments][3][Applets][22]", self.texto)
+
     def test_el_reloj_muestra_la_fecha(self):
-        cuerpo = seccion(self.texto, "[Containments][3][Applets][22][Configuration][Appearance]")
+        cuerpo = seccion(self.texto, "[Containments][3][Applets][16][Configuration][Appearance]")
         self.assertIn("showDate=true", cuerpo)
 
 
