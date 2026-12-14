@@ -1,64 +1,77 @@
-# Escritorio real de ORION OS — evidencia verificada en CI
+# Escritorio de ORION OS en Plasma — evidencia del run 49415299852
 
-Fecha: 2026-12-14 · Run: https://github.com/joshi198815-byte/orion-os/actions/runs/49400738947
+Fecha: 2026-12-14 · Run: https://github.com/joshi198815-byte/orion-os/actions/runs/49415299852
+(job `iso-y-escritorio`, `conclusion=success`)
 
 ## Que se ve en la captura
 
-`escritorio-1280x800-2026-12-14.png` (1280x800) es el escritorio real del live:
+`escritorio-1280x800-2026-12-14.png` (1280x800) es el escritorio real del live, armado
+**dentro de Plasma** (no hay shell QML aparte; `desktop/shell/orion-shell` quedo archivado
+en el tag `legacy-pre-rebuild`):
 
-- wallpaper de ORION OS;
-- dock inferior con lanzadores (menú ORION, archivos, Firefox, terminal, ajustes);
-- panel superior con bandeja y reloj (9:59 P.M. 14/12/26);
-- tarjeta del asistente ORION: «¡Hola! ¿En qué puedo ayudarte?» + «Abrir asistente».
+- **barra superior**: «Espacios de Trabajo» a la izquierda (plasmoid propio
+  `org.orion.espacios`), reloj centrado y bandeja de sistema a la derecha;
+- **dock inferior flotante** con los lanzadores (menu ORION, archivos, Firefox, terminal,
+  ajustes);
+- **panel derecho del asistente**: «¡Hola! ¿En qué puedo ayudarte?» + «Abrir asistente»;
+- wallpaper `escritorio-futurista-orion-os-espacial.png`.
 
-## Como se obtuvo (no es un mockup)
+Esto ya no es Plasma de fabrica: es la configuracion del perfil
+(`etc/skel/.config/plasma-org.kde.plasma.desktop-appletsrc`, identica en `root/`) mas dos
+plasmoids propios.
 
-Job `iso-y-escritorio` de `.github/workflows/iso-vm-test.yml`, sobre el runner de GitHub
-con `/dev/kvm`:
+## Como se arma
 
-1. `orion-profile/build.sh` dentro de `archlinux:latest` → ISO nueva.
-2. `tools/ci/verificar-escritorio.py` arranca la ISO en QEMU
-   (`-enable-kvm -cpu host -m 4096 -smp 4 -device virtio-vga -display none`, QMP por
-   socket unix) y pide `screendump` cada 12 s, con UNA conexión QMP persistente.
-3. `tools/ci/medir-captura.py` decide si el frame es escritorio:
-   resolución ≥1024x700, >24 colores y COBERTURA ≥20% de píxeles no negros.
+| Pieza | Archivo | Que aporta |
+|---|---|---|
+| Plasmoid propio | `usr/share/plasma/plasmoids/org.orion.espacios/` (`metadata.json` + `contents/ui/main.qml`) | etiqueta «Espacios de Trabajo» + un chip por escritorio virtual (`workspace.desktops`); defensivo si `workspace` no existe |
+| Plasmoid propio | `usr/share/plasma/plasmoids/org.orion.asistente/` | tarjeta del asistente (panel derecho) |
+| Barra superior | appletsrc `[Containments][3]` · `AppletOrder=4;5;16;23;6` | 4=espacios, 5=spacer, 16=reloj (`showDate=true`), 23=spacer, 6=bandeja |
+| Dock flotante | appletsrc `[Containments][17]` · `floating=true`, `thickness=64` | separado del borde, con kickoff + icontasks y su lista de lanzadores |
+| Sesion | `usr/local/bin/orion-live-setup` → `~/.bash_profile` | `exec startplasma-wayland` (sin `dbus-run-session`) |
 
-Veredicto de esa corrida (en `verificar-run-49400738947.log`):
+## Veredicto medido (en `verificar-run-49415299852.log`)
 
 ```
 ACELERACION=kvm
-INTENTO=1 ... DIM=640x480 COLORES=248 COBERTURA=62.62% MOTIVO=resolucion_baja
-INTENTO=2 ... DIM=1280x800 COLORES=4  COBERTURA=2.01%  MOTIVO=pocos_colores
-INTENTO=3 ... DIM=1280x800 COLORES=6  COBERTURA=5.62%  MOTIVO=pocos_colores
-INTENTO=4 ... DIM=1280x800 COLORES=5  COBERTURA=5.96%  MOTIVO=pocos_colores
-INTENTO=5 ... DIM=1280x800 COLORES=11 COBERTURA=0.01%  MOTIVO=pocos_colores
-INTENTO=6 ... DIM=1280x800 COLORES=2143 COBERTURA=100.00% VEREDICTO=IMAGEN_CON_CONTENIDO
-ESCRITORIO=OK intento=6 evidencia=evidencia/escritorio.png
+INTENTO=1 ... DIM=640x480  COLORES=248  COBERTURA=62.62% MOTIVO=resolucion_baja
+INTENTO=2 ... DIM=1280x800 COLORES=6    COBERTURA=5.33%  MOTIVO=pocos_colores
+INTENTO=3 ... DIM=1280x800 COLORES=5    COBERTURA=5.96%  MOTIVO=pocos_colores
+INTENTO=4 ... DIM=1280x800 COLORES=221  COBERTURA=0.70%  MOTIVO=sin_cobertura (es el splash)
+INTENTO=5 ... DIM=1280x800 COLORES=2198 COBERTURA=100.00% VEREDICTO=IMAGEN_CON_CONTENIDO
+ESCRITORIO=OK intento=5 evidencia=evidencia/escritorio.png
 ```
 
-Los intentos 1 a 5 son las pantallas intermedias (menú de syslinux, consola de arranque,
-arranque de la sesión): el medidor las rechaza y por eso el OK del intento 6 vale.
+El medidor (`tools/ci/medir-captura.py`) exige resolucion >=1024x700, >24 colores y
+COBERTURA >=20% de pixeles no negros; por eso los intentos 1 a 4 (menu de syslinux,
+consola, splash) quedan rechazados y el OK del intento 5 vale.
 
-## Por que antes no se veia (cadena de causas, todas medidas)
+## Cadena de causas que habia que resolver antes (todas medidas)
 
-1. Autologin a `root` con `/usr/bin/zsh` sin `zsh` instalado → `pam_shells` lo rechaza →
-   sddm cae a su greeter X11.
-2. `KWIN_COMPOSE=Q` + `QT_QPA_PLATFORM=xcb` en `/etc/environment` → `kwin_wayland` 6.8
-   segfault (Plasma 6.8 es Wayland-only).
-3. `/etc/environment` forzaba render por software **global** (MoonOS no define ninguno).
-4. Con el autologin ya arreglado, sddm seguia levantando su greeter X11 y moría con
-   `sddm-helper exited with 127`, dejando el seat roto:
-   `kwin_wayland: Applying output configuration failed: EACCESS`,
-   `drmModeListLessees() failed: Permiso denegado`. Fix: live **sin display manager**.
+1. Autologin a `root` con `/usr/bin/zsh` sin zsh -> `pam_shells` rechaza -> greeter X11.
+2. `KWIN_COMPOSE=Q` + `QT_QPA_PLATFORM=xcb` -> `kwin_wayland` 6.8 segfault.
+3. `/etc/environment` forzaba render por software global (MoonOS no define ninguno).
+4. sddm autologueaba pero ademas levantaba su greeter X11 (`sddm-helper exited with 127`)
+   -> `kwin_wayland: Applying output configuration failed: EACCESS` y
+   `drmModeListLessees()`. Fix: live **sin display manager**.
 5. `systemd-getty-generator` no crea `getty@tty1` si hay un display manager habilitado
-   (medido: `enabled` pero `inactive (dead)`, `journalctl -u getty@tty1` sin entradas).
-   Fix: `systemctl start --no-block getty@tty1.service` en `orion-live-setup`.
+   -> `systemctl start --no-block getty@tty1.service` en `orion-live-setup`.
+6. `dbus-run-session -- startplasma-wayland` creaba un bus privado que dejaba de lado al
+   gestor de usuario: `Activated service 'org.freedesktop.systemd1' failed: exited with
+   status 1` y la sesion se caia a consola. Fix: `exec startplasma-wayland` a secas.
 
-## Falsos positivos que se corrigieron en el camino
+## Falsos positivos corregidos en el camino
 
-- «más de 12 colores» aprobaba el **menú de arranque** (640x480) → se exige resolución.
-- El **splash** de Plasma tiene 220 colores y 0.71% de pantalla dibujada → se exige
-  COBERTURA ≥20%.
-- El primer `ESCRITORIO=OK` (run 49396205294) era el splash: por eso existe la cobertura.
+- «mas de 12 colores» aprobaba el menu de arranque (640x480) -> se exige resolucion.
+- El splash de Plasma tiene 220 colores y 0.70% dibujado -> se exige COBERTURA >=20%.
+- Dos relojes en la barra (el appletsrc ya traia `digitalclock` 16 y se agrego un 22)
+  -> hoy hay uno solo, con fecha.
+
+## Tests de contrato
+
+`tests/test_escritorio_layout.py` (17 casos) fija el registro, no la presencia de archivos:
+que applet va en cada panel y con que plugin, que hay un solo reloj, que el dock es
+flotante, que el orden centra el reloj, que el plasmoid `org.orion.espacios` es un
+KPackage `Plasma/Applet` valido y que no rompe si no hay escritorios virtuales.
 
 Reproducir: `gh workflow run iso-vm-test.yml` en `joshi198815-byte/orion-os`.
