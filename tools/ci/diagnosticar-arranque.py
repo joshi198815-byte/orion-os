@@ -36,12 +36,13 @@ APPEND = ("archisobasedir=arch archisolabel=ORION_OS "
 
 ORDENES_GUEST = [
     "loginctl list-sessions --no-legend",
+    "systemctl is-enabled getty@tty1.service; systemctl is-active getty@tty1.service",
+    "systemctl status getty@tty1 --no-pager 2>&1 | tail -12",
+    "journalctl -b -u getty@tty1 --no-pager | tail -15",
+    "ls -l /etc/systemd/system/getty@tty1.service.d/ /home/orion/.bash_profile 2>&1",
+    "cat /home/orion/.bash_profile 2>&1",
+    "journalctl -b --no-pager | grep -iE 'orion|getty|plasma|startplasma|dbus' | tail -30",
     "fuser -v /dev/dri/card0 2>&1 | tail -3",
-    "journalctl -b --no-pager -t kwin_wayland | tail -30",
-    "journalctl -b --no-pager _COMM=plasmashell | tail -20",
-    "journalctl -b -u sddm --no-pager | tail -20",
-    "journalctl -b --no-pager | grep -iE 'atomic commit|EACCES|no outputs|drm master|Failed to' | tail -20",
-    "ls -l /home/orion/.local/share/sddm 2>&1 | head -5",
 ]
 
 ANSI = re.compile(r"\x1b\[[0-9;?]*[a-zA-Z]|\x1b\][^\x07]*\x07|\x1b[()][A-Z0-9]")
