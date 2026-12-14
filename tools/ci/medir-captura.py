@@ -1,19 +1,30 @@
 #!/usr/bin/env python3
-"""Mide si una captura QMP tiene contenido (PNG o P6).
+"""Mide si una captura QMP es el ESCRITORIO, no la consola ni el menu de arranque.
 
 QMP `screendump` escribe PNG aunque el destino se llame .ppm (medido 2026-12-12),
 asi que NO se asume extension: se mira la cabecera.
 
-Salida (siempre se imprime, se lee):
+Contrato de salida (siempre se imprime, se lee):
   FORMATO=PNG|P6|OTRO
   DIM=<w>x<h>
   COLORES=<unicos cuantizados a 5 bits por canal, sobre muestra>
+  MOTIVO=<...>            (solo cuando NO hay escritorio)
   VEREDICTO=IMAGEN_CON_CONTENIDO|UNIFORME_O_NEGRA
 exit 0 solo si VEREDICTO=IMAGEN_CON_CONTENIDO
+
+Por que la resolucion tambien se exige: la primera captura del live es el menu
+de arranque de syslinux (640x480, con degradado = 248 colores). Con el criterio
+viejo ("mas de 12 colores") esa pantalla de texto pasaba como escritorio. El
+escritorio corre a 1280x800.
 """
+import os
 import struct
 import sys
 import zlib
+
+ANCHO_MIN = int(os.environ.get("ORION_ANCHO_MIN", "1024"))
+ALTO_MIN = int(os.environ.get("ORION_ALTO_MIN", "700"))
+COLORES_MIN = int(os.environ.get("ORION_COLORES_MIN", "24"))
 
 
 def paeth(a, b, c):
@@ -76,16 +87,24 @@ def medir(d):
         print("FORMATO=PNG")
         r = leer_png(d)
         if not r:
-            print("ERROR=png_no_soportado")
+            print("MOTIVO=png_no_soportado")
+            print("VEREDICTO=UNIFORME_O_NEGRA")
             return 2
         w, h, canales, px = r
     elif d[:2] == b"P6":
         print("FORMATO=P6")
         cab, _, resto = d.partition(b"\n255\n")
-        w, h = [int(x) for x in cab.split()[1:3]]
+        try:
+            w, h = [int(x) for x in cab.split()[1:3]]
+        except Exception:
+            print("MOTIVO=p6_ilegible")
+            print("VEREDICTO=UNIFORME_O_NEGRA")
+            return 2
         canales, px = 3, resto
     else:
         print("FORMATO=OTRO cabecera=%r" % d[:8])
+        print("MOTIVO=formato_desconocido")
+        print("VEREDICTO=UNIFORME_O_NEGRA")
         return 2
 
     print("DIM=%dx%d" % (w, h))
@@ -96,9 +115,19 @@ def medir(d):
         o = i * canales
         cols.add((px[o] >> 3, px[o + 1] >> 3, px[o + 2] >> 3))
     print("COLORES=%d" % len(cols))
-    con = len(cols) > 12
-    print("VEREDICTO=%s" % ("IMAGEN_CON_CONTENIDO" if con else "UNIFORME_O_NEGRA"))
-    return 0 if con else 1
+
+    # 1) resolucion de escritorio, no de consola/menu de arranque
+    if w < ANCHO_MIN or h < ALTO_MIN:
+        print("MOTIVO=resolucion_baja (min %dx%d)" % (ANCHO_MIN, ALTO_MIN))
+        print("VEREDICTO=UNIFORME_O_NEGRA")
+        return 1
+    # 2) contenido real dibujado
+    if len(cols) <= COLORES_MIN:
+        print("MOTIVO=pocos_colores (%d <= %d)" % (len(cols), COLORES_MIN))
+        print("VEREDICTO=UNIFORME_O_NEGRA")
+        return 1
+    print("VEREDICTO=IMAGEN_CON_CONTENIDO")
+    return 0
 
 
 if __name__ == "__main__":
