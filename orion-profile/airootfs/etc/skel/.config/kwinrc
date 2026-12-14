@@ -1,0 +1,11 @@
+[Compositing]
+# Renderizado por software obligatorio en ORION: las maquinas sin GPU (VM,
+# equipos viejos) quedaban con la pantalla en negro porque KWin no lograba
+# inicializar OpenGL. Con Backend=Software el escritorio SI se dibuja.
+#
+# Se midio en vivo: con el backend por hardware la captura daba 1 color; es el
+# defecto mas visible de todo el escritorio en QEMU.
+Enabled=true
+Backend=Software
+OpenGLIsUnsafe=false
+LatencyPolicy=Low

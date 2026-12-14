@@ -1,0 +1,18 @@
+# Variables de entorno del sistema ORION OS.
+#
+# Por que este archivo existe
+# ---------------------------
+# En una VM sin GPU (QEMU con `-vga std`, sin passthrough ni virtio-gpu) KWin
+# intenta OpenGL por hardware, no lo consigue y la pantalla queda en NEGRO
+# uniforme: medido en vivo, la captura daba COLORES=1 (un solo color) con SDDM
+# ya arrancado. No es que el escritorio no arranque: arranca y no puede dibujar.
+#
+# Forzar el renderizado por software hace que Plasma SI pinte en esas maquinas.
+# El costo es mas CPU en el compositor, aceptable en un live.
+LIBGL_ALWAYS_SOFTWARE=1
+QT_QUICK_BACKEND=software
+QT_QPA_PLATFORM=xcb
+GALLIUM_DRIVER=llvmpipe
+KWIN_COMPOSE=Q
+MESA_GL_VERSION_OVERRIDE=4.5
+MESA_GLSL_VERSION_OVERRIDE=450

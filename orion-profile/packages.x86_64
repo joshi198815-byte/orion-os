@@ -57,6 +57,13 @@ inter-font
 ttf-jetbrains-mono
 noto-fonts
 mesa
+# Xorg con driver VESA (software): el greeter de sddm usa `DisplayServer=x11`
+# porque kwin_wayland no puede pintar sin GPU (pantalla negra medida en QEMU).
+# Sin xorg-server el greeter no arranca y el sistema queda SIN login, que es
+# peor que el bug original. xf86-video-vesa es el driver que funciona sin GPU.
+xorg-server
+xorg-xrandr
+xf86-video-vesa
 vulkan-radeon
 vulkan-intel
 gamemode
