@@ -59,7 +59,7 @@ jobs:
         run: |
           ISO=$(ls -t out/*.iso | head -1)
           echo "ISO=$ISO bytes=$(stat -c %s "$ISO")"
-          bash tools/ci/verificar-escritorio.sh "$ISO" ./evidencia | tee verificar.log
+          python3 tools/ci/verificar-escritorio.py "$ISO" ./evidencia | tee verificar.log
           grep -q '^ESCRITORIO=OK' verificar.log || { echo "ESCRITORIO=FAIL"; exit 1; }
 
       - name: Subir evidencia
@@ -69,8 +69,8 @@ jobs:
           name: evidencia-escritorio
           path: |
             evidencia/escritorio.png
+            evidencia/ultimo.png
             evidencia/serial.log
-            evidencia/serial-final.log
             evidencia/qemu.log
             verificar.log
             build.log

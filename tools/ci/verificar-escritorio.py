@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+"""Arranca la ISO en QEMU y mide si el ESCRITORIO REAL se dibuja.
+
+Contrato de salida (se imprime siempre, se lee):
+  ACELERACION=kvm|tcg
+  (por intento) INTENTO=n DIM=.. COLORES=.. VEREDICTO=..
+  ESCRITORIO=OK intento=<n> evidencia=<png>
+  ESCRITORIO=FAIL motivo=<...> ultimo_frame=<png>
+exit 0 solo si imprimio ESCRITORIO=OK.
+
+Por que un solo proceso Python y no bash + socket por intento:
+- La version anterior abria una conexion QMP nueva en cada vuelta; a la 4ta
+  captura QEMU dejaba de responder (el chardev QMP admite un cliente a la vez)
+  y el resto de los 40 intentos se iba en silencio. Aca hay UNA conexion por
+  toda la corrida.
+- Guarda el ultimo frame aunque falle: sin ver la pantalla no se puede saber si
+  el guest quedo en un panic de kernel o en una consola en blanco.
+"""
+import importlib.util
+import json
+import os
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+AQUI = Path(__file__).resolve().parent
+
+
+def cargar_medidor():
+    spec = importlib.util.spec_from_file_location("medidor", AQUI / "medir-captura.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+class Qmp:
+    """Una conexion QMP persistente."""
+
+    def __init__(self, ruta, espera=30):
+        fin = time.time() + espera
+        while True:
+            try:
+                self.s = socket.socket(socket.AF_UNIX)
+                self.s.settimeout(20)
+                self.s.connect(str(ruta))
+                break
+            except OSError:
+                if time.time() > fin:
+                    raise
+                time.sleep(1)
+        self.f = self.s.makefile("rw")
+        self.f.readline()  # saludo
+        self.cmd(execute="qmp_capabilities")
+
+    def cmd(self, **kw):
+        self.f.write(json.dumps(kw) + "\n")
+        self.f.flush()
+        while True:
+            linea = self.f.readline()
+            if not linea:
+                return None
+            d = json.loads(linea)
+            if "return" in d or "error" in d:
+                return d
+
+    def screendump(self, destino):
+        r = self.cmd(execute="screendump", arguments={"filename": str(destino)})
+        return bool(r and "return" in r)
+
+
+def main():
+    if len(sys.argv) < 2:
+        print("ESCRITORIO=FAIL motivo=falta_iso")
+        return 2
+    iso = sys.argv[1]
+    outdir = Path(sys.argv[2] if len(sys.argv) > 2 else "./evidencia")
+    intentos = int(os.environ.get("INTENTOS", "40"))
+    espera = int(os.environ.get("ESPERA", "15"))
+    memoria = os.environ.get("MEMORIA_MB", "4096")
+    cpus = os.environ.get("CPUS", "4")
+
+    outdir.mkdir(parents=True, exist_ok=True)
+    qmp_sock = outdir / "qmp.sock"
+    serial = outdir / "serial.log"
+    frame = outdir / "frame.ppm"
+    for ruta in (qmp_sock, serial, frame):
+        if ruta.exists():
+            ruta.unlink()
+
+    if not Path(iso).is_file():
+        print("ESCRITORIO=FAIL motivo=iso_inexistente")
+        return 2
+
+    if os.path.exists("/dev/kvm") and os.access("/dev/kvm", os.W_OK):
+        acel = ["-enable-kvm", "-cpu", "host"]
+        print("ACELERACION=kvm")
+    else:
+        acel = ["-accel", "tcg,thread=multi", "-cpu", "qemu64"]
+        print("ACELERACION=tcg")
+
+    orden = [
+        "qemu-system-x86_64", "-m", memoria, "-smp", cpus, *acel,
+        "-cdrom", str(iso), "-boot", "order=d",
+        "-device", "virtio-vga",
+        "-display", "none",
+        "-qmp", "unix:%s,server,nowait" % qmp_sock,
+        "-serial", "file:%s" % serial,
+        "-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0",
+    ]
+    with open(outdir / "qemu.log", "wb") as log:
+        qemu = subprocess.Popen(orden, stdout=log, stderr=log)
+
+    try:
+        time.sleep(5)
+        if qemu.poll() is not None:
+            print("ESCRITORIO=FAIL motivo=qemu_murio rc=%s" % qemu.returncode)
+            return 3
+        medidor = cargar_medidor()
+        try:
+            qmp = Qmp(qmp_sock)
+        except Exception as exc:
+            print("ESCRITORIO=FAIL motivo=qmp_no_responde error=%s" % exc)
+            return 4
+
+        ultimo = None
+        for i in range(1, intentos + 1):
+            time.sleep(espera)
+            try:
+                pista = serial.read_text(encoding="utf-8", errors="replace").strip().splitlines()
+                linea = pista[-1][-110:] if pista else ""
+            except OSError:
+                linea = ""
+            print("INTENTO=%d serial=%s" % (i, linea.replace("\n", " ")))
+            if not qmp.screendump(frame):
+                print("INTENTO=%d screendump=fallo" % i)
+                continue
+            datos = frame.read_bytes()
+            try:
+                from io import StringIO
+                from contextlib import redirect_stdout
+                buf = StringIO()
+                with redirect_stdout(buf):
+                    rc = medidor.medir(datos)
+                salida = buf.getvalue().strip().replace("\n", " ")
+            except Exception as exc:
+                print("INTENTO=%d medicion_error=%s" % (i, exc))
+                continue
+            print("INTENTO=%d %s" % (i, salida))
+            if rc == 0:
+                destino = outdir / "escritorio.png"
+                destino.write_bytes(datos)
+                print("ESCRITORIO=OK intento=%d evidencia=%s" % (i, destino))
+                return 0
+            ultimo = outdir / "ultimo.png"
+            ultimo.write_bytes(datos)
+
+        # sin escritorio: dejar el frame y el serial para poder mirarlos
+        if frame.exists():
+            (outdir / "ultimo.png").write_bytes(frame.read_bytes())
+        print("ESCRITORIO=FAIL motivo=sin_escritorio_en_%d_intentos ultimo_frame=%s"
+              % (intentos, outdir / "ultimo.png"))
+        return 1
+    finally:
+        qemu.kill()
+        try:
+            qemu.wait(timeout=10)
+        except Exception:
+            pass
+
+
+if __name__ == "__main__":
+    sys.exit(main())
