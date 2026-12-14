@@ -72,6 +72,16 @@ CONF
 systemctl mask sddm.service >/dev/null 2>&1 || true
 systemctl daemon-reload >/dev/null 2>&1 || true
 
+# OJO: enmascarar sddm NO alcanza. systemd-getty-generator NO crea getty@tty1
+# cuando hay un display manager habilitado (sddm.service lo esta en la imagen), y
+# los generadores corren al inicio, antes que esta unit. Medido (run 49391339654):
+#   getty@tty1.service: loaded; enabled; preset: enabled -> Active: inactive (dead)
+#   journalctl -u getty@tty1 -> "-- No entries --"
+#   pero el journal si dice "Started Getty on tty2"
+# O sea: la unit existia, estaba habilitada y nunca se ejecuto. Hay que arrancarla
+# a mano despues de sacar el display manager del medio.
+systemctl start --no-block getty@tty1.service >/dev/null 2>&1 || true
+
 cat > "/home/$LIVE_USER/.bash_profile" <<'CONF'
 # ORION OS live: la consola 1 (VT 1) arranca Plasma Wayland sin display manager.
 if [ -z "${WAYLAND_DISPLAY:-}" ] && [ "${XDG_VTNR:-0}" = "1" ] && [ "$(id -u)" != "0" ]; then

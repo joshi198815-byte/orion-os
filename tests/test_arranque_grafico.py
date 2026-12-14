@@ -320,6 +320,16 @@ class LiveSinDisplayManagerTest(unittest.TestCase):
         self.assertIn("systemctl mask sddm.service", texto)
         self.assertIn("systemctl daemon-reload", texto)
 
+    def test_arranca_getty_de_tty1_a_mano(self):
+        """Enmascarar sddm no alcanza: el generador no crea getty@tty1 si hay DM.
+
+        Medido (run 49391339654): getty@tty1 enabled pero "Active: inactive (dead)"
+        y journalctl -u getty@tty1 "-- No entries --", mientras el journal si
+        registra "Started Getty on tty2". La unit nunca se ejecuto.
+        """
+        texto = leer(AIROOT / "usr" / "local" / "bin" / "orion-live-setup")
+        self.assertRegex(texto, r"systemctl start\b[^\n]*getty@tty1\.service")
+
     def test_queda_consola_de_emergencia_en_tty2(self):
         self.assertRegex(leer(PRESET), r"(?m)^enable getty@tty2\.service$")
 
