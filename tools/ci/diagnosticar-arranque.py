@@ -183,7 +183,10 @@ def main():
         "-cdrom", str(iso),
         "-device", "virtio-vga", "-display", "none",
         "-qmp", "unix:%s,server,nowait" % qmp_sock,
-        "-serial", "unix:%s,server,nowait" % ser_sock,
+        # wait=on: QEMU NO arranca hasta que el cliente serial conecta. Con
+        # nowait el cliente llegaba tarde y se perdia toda la salida previa
+        # (medido: DIAG_CONSOLA_LINEAS=0, sin prompt de login).
+        "-serial", "unix:%s,server,wait=on" % ser_sock,
     ]
     with open(outdir / "qemu-diag.log", "wb") as log:
         qemu = subprocess.Popen(orden, stdout=log, stderr=log)
