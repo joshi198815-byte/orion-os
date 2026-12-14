@@ -33,14 +33,7 @@ jobs:
             /opt/hostedtoolcache/CodeQL /usr/local/share/boost 2>/dev/null || true
           df -h /
 
-      - name: Herramientas (QEMU + KVM)
-        run: |
-          command -v qemu-system-x86_64 || {
-            sudo apt-get update
-            sudo apt-get install -y qemu-system-x86 qemu-utils
-          }
-          ls -l /dev/kvm || echo "SIN /dev/kvm"
-          qemu-system-x86_64 -accel help
+
 
       - name: Construir la ISO (archiso en contenedor)
         run: |
@@ -56,11 +49,22 @@ jobs:
           ls -l out/
 
       - name: Arrancar la ISO y medir el escritorio
+        env:
+          INTENTOS: '20'
+          ESPERA: '12'
         run: |
           ISO=$(ls -t out/*.iso | head -1)
           echo "ISO=$ISO bytes=$(stat -c %s "$ISO")"
           python3 tools/ci/verificar-escritorio.py "$ISO" ./evidencia | tee verificar.log
           grep -q '^ESCRITORIO=OK' verificar.log || { echo "ESCRITORIO=FAIL"; exit 1; }
+
+      - name: Diagnostico de arranque (serial del kernel)
+        if: failure()
+        env:
+          DIAG_ESPERA: '120'
+        run: |
+          ISO=$(ls -t out/*.iso | head -1)
+          python3 tools/ci/diagnosticar-arranque.py "$ISO" ./diagnostico | tee diagnostico.log
 
       - name: Subir evidencia
         if: always()
@@ -72,7 +76,11 @@ jobs:
             evidencia/ultimo.png
             evidencia/serial.log
             evidencia/qemu.log
+            diagnostico/serial-diag.log
+            diagnostico/qemu-diag.log
+            diagnostico/frame-diag.ppm
             verificar.log
+            diagnostico.log
             build.log
           if-no-files-found: warn
           retention-days: 7

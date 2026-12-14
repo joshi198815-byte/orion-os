@@ -22,6 +22,7 @@ import os
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -82,7 +83,9 @@ def main():
     cpus = os.environ.get("CPUS", "4")
 
     outdir.mkdir(parents=True, exist_ok=True)
-    qmp_sock = outdir / "qmp.sock"
+    # El socket QMP NO puede vivir en un montaje de Windows (drvfs no soporta
+    # bind de sockets unix): siempre en un tmpdir del sistema.
+    qmp_sock = Path(tempfile.mkdtemp(prefix="orion-qmp-")) / "qmp.sock"
     serial = outdir / "serial.log"
     frame = outdir / "frame.ppm"
     for ruta in (qmp_sock, serial, frame):
