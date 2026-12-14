@@ -36,14 +36,22 @@ jobs:
       - name: Herramientas (QEMU + KVM + xorriso)
         run: |
           sudo apt-get update
-          sudo apt-get install -y qemu-system-x86 qemu-utils xorriso libarchive-tools
-          for b in qemu-system-x86_64 xorriso bsdtar; do
+          sudo apt-get install -y qemu-system-x86 qemu-utils xorriso libarchive-tools sshpass
+          for b in qemu-system-x86_64 xorriso bsdtar sshpass; do
             command -v $b || { echo "FALTA_TOOL=$b"; exit 1; }
           done
           echo "KVM=$(ls -l /dev/kvm 2>&1)"
           qemu-system-x86_64 -accel help
 
+      - name: Cache de la ISO (evita recompilar si el perfil no cambio)
+        id: cache-iso
+        uses: actions/cache@v4
+        with:
+          path: out
+          key: iso-${{ hashFiles('orion-profile/**', 'tools/ci/construir-iso.sh') }}
+
       - name: Construir la ISO (archiso en contenedor)
+        if: steps.cache-iso.outputs.cache-hit != 'true'
         run: |
           set -o pipefail
           mkdir -p out
@@ -73,6 +81,13 @@ jobs:
         run: |
           ISO=$(ls -t out/*.iso | head -1)
           python3 tools/ci/diagnosticar-arranque.py "$ISO" ./diagnostico | tee diagnostico.log
+
+      - name: Resumen del diagnostico
+        if: always()
+        run: |
+          for f in verificar.log diagnostico.log; do
+            [ -f "$f" ] && { echo "=== $f ==="; grep -E 'ESCRITORIO=|ACELERACION=|GUEST\||VEREDICTO_ARRANQUE|DIAG_' "$f" | head -80; }
+          done
 
       - name: Subir evidencia
         if: always()
