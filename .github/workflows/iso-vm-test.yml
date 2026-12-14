@@ -48,6 +48,11 @@ jobs:
 
       - name: Cache de la ISO (evita recompilar si el perfil no cambio)
         id: cache-iso
+        # Un fallo al GUARDAR la cache (ReserveCacheError por concurrencia) no
+        # puede teñir de rojo un run que si llego al escritorio: se verifico en
+        # el run 49400738947, donde el paso gate fue success y el post del cache
+        # dejo el job en failure.
+        continue-on-error: true
         uses: actions/cache@v4
         with:
           path: out
