@@ -13,9 +13,13 @@ PlasmoidItem {
     id: menu
 
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
-    preferredRepresentation: fullRepresentation
-    switchWidth: 40
-    switchHeight: 40
+    // El applet vive en la barra y en el dock: la representacion por defecto
+    // tiene que ser la COMPACTA (el orbe). Con preferredRepresentation:
+    // fullRepresentation y switchWidth/switchHeight chicos, Plasma dibujaba el
+    // menu entero (640x430) inline dentro del dock (medido en el run
+    // 49420882472: el menu tapaba el escritorio y el dock quedaba con un solo
+    // icono). El menu se abre en popup con Plasmoid.expanded.
+    preferredRepresentation: compactRepresentation
 
     // --- datos ------------------------------------------------------------
     // Cada entrada: [etiqueta, icono, .desktop o accion].

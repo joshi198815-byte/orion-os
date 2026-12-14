@@ -36,12 +36,14 @@ APPEND = ("archisobasedir=arch archisolabel=ORION_OS "
 
 ORDENES_GUEST = [
     "loginctl list-sessions --no-legend",
-    "systemctl is-enabled getty@tty1.service; systemctl is-active getty@tty1.service",
-    "systemctl status getty@tty1 --no-pager 2>&1 | tail -12",
-    "journalctl -b -u getty@tty1 --no-pager | tail -15",
-    "ls -l /etc/systemd/system/getty@tty1.service.d/ /home/orion/.bash_profile 2>&1",
-    "cat /home/orion/.bash_profile 2>&1",
-    "journalctl -b --no-pager | grep -iE 'orion|getty|plasma|startplasma|dbus' | tail -30",
+    "ps -eo user,cmd | grep -E 'plasmashell|kwin_wayland' | grep -v grep | head -5",
+    # Errores de QML/plasmoid: el serial del kernel NO trae el stderr de
+    # plasmashell, asi que sin esto no hay forma de saber por que un applet
+    # (org.orion.asistente / org.orion.menu) no dibuja.
+    "journalctl -b _COMM=plasmashell --no-pager | grep -iE 'error|qml|fail|warn|asistente|orion|menu' | tail -40",
+    "journalctl -b _COMM=kwin_wayland --no-pager | grep -iE 'error|fail|warn' | tail -15",
+    "ls /usr/share/plasma/plasmoids/ | grep orion",
+    "ls -l /home/orion/Desktop 2>&1 | tail -8",
     "fuser -v /dev/dri/card0 2>&1 | tail -3",
 ]
 

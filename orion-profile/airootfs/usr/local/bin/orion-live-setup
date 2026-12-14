@@ -110,7 +110,7 @@ done
 DESK="/home/$LIVE_USER/Desktop"
 install -dm755 -o "$LIVE_USER" -g "$LIVE_USER" "$DESK"
 
-acceso() {  # acceso <archivo> <nombre> <icono> <ruta>
+acceso() {  # acceso <archivo.desktop> <nombre> <icono> <ruta>
     cat > "$DESK/$1" <<CONF
 [Desktop Entry]
 Name=$2
@@ -119,13 +119,20 @@ Type=Link
 URL=file://$4
 CONF
     chown "$LIVE_USER:$LIVE_USER" "$DESK/$1"
+    # .desktop ejecutable = icono confiable en Plasma (si no, lo marca como
+    # archivo sin permiso de ejecucion).
+    chmod 755 "$DESK/$1"
 }
 
-acceso mis-archivos.dir.directory "Mis Archivos" system-file-manager "/home/$LIVE_USER/"
-acceso imagenes.dir.directory "Imágenes" folder-pictures "/home/$LIVE_USER/Imágenes"
-acceso videos.dir.directory "Videos" folder-videos "/home/$LIVE_USER/Videos"
-acceso musica.dir.directory "Música" folder-music "/home/$LIVE_USER/Música"
-acceso descargas.dir.directory "Descargas" folder-downloads "/home/$LIVE_USER/Descargas"
+# OJO: .desktop y NO .directory. Medido en el run 49420882472: con
+# *.dir.directory Plasma los listaba como archivos planos y la etiqueta del
+# escritorio era el nombre del archivo ("descargas.dir.directory") en vez de
+# "Descargas". De un .desktop Plasma lee Name e Icon.
+acceso mis-archivos.desktop "Mis Archivos" system-file-manager "/home/$LIVE_USER/"
+acceso imagenes.desktop "Imágenes" folder-pictures "/home/$LIVE_USER/Imágenes"
+acceso videos.desktop "Videos" folder-videos "/home/$LIVE_USER/Videos"
+acceso musica.desktop "Música" folder-music "/home/$LIVE_USER/Música"
+acceso descargas.desktop "Descargas" folder-downloads "/home/$LIVE_USER/Descargas"
 
 # Plasma muestra el contenido de ~/Desktop en el escritorio solo si el
 # containment lo tiene habilitado; el layout del perfil ya usa

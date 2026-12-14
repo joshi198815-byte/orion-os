@@ -272,14 +272,18 @@ class EscritoriosVirtualesTest(unittest.TestCase):
 class AccesosDelEscritorioTest(unittest.TestCase):
     def test_las_cinco_tarjetas_estan_en_skel(self):
         self.assertTrue(SKEL_DESKTOP.is_dir(), "falta etc/skel/Desktop")
-        nombres = {p.name for p in SKEL_DESKTOP.glob("*.directory")}
-        for archivo in ("mis-archivos.dir.directory", "imagenes.dir.directory",
-                        "videos.dir.directory", "musica.dir.directory",
-                        "descargas.dir.directory"):
+        nombres = {p.name for p in SKEL_DESKTOP.glob("*.desktop")}
+        for archivo in ("mis-archivos.desktop", "imagenes.desktop",
+                        "videos.desktop", "musica.desktop", "descargas.desktop"):
             self.assertIn(archivo, nombres)
 
+    def test_no_hay_accesos_con_extension_directory(self):
+        """Medido (run 49420882472): con *.dir.directory Plasma los lista como
+        archivos planos y la etiqueta es el nombre del archivo."""
+        self.assertEqual(list(SKEL_DESKTOP.glob("*.directory")), [])
+
     def test_cada_tarjeta_es_un_link_valido(self):
-        for ruta in sorted(SKEL_DESKTOP.glob("*.directory")):
+        for ruta in sorted(SKEL_DESKTOP.glob("*.desktop")):
             texto = leer(ruta)
             self.assertIn("Type=Link", texto, ruta.name)
             self.assertRegex(texto, r"(?m)^URL=file:///home/orion/", ruta.name)
@@ -291,7 +295,7 @@ class AccesosDelEscritorioTest(unittest.TestCase):
         for carpeta in ("Imágenes", "Videos", "Música", "Descargas"):
             self.assertIn(carpeta, texto)
         self.assertIn("Desktop", texto)
-        self.assertIn("mis-archivos.dir.directory", texto)
+        self.assertIn("mis-archivos.desktop", texto)
 
 
 class PerfilCoherenteTest(unittest.TestCase):
