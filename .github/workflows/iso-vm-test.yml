@@ -33,7 +33,15 @@ jobs:
             /opt/hostedtoolcache/CodeQL /usr/local/share/boost 2>/dev/null || true
           df -h /
 
-
+      - name: Herramientas (QEMU + KVM + xorriso)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-x86 qemu-utils xorriso libarchive-tools
+          for b in qemu-system-x86_64 xorriso bsdtar; do
+            command -v $b || { echo "FALTA_TOOL=$b"; exit 1; }
+          done
+          echo "KVM=$(ls -l /dev/kvm 2>&1)"
+          qemu-system-x86_64 -accel help
 
       - name: Construir la ISO (archiso en contenedor)
         run: |
