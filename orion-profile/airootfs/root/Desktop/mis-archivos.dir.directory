@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Mis Archivos
+Comment=Archivos de ORION OS
+Icon=system-file-manager
+Type=Link
+URL=file:///home/orion/

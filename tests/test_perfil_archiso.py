@@ -169,7 +169,9 @@ class EspanolTest(unittest.TestCase):
     def test_tipografia_inter_en_el_escritorio(self):
         kdeglobals = leer(AIROOT / "etc" / "skel" / ".config" / "kdeglobals")
         self.assertIn("font=Inter", kdeglobals)
-        self.assertIn("Theme=breeze-dark", kdeglobals)
+        # Tema de iconos del diseno neon: Papirus-Dark (esta en packages.x86_64;
+        # candy-icons/beautyline son AUR y no existen en el repo de Arch).
+        self.assertIn("Theme=Papirus-Dark", kdeglobals)
 
 
 class BuildScriptTest(unittest.TestCase):

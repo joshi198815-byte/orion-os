@@ -201,7 +201,10 @@ class ValoresCriticosTest(unittest.TestCase):
         # `Session=plasma` solo arranca si el paquete que provee la sesion esta
         # en packages.x86_64. Si se cae plasma-desktop, SDDM abre sin sesion y
         # el sistema queda inutilizable.
-        conf = leer(SDDM_CONF)
+        # El autologin vive en 90-live-autologin.conf (usuario live `orion`), no
+        # en orion.conf: se leen los dos, cualquiera puede declarar la sesion.
+        autologin = SDDM_CONF.parent / "90-live-autologin.conf"
+        conf = leer(autologin) + "\n" + leer(SDDM_CONF)
         self.assertRegex(conf, r"(?m)^Session=plasma$")
         paquetes = leer(PAQUETES).split()
         self.assertIn("plasma-desktop", paquetes)
@@ -255,13 +258,13 @@ class CoherenciaDeColorTest(unittest.TestCase):
             self.assertIn("ForegroundNormal=", cuerpo, f"{seccion} sin texto")
 
     def test_el_acento_coincide_entre_esquema_tema_de_login_y_kdeglobals(self):
-        # Tres archivos declaran el mismo azul en formatos distintos: RGB
-        # (61,139,255) y hex (#3D8BFF). Si uno cambia, la UI queda despareja.
+        # Tres archivos declaran el mismo cian en formatos distintos: RGB
+        # (56,189,248) y hex (#38BDF8). Si uno cambia, la UI queda despareja.
         esquema = leer(ESQUEMA)
-        self.assertIn("DecorationFocus=61,139,255", esquema)
-        self.assertIn("accent=#3D8BFF", leer(TEMA_SDDM / "theme.conf"))
+        self.assertIn("DecorationFocus=56,189,248", esquema)
+        self.assertIn("accent=#38BDF8", leer(TEMA_SDDM / "theme.conf"))
         for perfil in PERFILES:
-            self.assertIn("AccentColor=61,139,255", leer(perfil / "kdeglobals"))
+            self.assertIn("AccentColor=56,189,248", leer(perfil / "kdeglobals"))
 
     def test_la_tipografia_es_inter_en_los_dos_perfiles(self):
         for perfil in PERFILES:

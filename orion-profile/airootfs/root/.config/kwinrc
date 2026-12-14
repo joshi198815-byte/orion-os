@@ -1,6 +1,35 @@
 [Compositing]
-# El live entra como root. KWin 6 usa OpenGL sobre llvmpipe (ver /etc/environment);
-# el backend "Software"/QPainter ya no existe y hacia fallar el compositor.
+# Sin overrides de entorno: en equipos sin GPU Mesa elige llvmpipe solo (igual
+# que MoonOS; /etc/environment ya no fuerza nada).
+# OJO: `Backend=` NO se escribe aca. En KWin 6 el backend QPainter se elimino y
+# la clave quedo obsoleta (con KWIN_COMPOSE=Q daba segfault: ver
+# docs/roadmap/MOONOS-ARRANQUE-GRAFICO-2026-12-14.md). El compositor GL se pide
+# con GLCore y la aceleracion la decide el driver.
 Enabled=true
+GLCore=true
+HiddenPreviews=5
 OpenGLIsUnsafe=false
+WindowsBlockCompositing=false
 LatencyPolicy=Low
+
+[Effect-blur]
+BlurStrength=13
+NoiseStrength=2
+
+[Plugins]
+blurEnabled=true
+contrastEnabled=true
+kwin4_effect_translucencyEnabled=true
+slidingpopupsEnabled=true
+
+[Desktops]
+Id_1=orion-escritorio
+Id_2=orion-trabajo
+Id_3=orion-entretenimiento
+Id_4=orion-estudio
+Name_1=Escritorio
+Name_2=Trabajo
+Name_3=Entretenimiento
+Name_4=Estudio
+Number=4
+Rows=1

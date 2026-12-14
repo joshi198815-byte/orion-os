@@ -1,5 +1,8 @@
 [General]
-AccentColor=61,139,255
+# Esquema de marca ORION: fondo azul muy oscuro (16,20,30) y acento #3D8BFF,
+# tomados de la referencia visual. El esquema vive en
+# /usr/share/color-schemes/ORION.colors.
+AccentColor=56,189,248
 font=Inter,10,-1,5,50,0,0,0,0,0
 menuFont=Inter,10,-1,5,50,0,0,0,0,0
 toolBarFont=Inter,9,-1,5,50,0,0,0,0,0
@@ -9,7 +12,7 @@ fixed=JetBrains Mono,10,-1,5,50,0,0,0,0,0
 
 ColorScheme=ORION
 [Icons]
-Theme=breeze-dark
+Theme=Papirus-Dark
 
 [KDE]
 AnimationDurationFactor=0.8

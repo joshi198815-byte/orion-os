@@ -99,4 +99,35 @@ fi
 CONF
 chown "$LIVE_USER:$LIVE_USER" "/home/$LIVE_USER/.bash_profile"
 
+# --- Carpetas y accesos del escritorio ------------------------------------
+# Columna izquierda de la referencia: Mis Archivos + Imagenes, Videos, Musica y
+# Descargas. Se crean con el HOME real (no con /home/orion literal) para que
+# sigan sirviendo si el usuario live cambia de nombre; etc/skel/Desktop trae la
+# misma lista para los usuarios nuevos que cree el instalador.
+for carpeta in Imágenes Videos Música Descargas Documentos; do
+    install -dm755 -o "$LIVE_USER" -g "$LIVE_USER" "/home/$LIVE_USER/$carpeta"
+done
+DESK="/home/$LIVE_USER/Desktop"
+install -dm755 -o "$LIVE_USER" -g "$LIVE_USER" "$DESK"
+
+acceso() {  # acceso <archivo> <nombre> <icono> <ruta>
+    cat > "$DESK/$1" <<CONF
+[Desktop Entry]
+Name=$2
+Icon=$3
+Type=Link
+URL=file://$4
+CONF
+    chown "$LIVE_USER:$LIVE_USER" "$DESK/$1"
+}
+
+acceso mis-archivos.dir.directory "Mis Archivos" system-file-manager "/home/$LIVE_USER/"
+acceso imagenes.dir.directory "Imágenes" folder-pictures "/home/$LIVE_USER/Imágenes"
+acceso videos.dir.directory "Videos" folder-videos "/home/$LIVE_USER/Videos"
+acceso musica.dir.directory "Música" folder-music "/home/$LIVE_USER/Música"
+acceso descargas.dir.directory "Descargas" folder-downloads "/home/$LIVE_USER/Descargas"
+
+# Plasma muestra el contenido de ~/Desktop en el escritorio solo si el
+# containment lo tiene habilitado; el layout del perfil ya usa
+# org.kde.plasma.folder, que es el que dibuja los iconos del escritorio.
 exit 0

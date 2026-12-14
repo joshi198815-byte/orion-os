@@ -126,3 +126,6 @@ gptfdisk
 testdisk
 rsync
 squashfs-tools
+# Iconos del escritorio: Papirus trae el look completo oscuro.
+# candy-icons/beautyline son AUR: no existen en el repo de Arch que usa archiso.
+papirus-icon-theme

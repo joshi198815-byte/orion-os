@@ -1,0 +1,17 @@
+{
+  "KPlugin": {
+    "Id": "org.orion.menu",
+    "Name": "Menú ORION",
+    "Name[es]": "Menú ORION",
+    "Description": "Menú lateral de ORION OS: categorías, aplicaciones destacadas y espacios de trabajo.",
+    "Description[es]": "Menú lateral de ORION OS: categorías, aplicaciones destacadas y espacios de trabajo.",
+    "Icon": "start-here-orion",
+    "License": "GPL-3.0-or-later",
+    "Version": "1.0.0",
+    "Authors": [
+      { "Name": "ORION OS", "Email": "orion@localhost" }
+    ]
+  },
+  "KPackageStructure": "Plasma/Applet",
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

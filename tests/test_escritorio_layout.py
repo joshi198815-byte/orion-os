@@ -1,13 +1,12 @@
-"""Contrato del escritorio de ORION en Plasma (el de la referencia visual).
+"""Contrato del escritorio ORION en Plasma 6 (rediseno neon "Guided by Intelligence").
 
-La captura que aprobo el usuario tiene: barra superior con «Espacios de Trabajo»
-a la izquierda, reloj al centro y bandeja a la derecha; dock inferior flotante
-con lanzadores; y el panel del asistente («¡Hola! ¿En qué puedo ayudarte?») a la
-derecha. Todo eso se define en el appletsrc del perfil + plasmoids propios; NO
-hay shell QML aparte (el `orion-shell` viejo quedo en `legacy-pre-rebuild`).
+Lo que fija: fondo espacial + tarjeta del asistente, barra superior flotante con
+menu/pager/bandeja/reloj, dock inferior tipo capsula con lanzadores, boton de
+mostrar escritorio en la esquina, y los dos plasmoids propios (org.orion.menu y
+org.orion.asistente) como KPackage `Plasma/Applet` validos.
 
-Estos tests fijan el registro (que applet va en cada panel y con que plugin),
-no la mera presencia de archivos.
+No verifica solo que los archivos existan: verifica el REGISTRO (que applet va en
+que containment y con que plugin), igual que los tests de KWin del repo.
 """
 
 import json
@@ -19,8 +18,11 @@ REPO = Path(__file__).resolve().parents[1]
 AIROOT = REPO / "orion-profile" / "airootfs"
 SKEL = AIROOT / "etc" / "skel" / ".config" / "plasma-org.kde.plasma.desktop-appletsrc"
 ROOT = AIROOT / "root" / ".config" / "plasma-org.kde.plasma.desktop-appletsrc"
+KWINRC = AIROOT / "etc" / "skel" / ".config" / "kwinrc"
 PLASMOIDS = AIROOT / "usr" / "share" / "plasma" / "plasmoids"
-ESPACIOS = PLASMOIDS / "org.orion.espacios"
+WALLPAPERS = AIROOT / "usr" / "share" / "orion" / "wallpapers"
+LIVE_SETUP = AIROOT / "usr" / "local" / "bin" / "orion-live-setup"
+SKEL_DESKTOP = AIROOT / "etc" / "skel" / "Desktop"
 
 
 def leer(path: Path) -> str:
@@ -29,10 +31,9 @@ def leer(path: Path) -> str:
 
 def seccion(texto: str, cabecera: str) -> str:
     """Cuerpo de una seccion INI (hasta la proxima cabecera)."""
-    lineas = texto.splitlines()
     dentro = False
     cuerpo = []
-    for linea in lineas:
+    for linea in texto.splitlines():
         if linea.startswith("["):
             if dentro:
                 break
@@ -43,94 +44,254 @@ def seccion(texto: str, cabecera: str) -> str:
     return "\n".join(cuerpo)
 
 
+def bloque_applet(texto: str, containmente: int, applet: int) -> str:
+    return seccion(texto, "[Containments][%d][Applets][%d]" % (containmente, applet))
+
+
+def plugin_de(texto: str, containmente: int, applet: int) -> str:
+    m = re.search(r"(?m)^plugin=(\S+)$",
+                  bloque_applet(texto, containmente, applet))
+    return m.group(1) if m else ""
+
+
+class FondoYAsistenteTest(unittest.TestCase):
+    def setUp(self):
+        self.texto = leer(SKEL)
+
+    def test_el_escritorio_es_un_containment_folder_con_wallpaper(self):
+        cuerpo = seccion(self.texto, "[Containments][1]")
+        self.assertIn("plugin=org.kde.plasma.folder", cuerpo)
+        self.assertIn("wallpaperplugin=org.kde.image", cuerpo)
+
+    def test_el_wallpaper_declarado_existe_en_el_perfil(self):
+        """Un file:/// a una ruta inexistente deja el escritorio en negro."""
+        general = seccion(self.texto, "[Containments][1][Wallpaper][org.kde.image][General]")
+        m = re.search(r"(?m)^Image=file:///usr/share/orion/wallpapers/(\S+)$", general)
+        self.assertIsNotNone(m, "el wallpaper no apunta a /usr/share/orion/wallpapers/")
+        archivo = WALLPAPERS / m.group(1)
+        self.assertTrue(archivo.is_file(), f"falta el wallpaper {archivo.name} en el perfil")
+        self.assertIn("FillMode=2", general)
+
+    def test_la_tarjeta_del_asistente_vive_en_el_escritorio(self):
+        self.assertEqual(plugin_de(self.texto, 1, 2), "org.orion.asistente")
+
+    def test_el_asistente_no_lo_dibuja_ningun_panel(self):
+        """El asistente es una tarjeta del escritorio, no un applet de panel."""
+        for c in (10, 20, 30):
+            for a in re.findall(r"\[Containments\]\[%d\]\[Applets\]\[(\d+)\]" % c, self.texto):
+                self.assertNotEqual(plugin_de(self.texto, c, int(a)), "org.orion.asistente")
+
+
 class BarraSuperiorTest(unittest.TestCase):
     def setUp(self):
         self.texto = leer(SKEL)
 
-    def test_la_barra_arranca_con_espacios_de_trabajo(self):
-        self.assertEqual(seccion(self.texto, "[Containments][3][Applets][4]").strip(),
-                         "immutability=1\nplugin=org.orion.espacios")
+    def test_la_barra_es_un_panel_flotante_arriba(self):
+        cuerpo = seccion(self.texto, "[Containments][10]")
+        self.assertIn("plugin=org.kde.panel", cuerpo)
+        self.assertIn("location=3", cuerpo)
+        self.assertIn("floating=1", seccion(self.texto, "[Containments][10][General]"))
 
-    def test_la_barra_ya_no_lleva_kickoff(self):
-        """El kickoff vive en el dock (applet 18); la barra superior no lo lleva."""
-        barra = self.texto.split("[Containments][3][Applets]")[1]
-        barra = barra.split("[ScreenMapping]")[0]
-        self.assertNotIn("plugin=org.kde.plasma.kickoff", barra,
-                         "el kickoff vive en el dock, no en la barra superior")
-        self.assertIn("plugin=org.kde.plasma.kickoff",
-                      seccion(self.texto, "[Containments][17][Applets][18]"))
+    def test_la_barra_lleva_menu_pager_bandeja_y_reloj(self):
+        self.assertEqual(plugin_de(self.texto, 10, 11), "org.orion.menu")
+        self.assertEqual(plugin_de(self.texto, 10, 12), "org.kde.plasma.pager")
+        self.assertEqual(plugin_de(self.texto, 10, 14), "org.kde.plasma.systemtray")
+        self.assertEqual(plugin_de(self.texto, 10, 15), "org.kde.plasma.digitalclock")
 
-    def test_la_barra_tiene_reloj_y_bandeja(self):
-        for plugin in ("org.kde.plasma.digitalclock", "org.kde.plasma.systemtray"):
-            self.assertIn(plugin, self.texto)
+    def test_el_orden_de_la_barra_es_el_de_la_referencia(self):
+        orden = seccion(self.texto, "[Containments][10][General]").strip().splitlines()
+        self.assertIn("AppletOrder=11;12;13;14;15", orden)
+        # 13 es el spacer que empuja la bandeja/reloj a la derecha
+        self.assertEqual(plugin_de(self.texto, 10, 13), "org.kde.plasma.panelspacer")
 
-    def test_el_orden_centra_el_reloj(self):
-        orden = seccion(self.texto, "[Containments][3][General]").strip()
-        self.assertEqual(orden, "AppletOrder=4;5;16;23;6")
-        # 4=espacios, 5=spacer, 16=reloj, 23=spacer, 6=bandeja
-        self.assertIn("plugin=org.kde.plasma.panelspacer",
-                      seccion(self.texto, "[Containments][3][Applets][23]"))
+    def test_el_pager_muestra_los_escritorios_como_texto(self):
+        cfg = seccion(self.texto, "[Containments][10][Applets][12][Configuration][General]")
+        self.assertIn("displayedText=1", cfg)
 
-    def test_hay_un_solo_reloj_en_la_barra(self):
-        """El appletsrc ya traia un digitalclock (16): agregar otro duplicaba."""
-        barra = self.texto.split("[Containments][3][Applets]")[1].split("[ScreenMapping]")[0]
-        self.assertEqual(barra.count("plugin=org.kde.plasma.digitalclock"), 1)
-        self.assertNotIn("[Containments][3][Applets][22]", self.texto)
+    def test_el_reloj_muestra_fecha_con_formato_custom(self):
+        aspecto = seccion(self.texto, "[Containments][10][Applets][15][Configuration][Appearance]")
+        self.assertIn("showDate=true", aspecto)
+        self.assertIn("dateFormat=custom", aspecto)
+        self.assertRegex(aspecto, r"(?m)^customDateFormat=.+")
 
-    def test_el_reloj_muestra_la_fecha(self):
-        cuerpo = seccion(self.texto, "[Containments][3][Applets][16][Configuration][Appearance]")
-        self.assertIn("showDate=true", cuerpo)
+    def test_no_hay_dos_relojes(self):
+        self.assertEqual(self.texto.count("plugin=org.kde.plasma.digitalclock"), 1)
 
 
 class DockTest(unittest.TestCase):
     def setUp(self):
         self.texto = leer(SKEL)
 
-    def test_el_dock_es_flotante(self):
-        cuerpo = seccion(self.texto, "[Containments][17]")
-        self.assertIn("floating=true", cuerpo)
+    def test_el_dock_es_capsula_flotante_abajo(self):
+        cuerpo = seccion(self.texto, "[Containments][20]")
+        self.assertIn("location=4", cuerpo)
+        self.assertIn("plugin=org.kde.panel", cuerpo)
+        general = seccion(self.texto, "[Containments][20][General]")
+        self.assertIn("floating=1", general)
+        self.assertIn("panelLengthMode=1", general, "sin panelLengthMode=1 el dock ocupa todo el ancho")
+        self.assertIn("alignment=132", general, "132 = centrado")
 
-    def test_el_dock_tiene_grosor_de_dock(self):
-        cuerpo = seccion(self.texto, "[Containments][17][General]")
-        self.assertIn("thickness=64", cuerpo)
+    def test_el_dock_abre_el_menu_orion_y_las_tareas(self):
+        self.assertEqual(plugin_de(self.texto, 20, 21), "org.orion.menu")
+        self.assertEqual(plugin_de(self.texto, 20, 22), "org.kde.plasma.icontasks")
+        self.assertEqual(plugin_de(self.texto, 20, 23), "org.kde.plasma.trash")
 
-    def test_el_dock_conserva_los_lanzadores(self):
-        general = seccion(self.texto, "[Containments][17][Applets][19][Configuration][General]")
-        for app in ("org.kde.dolphin", "firefox", "org.kde.konsole",
-                    "systemsettings", "orion-asistente"):
-            self.assertIn(app, general)
+    def test_el_dock_conserva_los_lanzadores_de_la_referencia(self):
+        general = seccion(self.texto, "[Containments][20][Applets][22][Configuration][General]")
+        for app in ("firefox.desktop", "org.kde.dolphin.desktop", "vlc.desktop",
+                    "org.kde.discover.desktop", "systemsettings.desktop"):
+            self.assertIn("applications:" + app, general)
 
-
-class PanelAsistenteTest(unittest.TestCase):
-    def test_el_panel_derecho_sigue_siendo_el_asistente(self):
-        texto = leer(SKEL)
-        self.assertEqual(seccion(texto, "[Containments][20][Applets][21]").strip(),
-                         "immutability=1\nplugin=org.orion.asistente")
+    def test_las_tareas_no_filtran_por_escritorio(self):
+        general = seccion(self.texto, "[Containments][20][Applets][22][Configuration][General]")
+        self.assertIn("showOnlyCurrentDesktop=false", general)
 
 
-class PlasmoidEspaciosTest(unittest.TestCase):
-    def test_metadata_es_kplugin_valido(self):
-        ruta = ESPACIOS / "metadata.json"
-        self.assertTrue(ruta.is_file(), "falta metadata.json del plasmoid")
-        datos = json.loads(leer(ruta))
-        self.assertEqual(datos["KPlugin"]["Id"], "org.orion.espacios")
+class EsquinaMostrarEscritorioTest(unittest.TestCase):
+    def setUp(self):
+        self.texto = leer(SKEL)
+
+    def test_hay_un_panel_con_showdesktop_en_la_esquina(self):
+        self.assertEqual(plugin_de(self.texto, 30, 31), "org.kde.plasma.showdesktop")
+        cuerpo = seccion(self.texto, "[Containments][30]")
+        self.assertIn("location=4", cuerpo)
+
+    def test_el_panel_de_la_esquina_esta_a_la_derecha(self):
+        general = seccion(self.texto, "[Containments][30][General]")
+        self.assertIn("alignment=2", general)
+
+
+class PlasmoidMenuTest(unittest.TestCase):
+    RAIZ = PLASMOIDS / "org.orion.menu"
+
+    def setUp(self):
+        self.texto = leer(self.RAIZ / "contents" / "ui" / "main.qml")
+
+    def test_metadata_es_kplugin_plasma_valido(self):
+        datos = json.loads(leer(self.RAIZ / "metadata.json"))
+        self.assertEqual(datos["KPlugin"]["Id"], "org.orion.menu")
         self.assertEqual(datos["KPackageStructure"], "Plasma/Applet")
         self.assertIn("X-Plasma-API-Minimum-Version", datos)
 
-    def test_el_qml_es_un_plasmoid_con_la_etiqueta(self):
-        texto = leer(ESPACIOS / "contents" / "ui" / "main.qml")
-        self.assertIn("import org.kde.plasma.plasmoid", texto)
-        self.assertIn("PlasmoidItem", texto)
-        self.assertIn("Espacios de Trabajo", texto)
+    def test_es_un_plasmoid_con_compact_y_full(self):
+        """Va en la barra y en el dock: sin compactRepresentation no dibuja nada."""
+        self.assertIn("PlasmoidItem", self.texto)
+        self.assertIn("compactRepresentation:", self.texto)
+        self.assertIn("fullRepresentation:", self.texto)
+        self.assertIn("NoBackground", self.texto)
 
-    def test_el_qml_no_asume_que_hay_escritorios_virtuales(self):
-        """Sin workspace (o sin desktops) el plasmoid no debe romper la barra."""
-        texto = leer(ESPACIOS / "contents" / "ui" / "main.qml")
-        self.assertRegex(texto, r"typeof workspace !== \"undefined\"")
-        self.assertIn("workspace.desktops", texto)
+    def test_tiene_las_categorias_del_panel_izquierdo(self):
+        for categoria in ("Inicio", "Aplicaciones", "Productividad", "Internet",
+                          "Multimedia", "Juegos", "Sistema", "Configuración"):
+            self.assertIn('"%s"' % categoria, self.texto, f"falta la categoria {categoria}")
+        self.assertIn("Apagar / Reiniciar", self.texto)
 
-    def test_el_plugin_existe_en_la_imagen(self):
-        self.assertTrue((ESPACIOS / "contents" / "ui" / "main.qml").is_file())
+    def test_tiene_el_panel_derecho_de_la_referencia(self):
+        self.assertIn("Hola, ¿en qué puedo ayudarte?", self.texto)
+        self.assertIn("Buscar aplicaciones...", self.texto)
+        self.assertIn("Ctrl + K", self.texto)
+        self.assertIn("Aplicaciones Destacadas", self.texto)
+        self.assertIn("Espacios de Trabajo", self.texto)
+
+    def test_las_aplicaciones_destacadas_son_las_de_la_referencia(self):
+        for nombre in ("Navegador ORIÓN", "Asistente ORIÓN", "Tienda ORIÓN",
+                       "Terminal", "Archivos", "Centro de Control"):
+            self.assertIn(nombre, self.texto)
+
+    def test_los_espacios_de_trabajo_son_tres(self):
+        for nombre in ("Trabajo", "Entretenimiento", "Estudio"):
+            self.assertIn(nombre, self.texto)
+
+    def test_tiene_la_estetica_neon(self):
+        self.assertIn("#38BDF8", self.texto, "falta el borde cian")
+        self.assertIn("#A855F7", self.texto, "falta el borde violeta")
+
+
+class PlasmoidAsistenteTest(unittest.TestCase):
+    RAIZ = PLASMOIDS / "org.orion.asistente"
+
+    def test_metadata_es_kplugin_plasma_valido(self):
+        datos = json.loads(leer(self.RAIZ / "metadata.json"))
+        self.assertEqual(datos["KPlugin"]["Id"], "org.orion.asistente")
+        self.assertEqual(datos["KPackageStructure"], "Plasma/Applet")
+
+    def test_la_tarjeta_no_tiene_fondo_de_plasma(self):
+        main = leer(self.RAIZ / "contents" / "ui" / "main.qml")
+        self.assertIn("NoBackground", main)
+        self.assertIn("PlasmoidItem", main)
+
+    def test_la_tarjeta_tiene_orbe_consulta_y_onda(self):
+        card = leer(self.RAIZ / "contents" / "ui" / "Card.qml")
+        self.assertIn("✦", card, "falta el orbe")
+        self.assertIn("¿En qué puedo ayudarte?", card, "falta el campo de consulta")
+        self.assertIn("audio-input-microphone", card, "falta el boton de microfono")
+        self.assertIn("listening", card, "falta el estado de la onda de audio")
+        self.assertRegex(card, r"Repeater\s*\{", "la onda son las barras animadas")
+
+    def test_la_tarjeta_se_puede_cerrar(self):
+        card = leer(self.RAIZ / "contents" / "ui" / "Card.qml")
+        self.assertIn("visible = false", card)
+
+
+class EscritoriosVirtualesTest(unittest.TestCase):
+    def setUp(self):
+        self.kwinrc = leer(KWINRC)
+
+    def test_kwin_declara_cuatro_escritorios(self):
+        desktops = seccion(self.kwinrc, "[Desktops]")
+        self.assertIn("Number=4", desktops)
+        self.assertIn("Rows=1", desktops)
+        for nombre in ("Escritorio", "Trabajo", "Entretenimiento", "Estudio"):
+            self.assertIn("Name_", desktops)
+            self.assertRegex(desktops, r"(?m)^Name_\d=%s$" % nombre)
+
+    def test_el_orden_de_los_escritorios_coincide_con_los_nombres(self):
+        desktops = seccion(self.kwinrc, "[Desktops]")
+        nombres = dict(re.findall(r"(?m)^Name_(\d)=(.+)$", desktops))
+        ids = dict(re.findall(r"(?m)^Id_(\d)=(.+)$", desktops))
+        self.assertEqual(nombres.get("1"), "Escritorio")
+        self.assertEqual(nombres.get("2"), "Trabajo")
+        self.assertEqual(nombres.get("3"), "Entretenimiento")
+        self.assertEqual(nombres.get("4"), "Estudio")
+        self.assertEqual(len(ids), 4, "cada escritorio necesita un Id estable")
+        self.assertEqual(len(set(ids.values())), 4, "los Id no se repiten")
+
+    def test_el_efecto_cristal_esta_activo(self):
+        plugins = seccion(self.kwinrc, "[Plugins]")
+        self.assertIn("blurEnabled=true", plugins)
+        self.assertIn("contrastEnabled=true", plugins)
+        self.assertIn("slidingpopupsEnabled=true", plugins)
+        blur = seccion(self.kwinrc, "[Effect-blur]")
+        self.assertRegex(blur, r"(?m)^BlurStrength=\d+$")
+
+    def test_no_se_vuelve_a_escribir_backend_obsoleto(self):
+        """KWin 6 no tiene Backend= (con KWIN_COMPOSE=Q daba segfault)."""
+        self.assertNotRegex(leer(KWINRC), r"(?m)^Backend=")
+
+
+class AccesosDelEscritorioTest(unittest.TestCase):
+    def test_las_cinco_tarjetas_estan_en_skel(self):
+        self.assertTrue(SKEL_DESKTOP.is_dir(), "falta etc/skel/Desktop")
+        nombres = {p.name for p in SKEL_DESKTOP.glob("*.directory")}
+        for archivo in ("mis-archivos.dir.directory", "imagenes.dir.directory",
+                        "videos.dir.directory", "musica.dir.directory",
+                        "descargas.dir.directory"):
+            self.assertIn(archivo, nombres)
+
+    def test_cada_tarjeta_es_un_link_valido(self):
+        for ruta in sorted(SKEL_DESKTOP.glob("*.directory")):
+            texto = leer(ruta)
+            self.assertIn("Type=Link", texto, ruta.name)
+            self.assertRegex(texto, r"(?m)^URL=file:///home/orion/", ruta.name)
+            self.assertRegex(texto, r"(?m)^Name=.+$", ruta.name)
+            self.assertRegex(texto, r"(?m)^Icon=.+$", ruta.name)
+
+    def test_el_live_crea_las_carpetas_y_los_accesos(self):
+        texto = leer(LIVE_SETUP)
+        for carpeta in ("Imágenes", "Videos", "Música", "Descargas"):
+            self.assertIn(carpeta, texto)
+        self.assertIn("Desktop", texto)
+        self.assertIn("mis-archivos.dir.directory", texto)
 
 
 class PerfilCoherenteTest(unittest.TestCase):
@@ -138,12 +299,14 @@ class PerfilCoherenteTest(unittest.TestCase):
         self.assertEqual(leer(SKEL), leer(ROOT),
                          "el escritorio del live (root) y del usuario nuevo deben ser el mismo")
 
-    def test_el_fondo_es_el_de_la_referencia(self):
-        self.assertIn("/usr/share/orion/wallpapers/escritorio-futurista-orion-os-espacial.png",
-                      leer(SKEL))
-
-    def test_queda_un_solo_panel_superior(self):
+    def test_hay_un_solo_panel_arriba(self):
         self.assertEqual(len(re.findall(r"(?m)^location=3$", leer(SKEL))), 1)
+
+    def test_el_esquema_de_color_es_el_neon(self):
+        esquema = leer(AIROOT / "usr" / "share" / "color-schemes" / "ORION.colors")
+        self.assertIn("Name=ORION Glass", esquema)
+        self.assertIn("DecorationFocus=56,189,248", esquema)
+        self.assertIn("BackgroundNormal=9,14,32", esquema)
 
 
 if __name__ == "__main__":

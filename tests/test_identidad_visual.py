@@ -28,8 +28,8 @@ RUTA_ESCRITORIO = f"file:///usr/share/orion/wallpapers/{FONDO_ESCRITORIO}"
 # La maqueta del kit SI se usa en el login: es una pantalla de presentacion, sin
 # panel de Plasma encima, asi que no duplica UI. Su ruta se sigue verificando.
 RUTA_REFERENCIA = f"file:///usr/share/wallpapers/orion/{REFERENCIA}"
-ACENTO = "61,139,255"           # #3D8BFF
-FONDO_OSCURO = "16,20,30"       # #10141E
+ACENTO = "56,189,248"           # #38BDF8 (cian del diseno neon)
+FONDO_OSCURO = "9,14,32"        # #090E20 (azul espacial profundo)
 
 
 def leer(path: Path) -> str:
@@ -90,10 +90,14 @@ class EsquemaDeColoresTest(unittest.TestCase):
     def test_el_fondo_del_escritorio_es_oscuro(self):
         self.assertIn(f"BackgroundNormal={FONDO_OSCURO}", self.esquema)
 
-    def test_la_seleccion_usa_el_acento_como_fondo(self):
+    def test_la_seleccion_usa_azul_de_marca_con_texto_blanco(self):
+        # La seleccion NO usa el cian del acento: con texto blanco encima pierde
+        # contraste. Usa el azul de marca (37,99,235) y el cian queda para foco y
+        # bordes (DecorationFocus).
         seleccion = self.esquema.split("[Colors:Selection]", 1)[1].split("[", 1)[0]
-        self.assertIn(f"BackgroundNormal={ACENTO}", seleccion)
+        self.assertIn("BackgroundNormal=37,99,235", seleccion)
         self.assertIn("ForegroundNormal=255,255,255", seleccion)
+        self.assertIn(f"DecorationFocus={ACENTO}", seleccion)
 
     def test_un_esquema_no_puede_no_tener_seleccion(self):
         # Plasma sin [Colors:Selection] cae a azul del sistema.
@@ -160,8 +164,8 @@ class LoginTest(unittest.TestCase):
     def test_el_login_muestra_la_marca(self):
         self.assertIn("title=ORION OS", self.tema)
         # En theme.conf el acento va en hexadecimal; en el esquema de Plasma va
-        # en componentes RGB. Ambos tienen que ser el mismo #3D8BFF.
-        self.assertIn("accent=#3D8BFF", self.tema)
+        # en componentes RGB. Ambos tienen que ser el mismo #38BDF8.
+        self.assertIn("accent=#38BDF8", self.tema)
         self.assertIn("subtitle=", self.tema)
 
     def test_el_tema_de_login_dibuja_la_imagen(self):

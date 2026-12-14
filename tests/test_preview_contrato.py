@@ -127,7 +127,7 @@ class AntiVacuidadTest(unittest.TestCase):
 
     def test_el_esquema_tiene_el_acento_que_el_test_espera(self):
         esquema = leer(ESQUEMA)
-        self.assertIn("61,139,255", esquema)
+        self.assertIn("56,189,248", esquema)
 
     def test_la_tipografia_declarada_es_inter(self):
         self.assertIn("font=Inter", leer(GLOBALS))
