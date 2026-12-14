@@ -140,11 +140,15 @@ class LoginTest(unittest.TestCase):
         self.tema = leer(AIROOT / "usr" / "share" / "sddm" / "themes" / "orion" / "theme.conf")
         self.main = leer(AIROOT / "usr" / "share" / "sddm" / "themes" / "orion" / "Main.qml")
 
-    def test_entra_solo_al_live_como_root(self):
-        # Sin autologin, el live queda en una pantalla de login que nadie puede
-        # pasar (root no tiene contrasena definida en la imagen).
-        self.assertRegex(self.sddm, r"(?m)^User=root$")
-        self.assertRegex(self.sddm, r"(?m)^Session=plasma$")
+    def test_entra_solo_al_live_con_autologin_de_usuario_live(self):
+        # El autologin ya NO es de root: vive en 90-live-autologin.conf y apunta
+        # al usuario live `orion` (usuario normal, sudo NOPASSWD). Con root y
+        # /usr/bin/zsh ausente, pam_shells rechazaba el login y sddm caia a su
+        # greeter X11 (pantalla negra). Ver docs/roadmap/MOONOS-ARRANQUE-GRAFICO.
+        autologin = leer(AIROOT / "etc" / "sddm.conf.d" / "90-live-autologin.conf")
+        self.assertRegex(autologin, r"(?m)^User=orion$")
+        self.assertRegex(autologin, r"(?m)^Session=plasma$")
+        self.assertNotRegex(self.sddm, r"(?m)^User=root$")
 
     def test_usa_el_tema_orion(self):
         self.assertRegex(self.sddm, r"(?m)^Current=orion$")

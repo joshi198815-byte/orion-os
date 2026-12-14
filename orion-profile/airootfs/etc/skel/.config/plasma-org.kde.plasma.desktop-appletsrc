@@ -21,6 +21,7 @@ PreviewImage=file:///usr/share/orion/wallpapers/escritorio-futurista-orion-os-es
 
 [Containments][17]
 activityId=
+floating=true
 formfactor=2
 immutability=1
 lastScreen=0
@@ -48,6 +49,7 @@ launchers=applications:org.kde.dolphin.desktop,applications:firefox.desktop,appl
 
 [Containments][17][General]
 AppletOrder=18;19
+thickness=64
 
 [Containments][2]
 ItemGeometries-1600x900=
@@ -96,14 +98,19 @@ popupWidth=525
 
 [Containments][3][Applets][4]
 immutability=1
-plugin=org.kde.plasma.kickoff
+plugin=org.orion.espacios
 
-[Containments][3][Applets][4][Configuration]
-popupHeight=375
-popupWidth=525
+[Containments][3][Applets][22]
+immutability=1
+plugin=org.kde.plasma.digitalclock
 
-[Containments][3][Applets][4][Configuration][General]
-favoritesPortedToKAstats=true
+[Containments][3][Applets][22][Configuration][Appearance]
+showDate=true
+showSeconds=false
+
+[Containments][3][Applets][23]
+immutability=1
+plugin=org.kde.plasma.panelspacer
 
 [Containments][3][Applets][5]
 immutability=1
@@ -164,7 +171,7 @@ extraItems=org.kde.plasma.clipboard,org.kde.plasma.notifications,org.kde.plasma.
 knownItems=org.kde.plasma.clipboard,org.kde.plasma.notifications,org.kde.plasma.battery,org.kde.plasma.mediacontroller,org.kde.plasma.brightness,org.kde.plasma.devicenotifier,org.kde.plasma.keyboardlayout,org.kde.plasma.volume,org.kde.plasma.cameraindicator,org.kde.plasma.networkmanagement,org.kde.plasma.dwellclicker,org.kde.plasma.manage-inputmethod
 
 [Containments][3][General]
-AppletOrder=4;5;6;16
+AppletOrder=4;5;22;23;6
 
 [ScreenMapping]
 itemsOnDisabledScreens=

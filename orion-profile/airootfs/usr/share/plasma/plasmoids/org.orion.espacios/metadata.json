@@ -1,0 +1,17 @@
+{
+  "KPlugin": {
+    "Id": "org.orion.espacios",
+    "Name": "Espacios de Trabajo ORION",
+    "Name[es]": "Espacios de Trabajo ORION",
+    "Description": "Etiqueta y selector de espacios de trabajo para la barra superior de ORION OS.",
+    "Description[es]": "Etiqueta y selector de espacios de trabajo para la barra superior de ORION OS.",
+    "Icon": "preferences-desktop-virtual",
+    "License": "GPL-3.0-or-later",
+    "Version": "1.0.0",
+    "Authors": [
+      { "Name": "ORION OS", "Email": "orion@localhost" }
+    ]
+  },
+  "KPackageStructure": "Plasma/Applet",
+  "X-Plasma-API-Minimum-Version": "6.0"
+}
