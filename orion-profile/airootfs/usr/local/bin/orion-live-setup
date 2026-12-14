@@ -57,4 +57,27 @@ Session=plasma
 Relogin=false
 CONF
 
+# --- Live sin display manager ---------------------------------------------
+# Medido (journal del live 0.2.0, run 49380489923): con sddm el compositor de la
+# sesion SI abre /dev/dri/card0, pero sddm a la vez lanza su greeter X11, que
+# muere con `sddm-helper exited with 127` dejando el seat con una sesion de
+# logind que no es la de kwin. Resultado:
+#   kwin_wayland: Applying output configuration failed: EACCESS
+#   kwin_wayland: drmModeListLessees() failed: Permiso denegado
+#   kwin_wayland: Failed to open /dev/input/event0 (Unknown object
+#                 '/org/freedesktop/login1/session/_31'.)
+#   plasmashell:  There are no outputs - creating placeholder screen
+# Sin sddm no hay greeter: getty@tty1 autologuea (drop-in en el perfil) y el
+# perfil de shell de orion lanza Plasma Wayland, con logind limpio.
+systemctl mask sddm.service >/dev/null 2>&1 || true
+systemctl daemon-reload >/dev/null 2>&1 || true
+
+cat > "/home/$LIVE_USER/.bash_profile" <<'CONF'
+# ORION OS live: la consola 1 (VT 1) arranca Plasma Wayland sin display manager.
+if [ -z "${WAYLAND_DISPLAY:-}" ] && [ "${XDG_VTNR:-0}" = "1" ] && [ "$(id -u)" != "0" ]; then
+    exec dbus-run-session -- startplasma-wayland
+fi
+CONF
+chown "$LIVE_USER:$LIVE_USER" "/home/$LIVE_USER/.bash_profile"
+
 exit 0

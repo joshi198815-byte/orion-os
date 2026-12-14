@@ -281,5 +281,48 @@ class AntiVacuidadTest(unittest.TestCase):
         self.assertNotIn("xorg-server", [l for l in ["#xorg-server"] if not l.startswith("#")])
 
 
+class LiveSinDisplayManagerTest(unittest.TestCase):
+    """El live arranca el escritorio por consola, sin pasar por sddm.
+
+    Evidencia (journal del live 0.2.0, run 49380489923):
+      kwin_wayland: Applying output configuration failed: EACCESS
+      kwin_wayland: drmModeListLessees() failed: Permiso denegado
+      kwin_wayland: Failed to open /dev/input/event0 device
+                    (Unknown object '/org/freedesktop/login1/session/_31'.)
+      sddm[694]: Greeter starting... / sddm-helper exited with 127
+    sddm autologueaba a orion pero ademas levantaba su greeter X11 (que se cae)
+    y el seat quedaba con una sesion de logind que no era la de kwin.
+    """
+
+    GETTY = (AIROOT / "etc" / "systemd" / "system" /
+             "getty@tty1.service.d" / "autologin.conf")
+
+    def test_la_consola_1_autologuea_al_usuario_live(self):
+        self.assertTrue(self.GETTY.is_file(), "falta el drop-in de getty@tty1")
+        texto = leer(self.GETTY)
+        self.assertIn("--autologin orion", texto)
+        self.assertIn("--noclear", texto)
+
+    def test_el_dropin_resetea_el_execstart_heredado(self):
+        """getty@.service trae su propio ExecStart: hay que vaciarlo primero."""
+        lineas = [l.strip() for l in leer(self.GETTY).splitlines()
+                  if not l.strip().startswith("#")]
+        self.assertIn("ExecStart=", lineas)
+
+    def test_el_perfil_de_shell_lanza_plasma_wayland(self):
+        texto = leer(AIROOT / "usr" / "local" / "bin" / "orion-live-setup")
+        self.assertIn(".bash_profile", texto)
+        self.assertIn("startplasma-wayland", texto)
+        self.assertIn("XDG_VTNR", texto)
+
+    def test_el_live_masquea_sddm(self):
+        texto = leer(AIROOT / "usr" / "local" / "bin" / "orion-live-setup")
+        self.assertIn("systemctl mask sddm.service", texto)
+        self.assertIn("systemctl daemon-reload", texto)
+
+    def test_queda_consola_de_emergencia_en_tty2(self):
+        self.assertRegex(leer(PRESET), r"(?m)^enable getty@tty2\.service$")
+
+
 if __name__ == "__main__":
     unittest.main()
