@@ -25,6 +25,7 @@ import zlib
 ANCHO_MIN = int(os.environ.get("ORION_ANCHO_MIN", "1024"))
 ALTO_MIN = int(os.environ.get("ORION_ALTO_MIN", "700"))
 COLORES_MIN = int(os.environ.get("ORION_COLORES_MIN", "24"))
+COBERTURA_MIN = float(os.environ.get("ORION_COBERTURA_MIN", "20"))
 
 
 def paeth(a, b, c):
@@ -116,6 +117,18 @@ def medir(d):
         cols.add((px[o] >> 3, px[o + 1] >> 3, px[o + 2] >> 3))
     print("COLORES=%d" % len(cols))
 
+    # Cobertura: fraccion de pixeles que NO son casi negros. Sin este criterio
+    # el medidor aprobo el SPLASH de Plasma (logo centrado sobre negro): tiene
+    # 220 colores pero solo 0.7% de pixeles encendidos (medido, run 49396205294).
+    # Los wallpapers de ORION tienen 74-91%; el umbral de 20% los distingue.
+    claros = 0
+    for i in range(0, total, paso):
+        o = i * canales
+        if px[o] >= 24 or px[o + 1] >= 24 or px[o + 2] >= 24:
+            claros += 1
+    cobertura = 100.0 * claros / max(1, len(range(0, total, paso)))
+    print("COBERTURA=%.2f%%" % cobertura)
+
     # 1) resolucion de escritorio, no de consola/menu de arranque
     if w < ANCHO_MIN or h < ALTO_MIN:
         print("MOTIVO=resolucion_baja (min %dx%d)" % (ANCHO_MIN, ALTO_MIN))
@@ -124,6 +137,12 @@ def medir(d):
     # 2) contenido real dibujado
     if len(cols) <= COLORES_MIN:
         print("MOTIVO=pocos_colores (%d <= %d)" % (len(cols), COLORES_MIN))
+        print("VEREDICTO=UNIFORME_O_NEGRA")
+        return 1
+    # 3) que cubra la pantalla: un logo centrado no es un escritorio
+    if cobertura < COBERTURA_MIN:
+        print("MOTIVO=sin_cobertura (%.2f%% < %.1f%%): splash o pantalla vacia"
+              % (cobertura, COBERTURA_MIN))
         print("VEREDICTO=UNIFORME_O_NEGRA")
         return 1
     print("VEREDICTO=IMAGEN_CON_CONTENIDO")

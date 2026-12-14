@@ -5,8 +5,11 @@ name: ISO + escritorio real (KVM)
 # arranca a velocidad casi nativa. Es el mismo esquema que usa MoonOS en su CI
 # (.github/scripts/moonos-vm-test.py con -enable-kvm).
 #
-# Contrato: el job falla si no imprime `ESCRITORIO=OK` con una captura medida con
-# tools/ci/medir-captura.py (mas de 12 colores = hay algo dibujado).
+# Contrato: el job falla si no imprime `ESCRITORIO=OK`. Ese OK solo lo emite
+# tools/ci/medir-captura.py cuando la captura tiene resolucion de escritorio
+# (>=1024x700), mas de 24 colores y COBERTURA >= 20% de pixeles no negros.
+# La cobertura se agrego tras un falso positivo real (run 49396205294): el splash
+# de Plasma paso como "escritorio" con 220 colores y 0.71% de pantalla dibujada.
 
 on:
   workflow_dispatch:
@@ -77,7 +80,9 @@ jobs:
       - name: Diagnostico de arranque (serial del kernel)
         if: failure()
         env:
-          DIAG_ESPERA: '120'
+          # Con -serial wait=on el script espera el prompt de login por su
+          # cuenta; DIAG_ESPERA es solo el respiro antes de conectar.
+          DIAG_ESPERA: '8'
         run: |
           ISO=$(ls -t out/*.iso | head -1)
           python3 tools/ci/diagnosticar-arranque.py "$ISO" ./diagnostico | tee diagnostico.log
@@ -86,8 +91,12 @@ jobs:
         if: always()
         run: |
           for f in verificar.log diagnostico.log; do
-            [ -f "$f" ] && { echo "=== $f ==="; grep -E 'ESCRITORIO=|ACELERACION=|GUEST\||VEREDICTO_ARRANQUE|DIAG_' "$f" | head -80; }
+            if [ -f "$f" ]; then
+              echo "=== $f ==="
+              grep -E 'ESCRITORIO=|ACELERACION=|GUEST\||VEREDICTO_ARRANQUE|DIAG_|COBERTURA=' "$f" | head -80 || true
+            fi
           done
+          echo "RESUMEN=OK"
 
       - name: Subir evidencia
         if: always()
@@ -100,6 +109,7 @@ jobs:
             evidencia/serial.log
             evidencia/qemu.log
             diagnostico/serial-diag.log
+            diagnostico/consola.log
             diagnostico/qemu-diag.log
             diagnostico/frame-diag.ppm
             verificar.log

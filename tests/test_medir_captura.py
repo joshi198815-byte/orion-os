@@ -63,6 +63,40 @@ class MedidorTest(unittest.TestCase):
         self.assertIn("VEREDICTO=IMAGEN_CON_CONTENIDO", out)
         self.assertNotIn("MOTIVO=", out)
         self.assertIn("DIM=1280x800", out)
+        self.assertIn("COBERTURA=", out)
+
+    def test_el_splash_no_es_escritorio(self):
+        """Logo centrado sobre negro: 220 colores pero 0.7% de pixeles claros.
+
+        Es lo que paso en el run 49396205294: ESCRITORIO=OK con el splash de
+        Plasma (medido COBERTURA=0.71%). Los wallpapers de ORION tienen 74-91%.
+        """
+        ancho, alto = 1280, 800
+        negro = bytes((0, 0, 0)) * ancho
+        filas = [negro] * alto
+        # logo de 200x120 en el centro, con degradado (muchos colores)
+        for y in range(340, 460):
+            fila = bytearray(negro)
+            for x in range(540, 740):
+                c = ((x - 540) % 200, (y - 340) % 120, 128)
+                fila[x * 3:x * 3 + 3] = bytes(c)
+            filas[y] = bytes(fila)
+        datos = b"P6\n%d %d\n255\n" % (ancho, alto) + b"".join(filas)
+        rc, out = correr(datos)
+        self.assertNotEqual(rc, 0, "el splash no puede aprobar como escritorio: " + out)
+        self.assertIn("VEREDICTO=UNIFORME_O_NEGRA", out)
+        self.assertIn("MOTIVO=sin_cobertura", out)
+
+    def test_ambiente_permite_mover_el_umbral_de_cobertura(self):
+        datos = p6(1280, 800, paleta(64))
+        with tempfile.TemporaryDirectory() as tmp:
+            ruta = Path(tmp) / "frame.ppm"
+            ruta.write_bytes(datos)
+            r = subprocess.run([sys.executable, str(MEDIDOR), str(ruta)],
+                               capture_output=True, text=True,
+                               env={"ORION_COBERTURA_MIN": "99", "PATH": "/usr/bin:/bin"})
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("COBERTURA=", r.stdout)
 
     def test_archivo_que_no_es_imagen_no_aprueba(self):
         rc, out = correr(b"no soy una imagen")
