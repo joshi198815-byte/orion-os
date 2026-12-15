@@ -54,6 +54,15 @@ class SondaIdentidadTest(unittest.TestCase):
             self.assertTrue("CHK_ok=" in c and "CHK_FAIL=" in c,
                             "chequeo sin ambos caminos: %s" % c[:70])
 
+    def test_la_sonda_verifica_las_herramientas_de_kde(self):
+        """Los scripts propios usan kdialog/kwriteconfig (bienvenida),
+        plasma-apply-wallpaperimage (fondo) y qdbus6|dbus-send (escritorio). Si
+        faltan, no hacen nada y no hay error visible: la sonda los comprueba."""
+        junto = "\n".join(self.sonda)
+        for clave in ("kdialog", "kwriteconfig6", "plasma-apply-wallpaperimage",
+                      "qdbus6", "dbus-send"):
+            self.assertIn(clave, junto, "la sonda no comprueba " + clave)
+
     def test_la_sonda_cubre_el_instalador_y_el_asistente(self):
         """Chequeos que se agregaron: archinstall en la ISO, el binario del
         asistente, aplay/espeak-ng (la voz) y la marca del menu de arranque."""
@@ -71,7 +80,7 @@ class SondaIdentidadTest(unittest.TestCase):
     def test_el_veredicto_exige_el_minimo_de_checks(self):
         """El umbral se DERIVA de la lista de chequeos, no es un numero fijo.
 
-        Con 16 chequeos en ORDENES_SONDA, un `oks >= 9` fijo deja aprobar la
+        Con los chequeos que hoy tiene ORDENES_SONDA (22), un umbral fijo viejo deja
         mitad sin correr. Ahora es `chequeos_esperados() - 1` (el -1 tolera una
         linea perdida por la consola serie; los fallos reales ya salen por
         `fallos`, que se evalua antes).

@@ -64,7 +64,7 @@ y **mide la captura**; no basta que el job pase:
   `orion-asistente`, `aplay` y `espeak-ng` (la voz), teclado `latam`, 3+
   plasmoids `org.orion`, icono de instalar, zona `America/Argentina` y la marca
   `ORION OS` en el menu de arranque del propio ISO montado.
-  Tiene que imprimir `SONDA_IDENTIDAD=OK` (medido: `SONDA_OK=16`, run 49555911538).
+  Tiene que imprimir `SONDA_IDENTIDAD=OK` (medido: `SONDA_OK=22`, run 49555911538).
   El umbral se deriva de la lista de chequeos (`chequeos_esperados() - 1`), no es
   un numero fijo: con 16 chequeos, un `>= 9` dejaba aprobar la mitad sin correr.
 - **Tests de contrato** antes de construir: `unittest discover -s tests`.
