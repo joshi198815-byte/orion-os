@@ -79,6 +79,12 @@ IDENTIDAD=(
     "usr/share/color-schemes/ORION.colors"
     "usr/share/orion"
     "usr/share/sddm/themes/orion"
+    # fondos de marca: los usa el tema SDDM (theme.conf/Main.qml) y el
+    # selector de fondos de KDE. Sin ellos el login del instalado queda negro
+    # (file:///usr/share/wallpapers/orion/ORION_OS_Wallpaper_Interfaz.jpg).
+    "usr/share/wallpapers/orion"
+    # workaround de DRM para VirtualBox/VMware (por sesion, no global)
+    "etc/xdg/plasma-workspace/env/orion-vm.sh"
     "etc/os-release"
     "etc/issue"
     "etc/machine-info"
