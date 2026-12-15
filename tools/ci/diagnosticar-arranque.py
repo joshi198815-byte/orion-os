@@ -38,11 +38,13 @@ ORDENES_GUEST = [
     "loginctl list-sessions --no-legend",
     "ps -eo user,cmd | grep -E 'plasmashell|kwin_wayland' | grep -v grep | head -5",
     # Errores de QML/plasmoid: el serial del kernel NO trae el stderr de
-    # plasmashell, asi que sin esto no hay forma de saber por que un applet
-    # (org.orion.asistente / org.orion.menu) no dibuja.
-    "journalctl -b _COMM=plasmashell --no-pager | grep -iE 'error|qml|fail|warn|asistente|orion|menu' | tail -40",
+    # plasmashell, y sin esto no se sabe por que un applet no dibuja o se repite.
+    "journalctl -b _COMM=plasmashell --no-pager | grep -iE 'error|qml|fail|warn|asistente|orion|menu' | tail -50",
     "journalctl -b _COMM=kwin_wayland --no-pager | grep -iE 'error|fail|warn' | tail -15",
     "ls /usr/share/plasma/plasmoids/ | grep orion",
+    # Que quedo realmente en el appletsrc del usuario vivo tras arrancar Plasma.
+    "grep -nE '^\\[(Containments|ScreenMapping)' /home/orion/.config/plasma-org.kde.plasma.desktop-appletsrc | head -40",
+    "grep -nE '^(screenMapping|plugin|AppletOrder|floating|thickness|alignment)' /home/orion/.config/plasma-org.kde.plasma.desktop-appletsrc | head -60",
     "ls -l /home/orion/Desktop 2>&1 | tail -8",
     "fuser -v /dev/dri/card0 2>&1 | tail -3",
 ]

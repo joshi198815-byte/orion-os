@@ -83,7 +83,11 @@ jobs:
           grep -q '^ESCRITORIO=OK' verificar.log || { echo "ESCRITORIO=FAIL"; exit 1; }
 
       - name: Diagnostico de arranque (serial del kernel)
-        if: failure()
+        # Corre SIEMPRE: el journal de plasmashell y el appletsrc final del guest
+        # son la unica forma de ver por que un plasmoid se repite o no dibuja
+        # (medido en el run 49438506509: job success y sin diagnostico, la
+        # captura tenia carteles repetidos sin poder saber la causa).
+        if: always()
         env:
           # Con -serial wait=on el script espera el prompt de login por su
           # cuenta; DIAG_ESPERA es solo el respiro antes de conectar.
