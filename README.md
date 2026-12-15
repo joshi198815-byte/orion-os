@@ -98,6 +98,12 @@ Evidencia archivada: `docs/evidence/escritorio-real/` y `docs/evidence/uefi/`.
 - **Identidad del sistema**: `etc/os-release` propio (`NAME="ORION OS"`, `ID=orion`,
   `ID_LIKE=arch`), `etc/issue`, `hostname=orion` y `etc/machine-info`. Sin esto el
   live se presentaba como «Arch Linux» (lo hereda del paquete `filesystem`).
+- **Menu de arranque con marca ORION**: `preparar.sh` reescribe el titulo de
+  isolinux/syslinux/grub/systemd-boot de la base releng (`Arch Linux install medium`
+  → `ORION OS live`); el disco instalado lo hace `orion-identidad` en el bootloader
+  del destino. La sonda del CI imprime `SONDA_IDENTIDAD=OK`.
+- **Voz**: `alsa-utils` (`aplay`) y `espeak-ng` estan en la imagen para que el
+  asistente reproduzca audio; Vosk/Piper siguen siendo AUR (sin ellos, texto).
 - **CI**: la suite de contrato (`unittest discover -s tests`) corre en el runner
   ANTES del build; si un test falla no se gasta la ISO.
 
