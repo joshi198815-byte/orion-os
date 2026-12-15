@@ -58,6 +58,12 @@ y **mide la captura**; no basta que el job pase:
   splash de Plasma).
 - Paso **BIOS** (`FIRMWARE=bios`) y paso **UEFI** (`ORION_FIRMWARE=uefi`, OVMF);
   los dos tienen que imprimir `ESCRITORIO=OK`.
+- **Sonda de identidad** dentro del live (`diagnosticar-arranque.py --sonda`):
+  entra por consola serie y comprueba EN EL GUEST lo que los tests solo pueden
+  ver en el repo: `os-release` propio, binarios `orion-*`, teclado `latam`,
+  3+ plasmoids `org.orion`, icono de instalar y zona `America/Argentina`.
+  Tiene que imprimir `SONDA_IDENTIDAD=OK` (medido: `SONDA_OK=11`, run 49486413264).
+- **Tests de contrato** antes de construir: `unittest discover -s tests`.
 - Si falla, el diagnostico entra al guest por **consola serie** (`-serial
   unix:...,server,wait=on`) y trae el journal de plasmashell y el appletsrc final.
 
