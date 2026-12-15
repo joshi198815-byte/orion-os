@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Bienvenida de ORION OS
+Comment=Ajustes rápidos del primer arranque (animaciones, botones, iconos)
+Exec=orion-bienvenida
+Icon=system-help
+Terminal=false
+Categories=System;Settings;
+Keywords=orion;bienvenida;welcome;ayuda;
+StartupNotify=true
+NoDisplay=true

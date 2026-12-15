@@ -1,0 +1,92 @@
+#!/bin/bash
+# Bienvenida de primer arranque de ORION OS.
+#
+# Equivalente a moonos-bienvenida: da el dia 1 (sin abrir Configuracion) los
+# ajustes que la gente mas cambia y se muestra UNA sola vez. Usa kdialog
+# (viene con kde-cli-tools, ya presente en la ISO por plasma-workspace) y
+# kwriteconfig6/kwriteconfig5 para escribir kdeglobals/kwinrc, igual que lo
+# hace la propia Configuracion de KDE.
+#
+# Probado: en consola/SSH no hay display -> sale en silencio.
+set -u
+
+LOG="/tmp/orion-bienvenida.log"
+log() { echo "ORION_BIENVENIDA $*" >> "$LOG"; }
+
+MARCA="${XDG_CONFIG_HOME:-$HOME/.config}/orion-bienvenida-done"
+
+# Solo con sesion grafica: sin Wayland ni X no hay dialogo posible.
+if [ -z "${WAYLAND_DISPLAY:-}" ] && [ -z "${DISPLAY:-}" ]; then
+    log "salteo sin_display"
+    exit 0
+fi
+
+if [ -e "$MARCA" ] && [ "${ORION_BIENVENIDA_FORZAR:-0}" != "1" ]; then
+    log "salteo ya_mostrada"
+    exit 0
+fi
+
+command -v kdialog >/dev/null 2>&1 || { log "salteo sin_kdialog"; exit 0; }
+
+# Esperar a que plasmashell este arriba (el autostart corre muy temprano).
+for _ in $(seq 1 20); do
+    pgrep -x plasmashell >/dev/null 2>&1 && break
+    sleep 1
+done
+
+KW=""
+if command -v kwriteconfig6 >/dev/null 2>&1; then
+    KW=kwriteconfig6
+elif command -v kwriteconfig5 >/dev/null 2>&1; then
+    KW=kwriteconfig5
+fi
+
+kdialog --title "ORION OS" \
+    --msgbox "Bienvenido a ORION OS · Guided by Intelligence
+
+• El orbe de la barra superior abre el menú ORION (aplicaciones, categorías, espacios de trabajo).
+• Los iconos de la izquierda son tus carpetas.
+• Para instalar ORION OS en el disco: «Instalar ORION OS» en el escritorio, o en una terminal: orion-instalar
+• Configuración completa: la app Configuración de KDE (menú ORION → Configuración)." \
+    2>/dev/null || { log "salteo msgbox_cancelado"; exit 0; }
+
+SEL=$(kdialog --title "ORION OS" --checklist \
+    "Ajustes rápidos (cambian después en Configuración)" \
+    anim "Animaciones más rápidas" on \
+    botones "Botones de ventana a la izquierda" off \
+    iconos "Iconos Papirus oscuro" on \
+    2>/dev/null)
+
+# Si se cancela, se respeta: no se aplica nada y no se marca como vista.
+if [ -z "${SEL:-}" ]; then
+    log "salteo checklist_cancelado"
+    exit 0
+fi
+
+if [ -z "$KW" ]; then
+    log "AVISO sin_kwriteconfig: no se aplican ajustes"
+else
+    case "$SEL" in
+        *anim*)
+            $KW --file kdeglobals --group KDE --key AnimationDurationFactor 0.7 \
+                && log "APLICADO animaciones_rapidas" ;;
+    esac
+    case "$SEL" in
+        *botones*)
+            $KW --file kwinrc --group org.kde.kdecoration2 \
+                --key ButtonsOnLeft "Close;Minimize;Maximize" \
+                && $KW --file kwinrc --group org.kde.kdecoration2 \
+                    --key ButtonsOnRight "F" \
+                && log "APLICADO botones_izquierda" ;;
+    esac
+    case "$SEL" in
+        *iconos*)
+            $KW --file kdeglobals --group Icons --key Theme Papirus-Dark \
+                && log "APLICADO iconos_papirus_dark" ;;
+    esac
+fi
+
+mkdir -p "$(dirname "$MARCA")" 2>/dev/null || true
+date -u +%Y-%m-%dT%H:%M:%SZ > "$MARCA" 2>/dev/null || true
+log "FIN aplicado"
+exit 0

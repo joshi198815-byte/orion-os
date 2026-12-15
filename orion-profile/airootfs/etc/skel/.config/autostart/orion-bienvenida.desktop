@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=ORION OS — bienvenida
+Comment=Muestra la bienvenida de ORION OS una sola vez (primer arranque)
+Exec=/usr/local/bin/orion-bienvenida
+Icon=system-help
+Terminal=false
+NoDisplay=true
+X-KDE-autostart-after=panel
+X-KDE-autostart-phase=2
+X-KDE-StartupNotify=false
+OnlyShowIn=KDE;
