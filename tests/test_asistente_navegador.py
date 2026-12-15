@@ -30,12 +30,22 @@ PAQUETES = REPO / "orion-profile" / "packages.x86_64"
 
 
 def _cargar():
-    """Importa el asistente, que no tiene extension .py."""
-    loader = SourceFileLoader("orion_asistente_under_test", str(ASISTENTE))
-    spec = importlib.util.spec_from_loader(loader.name, loader)
-    modulo = importlib.util.module_from_spec(spec)
-    loader.exec_module(modulo)
-    return modulo
+    """Importa el asistente, que no tiene extension .py.
+
+    OJO: con el bytecode activado, Python deja un `__pycache__` DENTRO de
+    `airootfs/usr/local/bin/` y esa basura se copia a la ISO. Se desactiva la
+    escritura de .pyc mientras dura la carga.
+    """
+    anterior = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
+    try:
+        loader = SourceFileLoader("orion_asistente_under_test", str(ASISTENTE))
+        spec = importlib.util.spec_from_loader(loader.name, loader)
+        modulo = importlib.util.module_from_spec(spec)
+        loader.exec_module(modulo)
+        return modulo
+    finally:
+        sys.dont_write_bytecode = anterior
 
 
 class AsistenteComandosTest(unittest.TestCase):
