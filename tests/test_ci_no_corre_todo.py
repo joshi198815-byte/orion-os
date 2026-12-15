@@ -37,12 +37,43 @@ def paths_de_push(archivo: Path) -> list:
     return list(on["push"].get("paths", []))
 
 
+def paths_de_pr(archivo: Path) -> list:
+    d = datos(archivo)
+    on = d.get(True) or d.get("on")
+    return list((on.get("pull_request") or {}).get("paths", []))
+
+
 def test_existe_el_workflow_rapido_con_pytest():
     assert RAPIDO.exists(), "falta .github/workflows/pruebas.yml"
     txt = leer(RAPIDO)
-    assert "python3 -m pytest -q" in txt
+    assert "python3 -m pytest" in txt
     assert "pip install --quiet pytest" in txt
     assert "workflow_dispatch" in txt
+
+
+def test_el_resumen_no_dice_OK_si_el_job_fallo():
+    """Un run rojo no puede dejar PRUEBAS_CONTRATO=OK en el step summary.
+
+    `if: always()` con un OK fijo escribia el OK tambien cuando fallaba pytest o
+    el pip install: el mismo falso positivo del splash de Plasma y del
+    SFS_PIPER_MODO medido sobre el sfs ya borrado.
+    """
+    txt = leer(RAPIDO)
+    assert 'echo "PRUEBAS_CONTRATO=OK"' in txt
+    antes_del_ok = txt[: txt.index('echo "PRUEBAS_CONTRATO=OK"')]
+    assert "RESULTADO" in antes_del_ok
+    assert 'if [ "$RESULTADO" = "success" ]' in antes_del_ok
+    assert "PRUEBAS_CONTRATO=FAIL" in txt
+
+
+def test_el_pull_request_cubre_el_propio_workflow():
+    assert ".github/workflows/pruebas.yml" in paths_de_pr(RAPIDO)
+
+
+def test_la_suite_no_duplica_el_q_de_pytest_ini():
+    txt = leer(RAPIDO)
+    assert "python3 -m pytest -q" not in txt, "pytest.ini ya trae addopts = -q"
+    assert "python3 -m pytest" in txt
 
 
 def test_el_rapido_cubre_tests_y_tools():

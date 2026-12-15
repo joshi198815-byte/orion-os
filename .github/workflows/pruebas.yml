@@ -22,6 +22,7 @@ on:
       - 'tests/**'
       - 'tools/**'
       - 'orion-profile/**'
+      - '.github/workflows/pruebas.yml'
 
 concurrency:
   group: pruebas-${{ github.ref }}
@@ -45,12 +46,23 @@ jobs:
         run: python3 -m pip install --quiet pytest pyyaml
 
       - name: Suite de contrato
+        # Sin -q: pytest.ini ya trae `addopts = -q`, y dos -q dejan el log pelado
+        # justo cuando hace falta para diagnosticar un rojo.
         run: |
           set -o pipefail
-          python3 -m pytest -q 2>&1 | tee tests.log | tail -30
+          python3 -m pytest 2>&1 | tee tests.log | tail -40
 
       - name: Resumen
+        # El veredicto sale del estado REAL del job: con `if: always()` y un OK
+        # fijo, un run rojo dejaba PRUEBAS_CONTRATO=OK en el resumen (el mismo
+        # falso positivo del splash de Plasma y del SFS_PIPER_MODO).
         if: always()
+        env:
+          RESULTADO: ${{ job.status }}
         run: |
-          echo "PRUEBAS_CONTRATO=OK" >> "$GITHUB_STEP_SUMMARY"
-          tail -5 tests.log >> "$GITHUB_STEP_SUMMARY" || true
+          if [ "$RESULTADO" = "success" ]; then
+            echo "PRUEBAS_CONTRATO=OK" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "PRUEBAS_CONTRATO=FAIL job=$RESULTADO" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          tail -20 tests.log >> "$GITHUB_STEP_SUMMARY" || true
