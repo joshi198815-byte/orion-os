@@ -336,19 +336,35 @@ class AccesosDelEscritorioTest(unittest.TestCase):
 
 
 class ScreenMappingTest(unittest.TestCase):
-    """Un [ScreenMapping] mal escrito deja los paneles sin montar.
+    """La tabla de mapeo tiene que estar y con el formato correcto.
 
-    Medido en el run 49426977986: `screenMapping=0;0;0;1;0;10;0;20;0;30;` se
-    interpreta como pares pantalla;containment y quedaban todos en el 0, asi que
-    Plasma no montaba la barra (10), el dock (20) ni la esquina (30): wallpaper
-    por defecto, sin dock, sin asistente y sin iconos. Plasma regenera la tabla
-    solo si la seccion no esta, asi que no se escribe a mano.
+    Medido en el run 49435498680: sin [ScreenMapping] Plasma dibuja los
+    containments 1, 10, 20 y 30 ENCIMADOS en la pantalla 0 (varias barras y
+    docks superpuestos y la tarjeta del asistente repetida).
+    Y en el run 49426977986 un screenMapping mal armado
+    ("0;0;0;1;0;10;...") dejo el escritorio sin ningun panel: la clave es una
+    lista PLANA de pares containment;pantalla.
     """
 
-    def test_no_se_escribe_screenmapping_a_mano(self):
-        for ruta in (SKEL, ROOT):
-            self.assertNotIn("[ScreenMapping]", leer(ruta),
-                             "el screenMapping lo regenera Plasma")
+    def setUp(self):
+        self.texto = leer(SKEL)
+
+    def test_la_tabla_de_mapeo_existe(self):
+        self.assertIn("[ScreenMapping]", self.texto)
+
+    def test_la_tabla_mapea_los_cuatro_containments_a_la_pantalla_0(self):
+        cuerpo = seccion(self.texto, "[ScreenMapping]")
+        self.assertIn("screenMapping=1;0;10;0;20;0;30;0;", cuerpo)
+
+    def test_la_tabla_tiene_pares_completos(self):
+        cuerpo = seccion(self.texto, "[ScreenMapping]").strip()
+        valor = [l for l in cuerpo.splitlines() if l.startswith("screenMapping=")][0]
+        valor = valor.split("=", 1)[1]
+        self.assertTrue(valor.endswith(";"), "la lista de pares termina en ;")
+        partes = [p for p in valor.split(";") if p]
+        self.assertEqual(len(partes) % 2, 0, "tiene que ser una lista de pares")
+        containments = {partes[i] for i in range(0, len(partes), 2)}
+        self.assertEqual(containments, {"1", "10", "20", "30"})
 
     def test_los_cuatro_containments_siguen_en_el_archivo(self):
         texto = leer(SKEL)

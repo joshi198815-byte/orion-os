@@ -120,3 +120,7 @@ alignment=2
 floating=1
 panelLengthMode=1
 thickness=48
+
+[ScreenMapping]
+itemsOnDisabledScreens=
+screenMapping=1;0;10;0;20;0;30;0;
