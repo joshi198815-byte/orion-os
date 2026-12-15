@@ -150,6 +150,29 @@ CONF
     echo "IDENTIDAD_TEMA=$TEMA"
 fi
 
+# --- Branding del bootloader del sistema instalado -------------------------
+# archinstall deja las entradas con el nombre del kernel/Arch: "Arch Linux" o
+# "Arch Linux (linux)". El live ya se arregla en preparar.sh; esto cubre el
+# disco instalado (systemd-boot: loader/entries/*.conf; grub: grub.cfg).
+# Solo se toca $DESTINO (nunca el sistema que esta corriendo), y si no
+# encuentra archivos lo dice y sigue: no puede cortar la instalacion.
+BOOT_CAMBIOS=0
+for conf in "$DESTINO"/boot/loader/entries/*.conf \
+            "$DESTINO"/efi/loader/entries/*.conf \
+            "$DESTINO"/boot/grub/grub.cfg \
+            "$DESTINO"/boot/grub2/grub.cfg; do
+    [ -f "$conf" ] || continue
+    if grep -qi 'Arch Linux' "$conf" 2>/dev/null; then
+        sed -i 's/Arch Linux/ORION OS/g' "$conf"
+        BOOT_CAMBIOS=$((BOOT_CAMBIOS + 1))
+    fi
+done
+if [ "$BOOT_CAMBIOS" -gt 0 ]; then
+    echo "IDENTIDAD_ARRANQUE=OK archivos=$BOOT_CAMBIOS"
+else
+    echo "IDENTIDAD_ARRANQUE=AVISO sin_entradas_arch"
+fi
+
 # --- Aplicar la config al usuario que ya creo archinstall ------------------
 # archinstall crea el usuario con el skel de Arch: si le copiamos recien ahora
 # el skel de ORION, hay que llevarselo a su home a mano.

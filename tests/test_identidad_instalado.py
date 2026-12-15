@@ -104,6 +104,31 @@ class IdentidadInstaladoTest(unittest.TestCase):
         self.assertIn("IDENTIDAD_USUARIO", self.texto)
         self.assertIn("etc/passwd", self.texto)
 
+    def test_reescribe_la_marca_del_bootloader_instalado(self):
+        """El live arregla su menu en preparar.sh; el disco instalado lo deja
+        archinstall con "Arch Linux". orion-identidad reescribe las entradas del
+        DESTINO (systemd-boot y grub) y avisa cuantas."""
+        self.assertIn("IDENTIDAD_ARRANQUE=OK archivos=", self.texto)
+        self.assertIn("IDENTIDAD_ARRANQUE=AVISO", self.texto)
+        self.assertRegex(self.texto, r"sed -i[^\n]*s/Arch Linux/ORION OS/g")
+        for camino in ("boot/loader/entries/*.conf", "efi/loader/entries/*.conf",
+                       "boot/grub/grub.cfg"):
+            self.assertIn(camino, self.texto, "no toca " + camino)
+
+    def test_el_branding_del_bootloader_solo_mira_el_destino(self):
+        """Nunca el sistema que esta corriendo: cada ruta del bloque cuelga de
+        $DESTINO."""
+        ini = self.texto.index("# --- Branding del bootloader")
+        fin = self.texto.index("IDENTIDAD_ARRANQUE=AVISO", ini)
+        bloque = self.texto[ini:fin]
+        for linea in bloque.splitlines():
+            limpia = linea.strip()
+            if not limpia or limpia.startswith("#"):
+                continue  # los comentarios nombran rutas como ejemplo
+            if "loader/entries" in limpia or "grub.cfg" in limpia:
+                self.assertIn("$DESTINO", limpia,
+                              "ruta sin $DESTINO: " + limpia)
+
     def test_activa_el_tema_de_login_en_el_instalado(self):
         """El tema se copia a usr/share/sddm/themes/ pero nada lo seleccionaba:
         /etc/sddm.conf.d del live NO se copia (ahi esta el autologin a orion).
