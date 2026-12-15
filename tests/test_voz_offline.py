@@ -133,3 +133,12 @@ def test_el_build_vuelca_lo_que_hay_en_el_sfs():
     txt = (REPO / "tools" / "ci" / "construir-iso.sh").read_text(encoding="utf-8")
     assert "ISO_TIENE=" in txt
     assert "ISO_FALTA=" in txt
+
+
+def test_el_listado_del_sfs_normaliza_el_prefijo():
+    """unsquashfs -ll imprime la ruta con el prefijo squashfs-root/: sin
+    normalizar, el chequeo del build daba TODO por faltante aunque los
+    archivos estaban (run 49627831904)."""
+    txt = (REPO / "tools" / "ci" / "construir-iso.sh").read_text(encoding="utf-8")
+    assert "squashfs-root/" in txt
+    assert "s|^squashfs-root/||" in txt, "el listado del sfs no se normaliza"

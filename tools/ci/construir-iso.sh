@@ -53,7 +53,11 @@ if [ -z "${SFS:-}" ] || [ ! -s "$SFS" ]; then
     echo "ISO=FAIL motivo=no_se_pudo_leer_airootfs_sfs_de_la_iso"
     exit 1
 fi
-LISTA="$(unsquashfs -ll "$SFS" 2>/dev/null | awk '{print $NF}')"
+# `unsquashfs -ll` imprime las rutas con el prefijo `squashfs-root/`: hubo que
+# sacarlo porque el chequeo daba TODO por faltante aunque los archivos estaban
+# (run 49627831904: ISO_TIENE=squashfs-root/usr/share/orion/instalar/... y a la
+# vez ISO_FALTA=usr/share/orion/instalar/...). Se compara normalizado.
+LISTA="$(unsquashfs -ll "$SFS" 2>/dev/null | awk '{print $NF}' | sed 's|^squashfs-root/||; s|^\./||')"
 rm -rf "$TMP_CHK"
 VOZ_OK=si
 for f in usr/share/orion/voz/python/vosk/libvosk.so usr/share/orion/voz/python/vosk/__init__.py \
@@ -65,8 +69,8 @@ printf '%s\n' "$LISTA" | grep -q 'usr/share/orion/voz/voces/.*\.onnx' \
     || { VOZ_OK=no; echo "ISO_FALTA=voz/voces/*.onnx"; }
 # Se vuelca lo que SI hay con "orion" dentro del sfs: sin esto ya se
 # perdio una corrida adivinando por que faltaba un archivo.
-printf '%s\n' "$LISTA" | grep -i 'orion' | head -80 \
-    | while read -r l; do echo "ISO_TIENE=$l"; done
+printf '%s\n' "$LISTA" | grep -E '^(usr/share/orion|etc/orion|etc/profile\.d/orion|usr/local/bin/orion)' \
+    | head -200 | while read -r l; do echo "ISO_TIENE=$l"; done
 if [ "$VOZ_OK" != "si" ]; then
     echo "ISO=FAIL motivo=contenido_incompleto (ver ISO_FALTA arriba)"
     exit 1
