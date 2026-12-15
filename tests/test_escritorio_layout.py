@@ -70,19 +70,27 @@ class EscritorioPorScriptingTest(unittest.TestCase):
     AUTOSTART = AIROOT / "etc" / "skel" / ".config" / "autostart" / "orion-escritorio.desktop"
 
     def setUp(self):
-        self.texto = leer(SKEL)
+        self.js = leer(LAYOUT_JS)
 
-    def test_no_se_declara_el_containment_del_escritorio(self):
-        """Declararlo es letra muerta: Plasma lo descarta y crea el suyo."""
-        cabeceras = re.findall(r"(?m)^\[Containments\]\[(\d+)\]$", self.texto)
-        self.assertNotIn("1", cabeceras, "el containment del escritorio lo crea Plasma")
-        self.assertEqual(sorted(cabeceras), ["10", "20", "30"])
+    def test_no_hay_appletsrc_versionado_en_el_perfil(self):
+        """MoonOS tampoco lo versiona: su escritorio se arma por scripting.
+
+        El appletsrc del perfil se SUMABA a los paneles de layout.js y todo
+        salia duplicado (captura del run 49589215348: 3 tarjetas del asistente).
+        """
+        self.assertFalse(SKEL.exists(), "no se versiona el appletsrc: lo arma layout.js")
+        self.assertFalse(ROOT.exists(), "root tampoco lleva appletsrc")
 
     def test_el_asistente_no_vive_en_ningun_panel(self):
         """La tarjeta es un widget LIBRE del escritorio, no un applet de panel."""
-        for c in (10, 20, 30):
-            for a in re.findall(r"\[Containments\]\[%d\]\[Applets\]\[(\d+)\]" % c, self.texto):
-                self.assertNotEqual(plugin_de(self.texto, c, int(a)), "org.orion.asistente")
+        self.assertIn("d.addWidget(ASSIST", self.js)
+        # los paneles (arriba/abajo/esquina) agregan MENU/ESPACIOS/tareas, no
+        # ASSIST: la tarjeta se agrega recien en la seccion del escritorio.
+        corte = self.js.index("/* 5.")
+        paneles = self.js[:corte]
+        self.assertIn("new Panel", paneles)
+        self.assertNotIn("addWidget(ASSIST", paneles,
+                         "la tarjeta no puede agregarse desde un panel")
 
     def test_el_script_usa_la_api_de_scripting_de_plasma(self):
         """El escritorio se arma por evaluateScript con el layout de un archivo.
@@ -121,105 +129,81 @@ class EscritorioPorScriptingTest(unittest.TestCase):
         self.assertIn('["/usr/local/bin/orion-escritorio"]="0:0:755"', texto)
 
 
-class BarraSuperiorTest(unittest.TestCase):
+class BarraSuperiorLayoutTest(unittest.TestCase):
+    """La barra superior se crea por scripting (layout.js), no por appletsrc."""
+
     def setUp(self):
-        self.texto = leer(SKEL)
+        self.js = leer(LAYOUT_JS)
 
     def test_la_barra_es_un_panel_flotante_arriba(self):
-        cuerpo = seccion(self.texto, "[Containments][10]")
-        self.assertIn("plugin=org.kde.panel", cuerpo)
-        self.assertIn("location=3", cuerpo)
-        self.assertIn("floating=1", seccion(self.texto, "[Containments][10][General]"))
+        self.assertIn("arriba.location = 'top'", self.js)
+        self.assertIn("arriba.floating = true", self.js)
+        self.assertIn("arriba.opacity = 'translucent'", self.js)
 
-    def test_la_barra_lleva_menu_pager_bandeja_y_reloj(self):
-        self.assertEqual(plugin_de(self.texto, 10, 11), "org.orion.menu")
-        self.assertEqual(plugin_de(self.texto, 10, 12), "org.kde.plasma.pager")
-        self.assertEqual(plugin_de(self.texto, 10, 14), "org.kde.plasma.systemtray")
-        self.assertEqual(plugin_de(self.texto, 10, 15), "org.kde.plasma.digitalclock")
+    def test_la_barra_lleva_menu_espacios_reloj_y_bandeja(self):
+        for widget in ("MENU", "ESPACIOS", "'org.kde.plasma.digitalclock'",
+                       "'org.kde.plasma.systemtray'"):
+            self.assertIn(widget, self.js, "la barra no agrega " + widget)
 
-    def test_el_orden_de_la_barra_es_el_de_la_referencia(self):
-        orden = seccion(self.texto, "[Containments][10][General]").strip().splitlines()
-        self.assertIn("AppletOrder=11;12;13;14;15", orden)
-        # 13 es el spacer que empuja la bandeja/reloj a la derecha
-        self.assertEqual(plugin_de(self.texto, 10, 13), "org.kde.plasma.panelspacer")
+    def test_la_barra_gasta_44px(self):
+        self.assertRegex(self.js, r"arriba\.height = Math\.round\(gridUnit \* 2\.75\)")
 
-    def test_el_pager_muestra_los_escritorios_como_texto(self):
-        cfg = seccion(self.texto, "[Containments][10][Applets][12][Configuration][General]")
-        self.assertIn("displayedText=1", cfg)
+    def test_el_reloj_muestra_la_fecha_con_formato_custom(self):
+        self.assertIn("writeConfig('showDate', 'true')", self.js)
+        self.assertIn("writeConfig('dateFormat', 'custom')", self.js)
+        self.assertIn("customDateFormat", self.js)
 
-    def test_el_reloj_muestra_fecha_con_formato_custom(self):
-        aspecto = seccion(self.texto, "[Containments][10][Applets][15][Configuration][Appearance]")
-        self.assertIn("showDate=true", aspecto)
-        self.assertIn("dateFormat=custom", aspecto)
-        self.assertRegex(aspecto, r"(?m)^customDateFormat=.+")
-
-    def test_no_hay_dos_relojes(self):
-        self.assertEqual(self.texto.count("plugin=org.kde.plasma.digitalclock"), 1)
+    def test_hay_un_solo_reloj(self):
+        self.assertEqual(self.js.count("org.kde.plasma.digitalclock"), 1)
 
 
-class DockTest(unittest.TestCase):
+class DockLayoutTest(unittest.TestCase):
     def setUp(self):
-        self.texto = leer(SKEL)
+        self.js = leer(LAYOUT_JS)
 
-    def test_el_dock_es_capsula_flotante_abajo(self):
-        cuerpo = seccion(self.texto, "[Containments][20]")
-        self.assertIn("location=4", cuerpo)
-        self.assertIn("plugin=org.kde.panel", cuerpo)
-        general = seccion(self.texto, "[Containments][20][General]")
-        self.assertIn("floating=1", general)
-        self.assertIn("panelLengthMode=1", general, "sin panelLengthMode=1 el dock ocupa todo el ancho")
-        self.assertIn("alignment=132", general, "132 = centrado")
+    def test_el_dock_es_capsula_flotante_abajo_centrada(self):
+        self.assertIn("abajo.location = 'bottom'", self.js)
+        self.assertIn("abajo.floating = true", self.js)
+        self.assertIn("abajo.lengthMode = 'fit'", self.js)
+        self.assertIn("abajo.alignment = 'center'", self.js)
 
     def test_el_dock_abre_el_menu_orion_y_las_tareas(self):
-        self.assertEqual(plugin_de(self.texto, 20, 21), "org.orion.menu")
-        self.assertEqual(plugin_de(self.texto, 20, 22), "org.kde.plasma.icontasks")
-        self.assertEqual(plugin_de(self.texto, 20, 23), "org.kde.plasma.trash")
+        bloque = self.js.split("abajo.location = 'bottom'")[1].split("var esquina")[0]
+        self.assertIn("MENU", bloque)
+        self.assertIn("'org.kde.plasma.icontasks'", bloque)
+        self.assertIn("'org.kde.plasma.trash'", bloque)
 
     def test_el_dock_conserva_los_lanzadores_de_la_referencia(self):
-        general = seccion(self.texto, "[Containments][20][Applets][22][Configuration][General]")
         for app in ("firefox.desktop", "org.kde.dolphin.desktop", "vlc.desktop",
                     "org.kde.discover.desktop", "systemsettings.desktop"):
-            self.assertIn("applications:" + app, general)
+            self.assertIn(app, self.js, "el dock no tiene " + app)
 
     def test_las_tareas_no_filtran_por_escritorio(self):
-        general = seccion(self.texto, "[Containments][20][Applets][22][Configuration][General]")
-        self.assertIn("showOnlyCurrentDesktop=false", general)
+        self.assertIn("showOnlyCurrentDesktop', 'false'", self.js)
 
 
 class GrosorDePanelesTest(unittest.TestCase):
-    """Sin `thickness` los paneles salen finos (medido en el run 49423554120)."""
-
     def setUp(self):
-        self.texto = leer(SKEL)
+        self.js = leer(LAYOUT_JS)
 
-    def test_los_paneles_tienen_grosor(self):
-        for containment, minimo in ((10, 40), (20, 56), (30, 40)):
-            general = seccion(self.texto, "[Containments][%d][General]" % containment)
-            m = re.search(r"(?m)^thickness=(\d+)$", general)
-            self.assertIsNotNone(m, f"el panel {containment} no declara thickness")
-            self.assertGreaterEqual(int(m.group(1)), minimo,
-                                    f"el panel {containment} queda fino")
+    def test_hay_tres_paneles(self):
+        self.assertEqual(self.js.count("new Panel"), 3,
+                         "barra, dock y esquina: uno de cada uno")
 
     def test_el_dock_es_mas_alto_que_la_barra(self):
-        def grosor(c):
-            general = seccion(self.texto, "[Containments][%d][General]" % c)
-            m = re.search(r"(?m)^thickness=(\d+)$", general)
-            return int(m.group(1)) if m else 0
-        self.assertGreater(grosor(20), grosor(10), "el dock capsula tiene que ser mas alto que la barra")
+        import re as _re
+        alturas = [float(m) for m in _re.findall(r"height = Math\.round\(gridUnit \* ([\d.]+)\)", self.js)]
+        self.assertEqual(len(alturas), 3, alturas)
+        self.assertGreater(alturas[1], alturas[0], "el dock tiene que ser mas alto que la barra")
 
 
 class EsquinaMostrarEscritorioTest(unittest.TestCase):
-    def setUp(self):
-        self.texto = leer(SKEL)
-
     def test_hay_un_panel_con_showdesktop_en_la_esquina(self):
-        self.assertEqual(plugin_de(self.texto, 30, 31), "org.kde.plasma.showdesktop")
-        cuerpo = seccion(self.texto, "[Containments][30]")
-        self.assertIn("location=4", cuerpo)
+        js = leer(LAYOUT_JS)
+        self.assertIn("'org.kde.plasma.showdesktop'", js)
+        self.assertIn("esquina.location = 'bottom'", js)
+        self.assertIn("esquina.alignment = 'right'", js)
 
-    def test_el_panel_de_la_esquina_esta_a_la_derecha(self):
-        general = seccion(self.texto, "[Containments][30][General]")
-        self.assertIn("alignment=2", general)
 
 
 class PlasmoidMenuTest(unittest.TestCase):
@@ -408,41 +392,24 @@ class AccesosDelEscritorioTest(unittest.TestCase):
         self.assertIn("mis-archivos.desktop", texto)
 
 
-class ScreenMappingTest(unittest.TestCase):
-    """La tabla de mapeo tiene que estar y con el formato correcto.
+class SinAppletsrcTest(unittest.TestCase):
+    """Ya no hay tabla de mapeo ni containments que mantener en un appletsrc.
 
-    Medido en el run 49435498680: sin [ScreenMapping] Plasma dibuja los
-    containments 1, 10, 20 y 30 ENCIMADOS en la pantalla 0 (varias barras y
-    docks superpuestos y la tarjeta del asistente repetida).
-    Y en el run 49426977986 un screenMapping mal armado
-    ("0;0;0;1;0;10;...") dejo el escritorio sin ningun panel: la clave es una
-    lista PLANA de pares containment;pantalla.
+    Medido: Plasma descartaba el [Containments][1] del perfil (run 49446937227)
+    y un [ScreenMapping] escrito a mano dejaba los 4 containments apuntando al 0
+    (run 49426977986: escritorio sin paneles). Al armarlo por scripting con
+    layout.js esto desaparece: los paneles los crea `new Panel` y Plasma los
+    ubica solo.
     """
 
-    def setUp(self):
-        self.texto = leer(SKEL)
+    def test_no_hay_appletsrc_que_mantener(self):
+        self.assertFalse(SKEL.exists())
+        self.assertFalse(ROOT.exists())
 
-    def test_la_tabla_de_mapeo_existe(self):
-        self.assertIn("[ScreenMapping]", self.texto)
-
-    def test_la_tabla_mapea_los_cuatro_containments_a_la_pantalla_0(self):
-        cuerpo = seccion(self.texto, "[ScreenMapping]")
-        self.assertIn("screenMapping=1;0;10;0;20;0;30;0;", cuerpo)
-
-    def test_la_tabla_tiene_pares_completos(self):
-        cuerpo = seccion(self.texto, "[ScreenMapping]").strip()
-        valor = [l for l in cuerpo.splitlines() if l.startswith("screenMapping=")][0]
-        valor = valor.split("=", 1)[1]
-        self.assertTrue(valor.endswith(";"), "la lista de pares termina en ;")
-        partes = [p for p in valor.split(";") if p]
-        self.assertEqual(len(partes) % 2, 0, "tiene que ser una lista de pares")
-        containments = {partes[i] for i in range(0, len(partes), 2)}
-        self.assertEqual(containments, {"1", "10", "20", "30"})
-
-    def test_los_cuatro_containments_siguen_en_el_archivo(self):
-        texto = leer(SKEL)
-        for c in (1, 10, 20, 30):
-            self.assertIn("[Containments][%d]" % c, texto)
+    def test_los_paneles_los_crea_el_layout(self):
+        js = leer(LAYOUT_JS)
+        self.assertIn("panels().forEach(function (p) { p.remove(); })", js)
+        self.assertEqual(js.count("new Panel"), 3)
 
 
 class FondoPorAutostartTest(unittest.TestCase):
@@ -485,12 +452,20 @@ class FondoPorAutostartTest(unittest.TestCase):
 
 
 class PerfilCoherenteTest(unittest.TestCase):
-    def test_skel_y_root_no_divergen(self):
-        self.assertEqual(leer(SKEL), leer(ROOT),
-                         "el escritorio del live (root) y del usuario nuevo deben ser el mismo")
+    def test_los_archivos_de_config_de_skel_estan_en_root(self):
+        """root y skel comparten config (ya no hay appletsrc: lo arma layout.js)."""
+        skel = SKEL.parent
+        root = ROOT.parent
+        for nombre in ("kwinrc", "kdeglobals", "kxkbrc"):
+            a = skel / nombre
+            b = root / nombre
+            if a.is_file():
+                self.assertTrue(b.is_file(), "falta root/.config/" + nombre)
+                self.assertEqual(leer(a), leer(b), "skel y root divergen en " + nombre)
 
     def test_hay_un_solo_panel_arriba(self):
-        self.assertEqual(len(re.findall(r"(?m)^location=3$", leer(SKEL))), 1)
+        js = leer(LAYOUT_JS)
+        self.assertEqual(js.count("location = 'top'"), 1, "una sola barra superior")
 
     def test_el_esquema_de_color_es_el_neon(self):
         esquema = leer(AIROOT / "usr" / "share" / "color-schemes" / "ORION.colors")

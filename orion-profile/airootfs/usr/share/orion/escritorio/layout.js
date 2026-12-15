@@ -29,6 +29,7 @@ function conLanzadores(w, apps) {
     try {
         w.currentConfigGroup = ['General'];
         w.writeConfig('launchers', apps.join(','));
+        w.writeConfig('showOnlyCurrentDesktop', 'false');
         w.reloadConfig();
     } catch (e) {}
 }
@@ -53,7 +54,14 @@ if (hay(ESPACIOS)) {
     arriba.addWidget('org.kde.plasma.pager');
 }
 arriba.addWidget('org.kde.plasma.panelspacer');
-arriba.addWidget('org.kde.plasma.digitalclock');
+var reloj = arriba.addWidget('org.kde.plasma.digitalclock');
+try {
+    reloj.currentConfigGroup = ['Appearance'];
+    reloj.writeConfig('showDate', 'true');
+    reloj.writeConfig('dateFormat', 'custom');
+    reloj.writeConfig('customDateFormat', 'd MMM, yyyy');
+    reloj.reloadConfig();
+} catch (e) {}
 arriba.addWidget('org.kde.plasma.systemtray');
 try {
     arriba.floating = true;

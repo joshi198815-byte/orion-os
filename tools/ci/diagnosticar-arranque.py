@@ -82,6 +82,8 @@ ORDENES_SONDA = [
     "command -v kwriteconfig6 >/dev/null 2>&1 && echo CHK_ok=kwriteconfig || echo CHK_FAIL=kwriteconfig",
     "command -v plasma-apply-wallpaperimage >/dev/null 2>&1 && echo CHK_ok=wallpaper_cli || echo CHK_FAIL=wallpaper_cli",
     "{ command -v qdbus6 >/dev/null 2>&1 || command -v dbus-send >/dev/null 2>&1; } && echo CHK_ok=dbus_cli || echo CHK_FAIL=dbus_cli",
+    "[ -f /usr/share/orion/escritorio/layout.js ] && echo CHK_ok=layout || echo CHK_FAIL=layout",
+    "grep -q ORION_LAYOUT=OK /usr/share/orion/escritorio/layout.js && echo CHK_ok=layout_marca || echo CHK_FAIL=layout_marca",
     "echo SONDA_FIN",
 ]
 

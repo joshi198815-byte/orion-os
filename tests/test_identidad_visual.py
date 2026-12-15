@@ -67,10 +67,13 @@ class FondoPorDefectoTest(unittest.TestCase):
         self.assertIn("escritorio-futurista-orion-os-espacial.png", texto)
         self.assertNotIn("ORION_OS_Wallpaper_Interfaz.jpg", texto)
 
-    def test_usa_el_plugin_de_imagen_de_plasma(self):
-        # Sin `wallpaperplugin=org.kde.image` Plasma ignora la seccion Image.
+    def test_el_escritorio_lo_arma_el_layout_y_no_un_appletsrc(self):
+        """El appletsrc del perfil hacia lo mismo que layout.js y salia TODO
+        duplicado (run 49589215348: 3 tarjetas del asistente). Ya no se versiona."""
         for path in self.APPSRCS:
-            self.assertIn("wallpaperplugin=org.kde.image", leer(path))
+            self.assertFalse(path.exists(), "no se versiona el appletsrc: " + str(path))
+        layout = AIROOT / "usr" / "share" / "orion" / "escritorio" / "layout.js"
+        self.assertTrue(layout.is_file(), "falta layout.js")
 
     def test_el_fondo_lo_aplica_el_script_de_escritorio(self):
         """El FillMode del appletsrc ya no aplica: Plasma descarta ese bloque.

@@ -122,16 +122,17 @@ class ReferenciasDeLanzadoresTest(unittest.TestCase):
         self.assertEqual(faltan, [], "apps del menu sin paquete ni .desktop en el perfil")
 
     def test_los_lanzadores_del_dock_estan_cubiertos_por_paquetes(self):
-        appsrc = leer(AIROOT / "etc" / "skel" / ".config" /
-                      "plasma-org.kde.plasma.desktop-appletsrc")
-        m = re.search(r"(?m)^launchers=(.+)$", appsrc)
-        self.assertIsNotNone(m, "el dock no declara launchers")
+        """Los lanzadores del dock ahora los declara layout.js (por scripting)."""
+        layout = AIROOT / "usr" / "share" / "orion" / "escritorio" / "layout.js"
+        self.assertTrue(layout.is_file(), "falta layout.js")
+        js = leer(layout)
+        m = re.search(r"var LANZADORES = \[(.*?)\];", js, re.S)
+        self.assertIsNotNone(m, "el layout no declara LANZADORES")
+        apps = re.findall(r"applications:([\w.\-]+\.desktop)", m.group(1))
+        self.assertGreaterEqual(len(apps), 4, "el dock no declara lanzadores")
         paq = paquetes()
         faltan = []
-        for item in m.group(1).split(","):
-            app = item.split(":", 1)[-1].strip()
-            if not app:
-                continue
+        for app in apps:
             if (AIROOT / "usr" / "share" / "applications" / app).is_file():
                 continue
             proveedor = PROVEEDOR.get(app)

@@ -61,15 +61,11 @@ class PlasmoidsReferenciadosTest(unittest.TestCase):
         for esperado in ("org.orion.menu", "org.orion.asistente", "org.orion.espacios"):
             self.assertIn(esperado, self.instalados)
 
-    def test_skel_no_referencia_plasmoids_inexistentes(self):
-        refs = referenciados(leer(APPSRC_SKEL))
-        self.assertTrue(refs, "el appletsrc de skel no usa ningun plasmoid de ORION")
-        faltan = sorted(refs - self.instalados)
-        self.assertEqual(faltan, [], f"appletsrc (skel) nombra plasmoids que no estan: {faltan}")
-
-    def test_root_no_referencia_plasmoids_inexistentes(self):
-        faltan = sorted(referenciados(leer(APPSRC_ROOT)) - self.instalados)
-        self.assertEqual(faltan, [], f"appletsrc (root) nombra plasmoids que no estan: {faltan}")
+    def test_no_hay_appletsrc_en_el_perfil(self):
+        """El escritorio lo arma layout.js (por scripting, como MoonOS): los
+        plasmoids que referencia se verifican en test_el_layout_solo_agrega_*."""
+        self.assertFalse(APPSRC_SKEL.exists(), "no se versiona el appletsrc (skel)")
+        self.assertFalse(APPSRC_ROOT.exists(), "no se versiona el appletsrc (root)")
 
     def test_el_layout_solo_agrega_plasmoids_instalados(self):
         """El layout del escritorio (layout.js) agrega widgets por id.

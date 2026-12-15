@@ -46,9 +46,7 @@ PERFILES = (
 # Archivos INI con secciones (formato KDE/XDG).
 ARCHIVOS_INI = (
     AIROOT / "etc" / "skel" / ".config" / "kdeglobals",
-    AIROOT / "etc" / "skel" / ".config" / "plasma-org.kde.plasma.desktop-appletsrc",
     AIROOT / "root" / ".config" / "kdeglobals",
-    AIROOT / "root" / ".config" / "plasma-org.kde.plasma.desktop-appletsrc",
     AIROOT / "etc" / "xdg" / "plasmarc",
     SDDM_CONF,
     TEMA_SDDM / "theme.conf",
@@ -311,14 +309,25 @@ class WallpaperTest(unittest.TestCase):
             "background=", "Image="))
         self.assertGreaterEqual(len(rutas), 1)
 
-    def test_el_fondo_no_se_declara_en_el_appletsrc(self):
-        """Plasma descarta el [Containments][1] del perfil (run 49446937227):
-        si alguien vuelve a escribir el wallpaper ahi, es letra muerta."""
+    def test_no_se_versiona_appletsrc_y_el_fondo_lo_fija_el_layout(self):
+        """El escritorio se arma por scripting (layout.js), como MoonOS.
+
+        Medido: Plasma descartaba el [Containments][1] del perfil (run
+        49446937227) y el appletsrc se SUMABA a los paneles de layout.js -> todo
+        duplicado (run 49589215348: 3 tarjetas del asistente). Por eso el perfil
+        ya no lleva appletsrc y el fondo se declara en el layout.
+        """
         for perfil in PERFILES:
-            appsrc = perfil / "plasma-org.kde.plasma.desktop-appletsrc"
-            # Se busca la CABECERA real, no la mencion en el comentario.
-            cabeceras = re.findall(r"(?m)^\[Containments\]\[(\d+)\]$", leer(appsrc))
-            self.assertNotIn("1", cabeceras)
+            self.assertFalse((perfil / "plasma-org.kde.plasma.desktop-appletsrc").exists(),
+                             "no se versiona el appletsrc: lo arma layout.js")
+        layout = AIROOT / "usr" / "share" / "orion" / "escritorio" / "layout.js"
+        self.assertTrue(layout.is_file(), "falta layout.js del escritorio")
+        js = leer(layout)
+        self.assertIn("panels()", js, "el layout arma los paneles por scripting")
+        # el fondo NO va en el layout: lo aplica plasma-apply-wallpaperimage
+        escritorio = leer(AIROOT / "usr" / "local" / "bin" / "orion-escritorio")
+        self.assertIn("escritorio-futurista-orion-os-espacial.png", escritorio)
+        self.assertIn("plasma-apply-wallpaperimage", escritorio)
 
 
 class AntiVacuidadTest(unittest.TestCase):
