@@ -91,6 +91,20 @@ def test_verificador_hace_las_dos_fases():
     assert "OVMF_CODE" in txt and '"-bios"' in txt
 
 
+def test_workflow_es_yaml_valido():
+    """Un nombre con `:` sin comillas invalida el workflow entero: GitHub lo
+    rechaza en el push y el run muere sin jobs (paso real 2026-12-15)."""
+    try:
+        import yaml
+    except ImportError:  # pragma: no cover
+        import pytest
+        pytest.skip("PyYAML no instalado")
+    datos = yaml.safe_load(leer(WORKFLOW))
+    disparadores = datos.get(True) or datos.get("on")
+    assert "workflow_dispatch" in disparadores
+    assert datos["jobs"]["instalacion"]["steps"]
+
+
 def test_workflow_manual_con_matrix_de_firmware():
     txt = leer(WORKFLOW)
     assert "workflow_dispatch" in txt, "el workflow de instalacion no puede correr en cada push"

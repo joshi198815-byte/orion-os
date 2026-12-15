@@ -1,4 +1,4 @@
-name: Instalacion a disco real (KVM: BIOS + UEFI)
+name: "Instalacion a disco real (KVM BIOS + UEFI)"
 
 # FASE 3: el CI ya prueba que el LIVE llega al escritorio; esto prueba que
 # ORION se instala EN UN DISCO y que ESE disco arranca solo hasta Plasma.
@@ -30,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        firmware: ${{ (github.event.inputs.firmware == 'bios') && fromJSON('["bios"]') || (github.event.inputs.firmware == 'uefi') && fromJSON('["uefi"]') || fromJSON('["bios","uefi"]') }}
+        firmware: ${{ fromJSON(github.event.inputs.firmware == 'bios' && '["bios"]' || github.event.inputs.firmware == 'uefi' && '["uefi"]' || '["bios","uefi"]') }}
     steps:
       - uses: actions/checkout@v4
 
