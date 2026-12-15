@@ -5,18 +5,20 @@ con asistente incluido. No es un kernel propio ni un escritorio escrito desde
 cero: es una capa de producto sobre `archiso`, el mismo camino que usa cualquier
 distro derivada de Arch.
 
-## Estado real (2026-12-13)
+## Estado real (2026-12-15)
 
 Rebuild limpio. Lo anterior (shell QML propio sobre Debian) quedo archivado en el
 tag `legacy-pre-rebuild`; este repo arranca de cero por el camino probado.
 
 - [x] **F0** Limpieza: repo de 11.126 MB a menos de 20 MB, sin artefactos QEMU.
 - [x] **F1** Esqueleto `archiso` (`orion-profile/`) con BIOS+UEFI, espanol y KDE.
-- [ ] **F2** Identidad aplicada (tema, wallpapers, Inter) verificada en live.
+- [x] **F2** Identidad aplicada (tema, wallpapers, Inter) y **verificada en el live**:
+      el escritorio se dibuja y se comprueba en CI con captura (`ESCRITORIO=OK`).
 - [ ] **F3** Asistente con voz + navegador preconfigurado.
-- [ ] **F4** Instalador Calamares con branding y prueba BIOS/UEFI.
-
-Detalle y criterio de cierre de cada fase: `docs/roadmap/REBUILD-CAMINO-FACIL-2026-12-13.md`.
+- [x] **F4** Instalador `archinstall` (lanzador `orion-instalar`) y **prueba BIOS y UEFI**
+      en CI: arranque por syslinux y por OVMF, los dos con `ESCRITORIO=OK`.
+- [ ] Escritorio fino (queda al final): tarjeta del asistente duplicada en la captura
+      y menu inline; ver `.jarvis/progress.md`.
 
 ## Construir la ISO
 
@@ -32,25 +34,62 @@ Despues:
 bash orion-profile/build.sh
 ```
 
-Salida esperada: `BUILD=OK iso=out/orion-os-0.1.0-x86_64.iso bytes=...`.
+Salida esperada: `BUILD=OK iso=out/orion-os-0.2.0-x86_64.iso bytes=...`.
 
 Si el host no es Arch, el script falla temprano con `BUILD=FAIL este host no es
 Arch (falta pacman)`. No hay build desde Windows.
 
+En Windows/otro SO tambien funciona:
+
+```bash
+docker run --rm --privileged -v "$PWD":/work -w /work \
+  -e REPO=/work -e WORK=/tmp/orion-build -e OUT=/work/out \
+  archlinux:latest \
+  bash -c 'pacman -Sy --noconfirm --needed archiso >/dev/null && bash /work/tools/ci/construir-iso.sh'
+```
+
+## Verificar el escritorio (CI)
+
+`.github/workflows/iso-vm-test.yml` construye la ISO, la arranca en QEMU con KVM
+y **mide la captura**; no basta que el job pase:
+
+- `tools/ci/medir-captura.py` exige resolucion >=1024x700, >24 colores y
+  COBERTURA >=20% de pixeles no negros (asi no pasan ni el menu de arranque ni el
+  splash de Plasma).
+- Paso **BIOS** (`FIRMWARE=bios`) y paso **UEFI** (`ORION_FIRMWARE=uefi`, OVMF);
+  los dos tienen que imprimir `ESCRITORIO=OK`.
+- Si falla, el diagnostico entra al guest por **consola serie** (`-serial
+  unix:...,server,wait=on`) y trae el journal de plasmashell y el appletsrc final.
+
+```bash
+gh workflow run iso-vm-test.yml --ref main
+```
+
+Evidencia archivada: `docs/evidence/escritorio-real/` y `docs/evidence/uefi/`.
+
 ## Que trae
 
-- Escritorio **KDE Plasma 6** con tema oscuro, acento ORION y tipografia Inter.
+- Escritorio **KDE Plasma 6** con tema oscuro (`ORION Glass`), acento cian y
+  tipografia Inter; iconos Papirus-Dark.
 - **Espanol** por defecto (`es_AR.UTF-8`, teclado `la-latin1`).
-- **Firefox**, **Steam** + `gamemode`, drivers Mesa y Vulkan (AMD/Intel), NVIDIA via
-  paquete aparte.
+- **Firefox**, **VLC**, **Discover**, **Steam** + `gamemode`, drivers Mesa y Vulkan
+  (AMD/Intel), NVIDIA via paquete aparte.
 - **Asistente** `orion-asistente` en `/usr/local/bin` (voz solo si estan Vosk+Piper;
-  si no, modo texto sin fingir).
-- **Calamares** y `archinstall` como instaladores.
-- Arranque **BIOS y UEFI**.
+  si no, modo texto sin fingir), y su tarjeta `org.orion.asistente` en el escritorio.
+- **Menu ORION** (`org.orion.menu`): categorias, aplicaciones destacadas y espacios
+  de trabajo; **Espacios de Trabajo** (`org.orion.espacios`) en la barra superior.
+- **Instalador**: `archinstall` + lanzador `orion-instalar` (se eleva con sudo en el
+  live y se niega fuera del live; avisa si falta red) e icono «Instalar ORION OS».
+- **Bienvenida** `orion-bienvenida`: se muestra una sola vez y aplica ajustes
+  rapidos con `kwriteconfig` (animaciones, botones de ventana, iconos).
+- Live: entra solo al escritorio como usuario `orion` (sin contrasena, sudo sin
+  clave) por `getty@tty1`; **sin SDDM** en el live, que levantaba su greeter X11 y
+  rompia el seat.
+- Arranque **BIOS y UEFI**, los dos probados en CI.
 
 ## Que NO es
 
 - No es un SO con kernel propio.
 - No es mas liviano que Plasma por escribir un shell nuevo: es Plasma afinado.
 - No incluye navegador escrito desde cero (es Firefox configurado).
-- No hay ISO publicada todavia: falta correr `build.sh` en un host Arch.
+- No hay ISO publicada todavia: la construye `build.sh` o el CI.
