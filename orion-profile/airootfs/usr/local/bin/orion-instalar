@@ -1,0 +1,46 @@
+#!/bin/bash
+# Lanzador del instalador de ORION OS (archinstall).
+#
+# Por que existe: archinstall es una TUI que necesita root, y el live entra
+# como usuario normal `orion` (sudo NOPASSWD). Sin este lanzador el usuario que
+# abre el menu no tiene un boton "Instalar ORION", y si se lanza a mano desde
+# una terminal sin sudo archinstall arranca y falla al primer paso que toca disco.
+#
+# El instalador oficial del perfil es archinstall (ver packages.x86_64):
+# calamares quedo solo en AUR y no se empaqueta.
+set -u
+
+AVISO="$1"
+
+log() { echo "ORION_INSTALAR $*"; }
+
+if ! command -v archinstall >/dev/null 2>&1; then
+    log "FAIL falta_archinstall (el paquete archinstall no esta en la imagen)"
+    exit 2
+fi
+
+# Solo tiene sentido en el live: en un sistema ya instalado, archinstall
+# partiria el disco donde esta corriendo el usuario.
+if [ "${ORION_FORZAR_INSTALADOR:-0}" != "1" ] && ! grep -q archisobasedir /proc/cmdline 2>/dev/null; then
+    log "FAIL no_es_live (esto no es la ISO; para forzar: ORION_FORZAR_INSTALADOR=1)"
+    exit 3
+fi
+
+# Sin ruta por defecto el instalador no puede bajar paquetes: se avisa antes de
+# que el usuario elija disco y particiones para nada.
+if [ "${ORION_SIN_RED:-0}" != "1" ] && ! ip route 2>/dev/null | grep -q '^default'; then
+    log "AVISO sin_red: el instalador necesita internet (wifi: nmtui o el icono de red)"
+fi
+
+if [ "$(id -u)" != "0" ]; then
+    if sudo -n true 2>/dev/null; then
+        # sudo sin clave: el live lo tiene configurado (90-orion en sudoers.d)
+        exec sudo -n /usr/local/bin/orion-instalar --root "$@"
+    fi
+    log "FAIL necesita_root (sudo pide clave: correr desde el live o con sudo)"
+    exit 4
+fi
+
+log "OK archinstall=$(archinstall --version 2>/dev/null | head -1)"
+# archinstall sin argumentos abre su TUI guiada (disco, particiones, usuario).
+exec archinstall "$@"

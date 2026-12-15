@@ -357,13 +357,38 @@ class AccesosDelEscritorioTest(unittest.TestCase):
         archivos planos y la etiqueta es el nombre del archivo."""
         self.assertEqual(list(SKEL_DESKTOP.glob("*.directory")), [])
 
+    TARJETAS = ("mis-archivos.desktop", "imagenes.desktop", "videos.desktop",
+                "musica.desktop", "descargas.desktop")
+
     def test_cada_tarjeta_es_un_link_valido(self):
-        for ruta in sorted(SKEL_DESKTOP.glob("*.desktop")):
+        for nombre in self.TARJETAS:
+            texto = leer(SKEL_DESKTOP / nombre)
+            self.assertIn("Type=Link", texto, nombre)
+            self.assertRegex(texto, r"(?m)^URL=file:///home/orion/", nombre)
+            self.assertRegex(texto, r"(?m)^Name=.+$", nombre)
+            self.assertRegex(texto, r"(?m)^Icon=.+$", nombre)
+
+    def test_los_lanzadores_del_escritorio_apuntan_a_algo_real(self):
+        """El escritorio tambien trae lanzadores (Type=Application), no solo
+        links: `instalar-orion.desktop` ya existia en skel y su Exec apuntaba a
+        `orion-instalar`, que NO estaba en el perfil (referencia muerta)."""
+        tarjetas = set(self.TARJETAS)
+        lanzadores = [p for p in SKEL_DESKTOP.glob("*.desktop")
+                      if p.name not in tarjetas]
+        self.assertTrue(lanzadores, "no hay ningun lanzador en el escritorio")
+        for ruta in sorted(lanzadores):
             texto = leer(ruta)
-            self.assertIn("Type=Link", texto, ruta.name)
-            self.assertRegex(texto, r"(?m)^URL=file:///home/orion/", ruta.name)
-            self.assertRegex(texto, r"(?m)^Name=.+$", ruta.name)
-            self.assertRegex(texto, r"(?m)^Icon=.+$", ruta.name)
+            self.assertIn("Type=Application", texto, ruta.name)
+            m = re.search(r"(?m)^Exec=(.+)$", texto)
+            self.assertIsNotNone(m, "%s sin Exec=" % ruta.name)
+            # el ejecutable va despues de las opciones de konsole (-e <cmd>)
+            cmd = m.group(1).split()[-1]
+            if cmd.startswith("/"):
+                ruta_bin = AIROOT / cmd.lstrip("/")
+            else:
+                ruta_bin = AIROOT / "usr" / "local" / "bin" / cmd
+            self.assertTrue(ruta_bin.is_file(),
+                            f"{ruta.name}: Exec apunta a {cmd}, que no existe")
 
     def test_el_live_crea_las_carpetas_y_los_accesos(self):
         texto = leer(LIVE_SETUP)
@@ -439,6 +464,14 @@ class FondoPorAutostartTest(unittest.TestCase):
     def test_profiledef_le_da_permiso_de_ejecucion(self):
         texto = leer(REPO / "orion-profile" / "profiledef.sh")
         self.assertIn('["/usr/local/bin/orion-wallpaper"]="0:0:755"', texto)
+
+
+    def test_el_live_copia_el_lanzador_del_instalador(self):
+        """El live no pasa por etc/skel: si no copia el lanzador, el usuario del
+        live se queda sin el icono de instalar en el escritorio."""
+        texto = leer(LIVE_SETUP)
+        self.assertIn("instalar-orion.desktop", texto)
+        self.assertIn("/etc/skel/Desktop", texto)
 
 
 class PerfilCoherenteTest(unittest.TestCase):

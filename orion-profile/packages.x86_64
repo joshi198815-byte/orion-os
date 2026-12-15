@@ -129,3 +129,8 @@ squashfs-tools
 # Iconos del escritorio: Papirus trae el look completo oscuro.
 # candy-icons/beautyline son AUR: no existen en el repo de Arch que usa archiso.
 papirus-icon-theme
+# discover y vlc: el menu ORION (org.orion.menu) y los lanzadores del dock
+# apuntan a org.kde.discover.desktop y vlc.desktop. Sin estos paquetes el icono
+# estaba pero no abria nada (referencia muerta, medido con el contrato nuevo).
+discover
+vlc

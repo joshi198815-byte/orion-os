@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Instalar ORION OS
+Comment=Instala ORION OS en el disco (archinstall)
+Exec=konsole --hold -e orion-instalar
+Icon=drive-harddisk
+Terminal=false
+Categories=System;Settings;

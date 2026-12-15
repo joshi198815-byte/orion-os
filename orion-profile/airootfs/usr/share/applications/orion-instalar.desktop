@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Instalar ORION OS
+Name[es]=Instalar ORION OS
+Comment=Instala ORION OS en el disco con archinstall
+Comment[es]=Instala ORION OS en el disco con archinstall
+# archinstall es una TUI: necesita terminal real. konsole ya esta en el perfil
+# (mismo patron que orion-asistente.desktop, que abre konsole -e).
+Exec=konsole --hold -e orion-instalar %F
+Icon=drive-harddisk
+Terminal=false
+Categories=System;Settings;
+Keywords=orion;instalar;install;archinstall;disco;disk;
+StartupNotify=true

@@ -147,6 +147,17 @@ acceso videos.desktop "Videos" folder-videos "/home/$LIVE_USER/Videos"
 acceso musica.desktop "Música" folder-music "/home/$LIVE_USER/Música"
 acceso descargas.desktop "Descargas" folder-downloads "/home/$LIVE_USER/Descargas"
 
+# --- Lanzador del instalador ----------------------------------------------
+# El instalar-orion.desktop de etc/skel es Type=Application (no Link): se copia
+# tal cual, con permiso de ejecucion. Sin esto el usuario del live no tiene
+# como abrir el instalador desde el escritorio y su Exec apunta a
+# orion-instalar, que ya existe en /usr/local/bin.
+if [ -f /etc/skel/Desktop/instalar-orion.desktop ]; then
+    cp /etc/skel/Desktop/instalar-orion.desktop "$DESK/instalar-orion.desktop"
+    chmod 755 "$DESK/instalar-orion.desktop"
+    chown "$LIVE_USER:$LIVE_USER" "$DESK/instalar-orion.desktop"
+fi
+
 # Plasma muestra el contenido de ~/Desktop en el escritorio solo si el
 # containment lo tiene habilitado; el layout del perfil ya usa
 # org.kde.plasma.folder, que es el que dibuja los iconos del escritorio.
