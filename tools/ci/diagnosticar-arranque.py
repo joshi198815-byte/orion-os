@@ -67,6 +67,13 @@ ORDENES_SONDA = [
     "ls /usr/share/plasma/plasmoids/ 2>/dev/null | grep -c '^org.orion' | grep -qE '^[3-9]' && echo CHK_ok=plasmoids || echo CHK_FAIL=plasmoids",
     "ls /home/orion/Desktop/instalar-orion.desktop >/dev/null 2>&1 && echo CHK_ok=icono_instalar || echo CHK_FAIL=icono_instalar",
     "timedatectl show -p Timezone --value 2>/dev/null | grep -q 'America/Argentina' && echo CHK_ok=zona || echo CHK_FAIL=zona",
+    "command -v archinstall >/dev/null 2>&1 && echo CHK_ok=archinstall || echo CHK_FAIL=archinstall",
+    "[ -x /usr/local/bin/orion-asistente ] && echo CHK_ok=asistente || echo CHK_FAIL=asistente",
+    "command -v aplay >/dev/null 2>&1 && echo CHK_ok=aplay || echo CHK_FAIL=aplay",
+    "command -v espeak-ng >/dev/null 2>&1 && echo CHK_ok=espeak || echo CHK_FAIL=espeak",
+    # Marca del menu de arranque: los .cfg de la base releng se reescriben en
+    # preparar.sh, pero el ISO montado es lo unico que lo prueba de verdad.
+    "find /run/archiso/bootmnt -maxdepth 4 -type f \( -name '*.cfg' -o -name '*.conf' \) -print0 2>/dev/null | xargs -0 -r grep -lqE 'ORION OS' 2>/dev/null && echo CHK_ok=marca_arranque || echo CHK_FAIL=marca_arranque",
     "echo SONDA_FIN",
 ]
 
@@ -187,7 +194,13 @@ def guion(consola, ordenes=None):
 
 
 
-def evaluar_sonda(consola_txt):
+def chequeos_esperados(ordenes=None):
+    """Cuantos chequeos CHK_* tiene la sonda (cuenta las lineas con ambos caminos)."""
+    lista = ORDENES_SONDA if ordenes is None else ordenes
+    return len([l for l in lista if "CHK_ok=" in l and "CHK_FAIL=" in l])
+
+
+def evaluar_sonda(consola_txt, minimo=None):
     """Veredicto de la sonda a partir del texto de la consola serie.
 
     Devuelve (veredicto, motivo, oks, fallos):
@@ -206,9 +219,13 @@ def evaluar_sonda(consola_txt):
         return "FAIL", "sonda_no_termino", oks, fallos
     if fallos:
         return "FAIL", ",".join(sorted(set(fallos))), oks, fallos
-    if oks >= 9:
+    if minimo is None:
+        # -1: la consola serie puede perder una linea; los fallos REALES ya se
+        # evaluaron arriba con `fallos`, asi que esto solo caza una sonda cortada.
+        minimo = max(1, chequeos_esperados() - 1)
+    if oks >= minimo:
         return "OK", "", oks, fallos
-    return "FAIL", "pocos_checks (%d)" % oks, oks, fallos
+    return "FAIL", "pocos_checks (%d de %d)" % (oks, minimo), oks, fallos
 
 
 def main():

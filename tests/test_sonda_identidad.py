@@ -54,10 +54,33 @@ class SondaIdentidadTest(unittest.TestCase):
             self.assertTrue("CHK_ok=" in c and "CHK_FAIL=" in c,
                             "chequeo sin ambos caminos: %s" % c[:70])
 
+    def test_la_sonda_cubre_el_instalador_y_el_asistente(self):
+        """Chequeos que se agregaron: archinstall en la ISO, el binario del
+        asistente, aplay/espeak-ng (la voz) y la marca del menu de arranque."""
+        junto = "\n".join(self.sonda)
+        for clave in ("archinstall", "orion-asistente", "aplay", "espeak-ng",
+                      "marca_arranque"):
+            self.assertIn(clave, junto, "la sonda no comprueba " + clave)
+
+    def test_el_umbral_se_deriva_de_la_lista(self):
+        """chequeos_esperados() cuenta las lineas con ambos caminos."""
+        mod = _modulo_diag()
+        self.assertEqual(mod.chequeos_esperados(), len(
+            [c for c in self.sonda if "CHK_ok=" in c and "CHK_FAIL=" in c]))
+
     def test_el_veredicto_exige_el_minimo_de_checks(self):
+        """El umbral se DERIVA de la lista de chequeos, no es un numero fijo.
+
+        Con 16 chequeos en ORDENES_SONDA, un `oks >= 9` fijo deja aprobar la
+        mitad sin correr. Ahora es `chequeos_esperados() - 1` (el -1 tolera una
+        linea perdida por la consola serie; los fallos reales ya salen por
+        `fallos`, que se evalua antes).
+        """
         self.assertIn("SONDA_IDENTIDAD=OK", self.texto)
         self.assertIn("SONDA_IDENTIDAD=FAIL", self.texto)
-        self.assertRegex(self.texto, r"oks >= \d+")
+        self.assertIn("def chequeos_esperados", self.texto)
+        self.assertIn("chequeos_esperados() - 1", self.texto)
+        self.assertNotRegex(self.texto, r"oks >= \d+$")
 
     def test_la_sonda_distingue_no_termino_de_fallo(self):
         self.assertIn("sonda_no_termino", self.texto)
@@ -100,8 +123,8 @@ class SondaIdentidadTest(unittest.TestCase):
         # el veredicto lee consola.log (escrito con todo), no solo buf
         self.assertIn("consola.log", self.texto)
 
-def _evaluar_sonda():
-    """Carga evaluar_sonda() del script (el archivo tiene guiones: por path)."""
+def _modulo_diag():
+    """Carga el script de diagnostico (tiene guiones en el nombre: por path)."""
     import importlib.util
     import sys
 
@@ -113,7 +136,11 @@ def _evaluar_sonda():
         spec.loader.exec_module(modulo)
     finally:
         sys.dont_write_bytecode = anterior
-    return modulo.evaluar_sonda
+    return modulo
+
+
+def _evaluar_sonda():
+    return _modulo_diag().evaluar_sonda
 
 
 class EvaluarSondaTest(unittest.TestCase):
@@ -128,14 +155,20 @@ class EvaluarSondaTest(unittest.TestCase):
     """
 
     def setUp(self):
-        self.evaluar = _evaluar_sonda()
+        self.mod = _modulo_diag()
+        self.evaluar = self.mod.evaluar_sonda
+        self.n = self.mod.chequeos_esperados()
+
+    def _ok(self, cuantos=None):
+        cuantos = self.n if cuantos is None else cuantos
+        return ["CHK_ok=c%d" % i for i in range(cuantos)]
 
     def test_todos_ok_con_fin_da_ok(self):
-        texto = "\n".join(["CHK_ok=%d" % i for i in range(11)] + ["SONDA_FIN"])
+        texto = "\n".join(self._ok() + ["SONDA_FIN"])
         veredicto, motivo, oks, fallos = self.evaluar(texto)
         self.assertEqual(veredicto, "OK")
         self.assertEqual(motivo, "")
-        self.assertEqual(oks, 11)
+        self.assertEqual(oks, self.n)
         self.assertEqual(fallos, [])
 
     def test_un_fallo_real_da_fail_con_el_nombre(self):
@@ -151,11 +184,11 @@ class EvaluarSondaTest(unittest.TestCase):
         """La consola reimprime el comando, que contiene 'echo CHK_FAIL=...'."""
         texto = ("$ grep -q x /algo && echo CHK_ok=osrelease || echo CHK_FAIL=osrelease\n"
                  "CHK_ok=osrelease\n"
-                 + "\n".join(["CHK_ok=%d" % i for i in range(10)]) + "\nSONDA_FIN\n")
+                 + "\n".join(self._ok(self.n - 1)) + "\nSONDA_FIN\n")
         veredicto, motivo, oks, fallos = self.evaluar(texto)
         self.assertEqual(veredicto, "OK", "el eco del comando se conto como fallo")
         self.assertEqual(fallos, [])
-        self.assertEqual(oks, 11)
+        self.assertEqual(oks, self.n)
 
     def test_sin_la_marca_final_no_es_ok(self):
         veredicto, motivo, _, _ = self.evaluar("\n".join("CHK_ok=%d" % i for i in range(11)))
