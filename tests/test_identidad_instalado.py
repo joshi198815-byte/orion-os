@@ -152,6 +152,16 @@ class IdentidadInstaladoTest(unittest.TestCase):
         self.assertIn("chroot", self.texto)
         self.assertIn("IDENTIDAD_LOCALE=AVISO", self.texto)
 
+    def test_no_pisa_el_hostname_que_eligio_el_usuario(self):
+        """archinstall PIDE el hostname: copiar el del live (`orion`) se lo pisa.
+
+        machine-info si se copia (PRETTY_HOSTNAME es cosmetico). hostname y
+        machine-id NO: el machine-id tiene que ser unico por instalacion.
+        """
+        self.assertNotIn("etc/hostname", self.identidad)
+        self.assertNotIn("etc/machine-id", self.identidad)
+        self.assertIn("etc/machine-info", self.identidad)
+
     def test_dice_que_copio(self):
         self.assertRegex(self.texto, r'IDENTIDAD=OK copiadas=')
 
