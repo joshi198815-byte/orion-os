@@ -147,6 +147,28 @@ class DockTest(unittest.TestCase):
         self.assertIn("showOnlyCurrentDesktop=false", general)
 
 
+class GrosorDePanelesTest(unittest.TestCase):
+    """Sin `thickness` los paneles salen finos (medido en el run 49423554120)."""
+
+    def setUp(self):
+        self.texto = leer(SKEL)
+
+    def test_los_paneles_tienen_grosor(self):
+        for containment, minimo in ((10, 40), (20, 56), (30, 40)):
+            general = seccion(self.texto, "[Containments][%d][General]" % containment)
+            m = re.search(r"(?m)^thickness=(\d+)$", general)
+            self.assertIsNotNone(m, f"el panel {containment} no declara thickness")
+            self.assertGreaterEqual(int(m.group(1)), minimo,
+                                    f"el panel {containment} queda fino")
+
+    def test_el_dock_es_mas_alto_que_la_barra(self):
+        def grosor(c):
+            general = seccion(self.texto, "[Containments][%d][General]" % c)
+            m = re.search(r"(?m)^thickness=(\d+)$", general)
+            return int(m.group(1)) if m else 0
+        self.assertGreater(grosor(20), grosor(10), "el dock capsula tiene que ser mas alto que la barra")
+
+
 class EsquinaMostrarEscritorioTest(unittest.TestCase):
     def setUp(self):
         self.texto = leer(SKEL)
@@ -227,6 +249,15 @@ class PlasmoidAsistenteTest(unittest.TestCase):
         self.assertIn("audio-input-microphone", card, "falta el boton de microfono")
         self.assertIn("listening", card, "falta el estado de la onda de audio")
         self.assertRegex(card, r"Repeater\s*\{", "la onda son las barras animadas")
+
+    def test_la_tarjeta_declara_su_tamano_implicito(self):
+        """Sin tamano implicito el applet de escritorio recibe una caja chica."""
+        main = leer(self.RAIZ / "contents" / "ui" / "main.qml")
+        card = leer(self.RAIZ / "contents" / "ui" / "Card.qml")
+        self.assertRegex(main, r"(?m)^\s*implicitWidth:\s*\d+")
+        self.assertRegex(main, r"(?m)^\s*implicitHeight:\s*\d+")
+        self.assertRegex(card, r"(?m)^\s*implicitWidth:\s*\d+")
+        self.assertRegex(card, r"(?m)^\s*implicitHeight:\s*\d+")
 
     def test_la_tarjeta_se_puede_cerrar(self):
         card = leer(self.RAIZ / "contents" / "ui" / "Card.qml")

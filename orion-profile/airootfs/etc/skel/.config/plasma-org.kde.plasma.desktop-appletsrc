@@ -66,6 +66,7 @@ use24hFormat=0
 [Containments][10][General]
 AppletOrder=11;12;13;14;15
 floating=1
+thickness=44
 
 [Containments][20]
 activityId=
@@ -97,6 +98,7 @@ AppletOrder=21;22;23
 alignment=132
 floating=1
 panelLengthMode=1
+thickness=64
 
 [Containments][30]
 activityId=
@@ -116,6 +118,7 @@ AppletOrder=31
 alignment=2
 floating=1
 panelLengthMode=1
+thickness=48
 
 [ScreenMapping]
 itemsOnDisabledScreens=
