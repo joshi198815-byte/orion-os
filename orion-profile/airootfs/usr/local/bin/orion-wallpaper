@@ -9,6 +9,17 @@
 set -u
 
 FONDO="/usr/share/orion/wallpapers/escritorio-futurista-orion-os-espacial.png"
+
+# --estado: lo lee el panel de Configuración. No toca el fondo.
+if [ "${1:-}" = "--estado" ]; then
+    CFG_EST="${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc"
+    ACTUAL="desconocido"
+    [ -f "$CFG_EST" ] && ACTUAL="$(grep -m1 '^Image=' "$CFG_EST" 2>/dev/null | cut -d= -f2-)"
+    [ -n "$ACTUAL" ] || ACTUAL="desconocido"
+    echo "WALLPAPER_ESTADO=OK fondo_existe=$([ -f "$FONDO" ] && echo si || echo no) actual=$ACTUAL"
+    exit 0
+fi
+
 [ -f "$FONDO" ] || { echo "ORION_WALLPAPER=FALTA $FONDO" >&2; exit 1; }
 
 # plasmashell puede tardar en estar listo cuando esto corre desde autostart.

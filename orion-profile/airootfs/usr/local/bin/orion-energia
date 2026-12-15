@@ -17,12 +17,19 @@ ACCION="${1:-}"
 SIN_DISPLAY=0
 [ -z "${WAYLAND_DISPLAY:-}" ] && [ -z "${DISPLAY:-}" ] && SIN_DISPLAY=1
 
+# --- 0. --estado: lo lee el panel de Configuración, no toca nada ---
+if [ "$ACCION" = "--estado" ]; then
+    echo "ENERGIA_ESTADO=OK sesion=${XDG_SESSION_TYPE:-desconocida} display=$([ "$SIN_DISPLAY" = "1" ] && echo no || echo si) kdialog=$(command -v kdialog >/dev/null 2>&1 && echo si || echo no)"
+    exit 0
+fi
+
 # --- 1. si se pasó la accion por argumento (o no hay display): directa ---
 if [ -n "$ACCION" ]; then
     case "$ACCION" in
         poweroff|apagar) log "por_argumento=poweroff"; systemctl poweroff ;;
         reboot|reiniciar) log "por_argumento=reboot"; systemctl reboot ;;
-        *) echo "uso: orion-energia [poweroff|reboot]" >&2; echo "ORION_ENERGIA=FAIL accion_desconocida" >&2; exit 2 ;;
+        --estado) echo "ENERGIA_ESTADO=OK"; exit 0 ;;
+        *) echo "uso: orion-energia [poweroff|reboot|--estado]" >&2; echo "ORION_ENERGIA=FAIL accion_desconocida" >&2; exit 2 ;;
     esac
     exit $?
 fi

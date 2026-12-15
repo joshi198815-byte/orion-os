@@ -75,6 +75,7 @@ IDENTIDAD=(
     "usr/share/plasma/plasmoids/org.orion.menu"
     "usr/share/plasma/plasmoids/org.orion.asistente"
     "usr/share/plasma/plasmoids/org.orion.espacios"
+    "usr/share/plasma/plasmoids/org.orion.configuracion"
     # marca
     "usr/share/color-schemes/ORION.colors"
     "usr/share/orion"

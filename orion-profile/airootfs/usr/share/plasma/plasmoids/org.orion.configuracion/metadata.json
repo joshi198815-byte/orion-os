@@ -1,0 +1,17 @@
+{
+  "KPlugin": {
+    "Id": "org.orion.configuracion",
+    "Name": "Configuración de ORION OS",
+    "Name[es]": "Configuración de ORION OS",
+    "Description": "Panel de configuración del escritorio ORION: cada fila lee y aplica con los comandos orion-* instalados en el sistema.",
+    "Description[es]": "Panel de configuración del escritorio ORION: cada fila lee y aplica con los comandos orion-* instalados en el sistema.",
+    "Icon": "preferences-system",
+    "License": "GPL-3.0-or-later",
+    "Version": "1.0.0",
+    "Authors": [
+      { "Name": "ORION OS", "Email": "orion@localhost" }
+    ]
+  },
+  "KPackageStructure": "Plasma/Applet",
+  "X-Plasma-API-Minimum-Version": "6.0"
+}
