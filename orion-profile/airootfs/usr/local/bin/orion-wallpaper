@@ -1,0 +1,35 @@
+#!/bin/bash
+# Fija el fondo espacial de ORION en la sesion ya iniciada.
+#
+# Por que existe: el [Containments][N][Wallpaper] del appletsrc no se aplico en
+# el live (medido en el run 49429821085: los paneles montaron pero el escritorio
+# quedo con el wallpaper por defecto de Plasma). `plasma-apply-wallpaperimage`
+# es la herramienta oficial de Plasma 6 y escribe la config con el formato
+# correcto para la sesion activa, sin depender de activityId ni de screenMapping.
+set -u
+
+FONDO="/usr/share/orion/wallpapers/escritorio-futurista-orion-os-espacial.png"
+[ -f "$FONDO" ] || { echo "ORION_WALLPAPER=FALTA $FONDO" >&2; exit 1; }
+
+# plasmashell puede tardar en estar listo cuando esto corre desde autostart.
+for i in 1 2 3 4 5 6 7 8 9 10; do
+    if plasma-apply-wallpaperimage "$FONDO" >/dev/null 2>&1; then
+        echo "ORION_WALLPAPER=OK"
+        exit 0
+    fi
+    sleep 2
+done
+
+# Plan B: escribir la clave a mano (formato Plasma 6).
+if [ -n "${XDG_CONFIG_HOME:-}" ]; then
+    CFG="$XDG_CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc"
+else
+    CFG="$HOME/.config/plasma-org.kde.plasma.desktop-appletsrc"
+fi
+if [ -f "$CFG" ]; then
+    sed -i "s|^Image=.*|Image=file://$FONDO|" "$CFG"
+    echo "ORION_WALLPAPER=FALLBACK_SED"
+    exit 0
+fi
+echo "ORION_WALLPAPER=FAIL" >&2
+exit 1

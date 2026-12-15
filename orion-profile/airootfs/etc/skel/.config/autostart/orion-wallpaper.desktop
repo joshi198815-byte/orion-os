@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=ORION OS — fondo de escritorio
+Comment=Fija el fondo espacial de ORION al iniciar la sesion
+Exec=/usr/local/bin/orion-wallpaper
+Icon=preferences-desktop-wallpaper
+Terminal=false
+NoDisplay=true
+X-KDE-autostart-after=panel
+X-KDE-StartupNotify=false
+OnlyShowIn=KDE;

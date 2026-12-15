@@ -43,6 +43,15 @@ install -dm755 -o "$LIVE_USER" -g "$LIVE_USER" "/home/$LIVE_USER/.local/share/sd
 printf '[Daemon]\nAutolock=false\nLockOnResume=false\n' > "/home/$LIVE_USER/.config/kscreenlockerrc"
 chown "$LIVE_USER:$LIVE_USER" "/home/$LIVE_USER/.config/kscreenlockerrc"
 
+# --- Fondo del escritorio -------------------------------------------------
+# El usuario live no pasa por etc/skel: su autostart se escribe aca. El script
+# orion-wallpaper usa `plasma-apply-wallpaperimage` sobre la sesion ya iniciada
+# (el [Wallpaper] del appletsrc no se aplico en el live: run 49429821085).
+install -dm755 -o "$LIVE_USER" -g "$LIVE_USER" "/home/$LIVE_USER/.config/autostart"
+cp /etc/skel/.config/autostart/orion-wallpaper.desktop \
+   "/home/$LIVE_USER/.config/autostart/orion-wallpaper.desktop"
+chown "$LIVE_USER:$LIVE_USER" "/home/$LIVE_USER/.config/autostart/orion-wallpaper.desktop"
+
 # --- sudo sin contraseña --------------------------------------------------
 install -dm750 /etc/sudoers.d
 echo "$LIVE_USER ALL=(ALL:ALL) NOPASSWD: ALL" > "/etc/sudoers.d/90-$LIVE_USER"

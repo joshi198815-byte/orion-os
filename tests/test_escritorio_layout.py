@@ -58,14 +58,16 @@ class FondoYAsistenteTest(unittest.TestCase):
     def setUp(self):
         self.texto = leer(SKEL)
 
-    def test_el_escritorio_es_un_containment_desktop_con_wallpaper(self):
-        """plugin=org.kde.desktop + activityId en ceros (medido, run 49429821085:
-        con org.kde.plasma.folder y activityId vacio Plasma monta los paneles
-        pero deja el wallpaper por defecto)."""
+    def test_el_escritorio_es_un_containment_folder_con_wallpaper(self):
+        """plugin=org.kde.plasma.folder con activityId vacio es lo que MONTA
+        los paneles en el live (run 49429821085). El intento con
+        plugin=org.kde.desktop y activityId en ceros dejo el escritorio sin
+        ningun panel (run 49432922542) y se revirtio."""
         cuerpo = seccion(self.texto, "[Containments][1]")
-        self.assertIn("plugin=org.kde.desktop", cuerpo)
+        self.assertIn("plugin=org.kde.plasma.folder", cuerpo)
         self.assertIn("wallpaperplugin=org.kde.image", cuerpo)
-        self.assertIn("activityId=00000000-0000-0000-0000-000000000000", cuerpo)
+        self.assertIn("activityId=", cuerpo)
+        self.assertNotIn("activityId=00000000-0000-0000-0000-000000000000", cuerpo)
 
     def test_el_wallpaper_declarado_existe_en_el_perfil(self):
         """Un file:/// a una ruta inexistente deja el escritorio en negro."""
@@ -352,6 +354,36 @@ class ScreenMappingTest(unittest.TestCase):
         texto = leer(SKEL)
         for c in (1, 10, 20, 30):
             self.assertIn("[Containments][%d]" % c, texto)
+
+
+class FondoPorAutostartTest(unittest.TestCase):
+    """El [Wallpaper] del appletsrc no se aplico en el live (run 49429821085):
+    los paneles montaron y el escritorio quedo con el fondo por defecto. El fondo
+    se fija con la herramienta oficial de Plasma desde el autostart."""
+
+    AUTOSTART = AIROOT / "etc" / "skel" / ".config" / "autostart" / "orion-wallpaper.desktop"
+    SCRIPT = AIROOT / "usr" / "local" / "bin" / "orion-wallpaper"
+
+    def test_hay_autostart_que_lanza_el_script(self):
+        self.assertTrue(self.AUTOSTART.is_file(), "falta el autostart del fondo")
+        texto = leer(self.AUTOSTART)
+        self.assertIn("Exec=/usr/local/bin/orion-wallpaper", texto)
+        self.assertIn("Type=Application", texto)
+
+    def test_el_script_usa_la_herramienta_de_plasma(self):
+        self.assertTrue(self.SCRIPT.is_file(), "falta /usr/local/bin/orion-wallpaper")
+        texto = leer(self.SCRIPT)
+        self.assertIn("plasma-apply-wallpaperimage", texto)
+        self.assertIn("escritorio-futurista-orion-os-espacial.png", texto)
+
+    def test_el_live_copia_el_autostart_al_home_del_usuario(self):
+        texto = leer(LIVE_SETUP)
+        self.assertIn(".config/autostart", texto)
+        self.assertIn("orion-wallpaper.desktop", texto)
+
+    def test_profiledef_le_da_permiso_de_ejecucion(self):
+        texto = leer(REPO / "orion-profile" / "profiledef.sh")
+        self.assertIn('["/usr/local/bin/orion-wallpaper"]="0:0:755"', texto)
 
 
 class PerfilCoherenteTest(unittest.TestCase):

@@ -31,4 +31,5 @@ file_permissions=(
   ["/root/.gnupg"]="0:0:700"
   ["/usr/local/bin/orion-asistente"]="0:0:755"
   ["/usr/local/bin/orion-live-setup"]="0:0:755"
+  ["/usr/local/bin/orion-wallpaper"]="0:0:755"
 )

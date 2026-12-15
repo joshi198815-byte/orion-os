@@ -1,10 +1,10 @@
 [Containments][1]
-activityId=00000000-0000-0000-0000-000000000000
+activityId=
 formfactor=0
 immutability=1
 lastScreen=0
 location=0
-plugin=org.kde.desktop
+plugin=org.kde.plasma.folder
 wallpaperplugin=org.kde.image
 
 [Containments][1][Applets][2]
