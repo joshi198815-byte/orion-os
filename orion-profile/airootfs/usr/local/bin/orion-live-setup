@@ -158,6 +158,21 @@ if [ -f /etc/skel/Desktop/instalar-orion.desktop ]; then
     chown "$LIVE_USER:$LIVE_USER" "$DESK/instalar-orion.desktop"
 fi
 
+# --- Zona horaria ---------------------------------------------------------
+# El ISO es archiso y trae UTC: el reloj de la barra mostraba una hora que no
+# era la local (medido en la captura: 2:20 A.M. cuando en Argentina eran las
+# 00:20, diferencia de 2 h por UTC/ART). ORION es de habla hispana con locale
+# es_AR y teclado latam, asi que la zona va con el mismo criterio.
+# Se usa timedatectl (systemd-timedated) y, si no responde, la copia directa del
+# zoneinfo: /etc/localtime es un symlink en el ISO y git no versiona symlinks.
+ZONA="America/Argentina/Buenos_Aires"
+if command -v timedatectl >/dev/null 2>&1; then
+    timedatectl set-timezone "$ZONA" >/dev/null 2>&1 && echo "$ZONA" > /etc/timezone || true
+fi
+if [ -f "/usr/share/zoneinfo/$ZONA" ] && [ ! -L /etc/localtime ]; then
+    cp -f "/usr/share/zoneinfo/$ZONA" /etc/localtime
+fi
+
 # Plasma muestra el contenido de ~/Desktop en el escritorio solo si el
 # containment lo tiene habilitado; el layout del perfil ya usa
 # org.kde.plasma.folder, que es el que dibuja los iconos del escritorio.
