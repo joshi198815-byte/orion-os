@@ -32,8 +32,13 @@ jobs:
 
       - name: Liberar disco del runner
         run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
-            /opt/hostedtoolcache/CodeQL /usr/local/share/boost 2>/dev/null || true
+          # En paralelo: medido en el run 49449987213, este paso tardaba 2:01
+          # con los rm en serie (el borrado de /usr/share/dotnet y
+          # /usr/local/lib/android es de miles de archivos chicos).
+          ( sudo rm -rf /usr/share/dotnet 2>/dev/null || true ) &
+          ( sudo rm -rf /usr/local/lib/android 2>/dev/null || true ) &
+          ( sudo rm -rf /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost 2>/dev/null || true ) &
+          wait
           df -h /
 
       - name: Herramientas (QEMU + KVM + xorriso)
@@ -58,13 +63,28 @@ jobs:
           path: out
           key: iso-${{ hashFiles('orion-profile/**', 'tools/ci/construir-iso.sh') }}
 
+      - name: Cache de paquetes pacman (mkarchiso baja 895 paquetes)
+        # El build de la ISO son 12:31 de los 17 min del run (medido en
+        # 49449987213) y la mayor parte es bajar los 895 paquetes de
+        # packages.x86_64 cada vez. El pacman.conf del perfil no fija CacheDir,
+        # asi que pacman usa /var/cache/pacman/pkg: se monta ahi este directorio.
+        # La clave depende SOLO de la lista de paquetes y del pacman.conf: un
+        # cambio de configuracion del escritorio reusa todo lo descargado.
+        continue-on-error: true
+        uses: actions/cache@v4
+        with:
+          path: .paccache
+          key: paccache-${{ hashFiles('orion-profile/packages.x86_64', 'orion-profile/pacman.conf') }}
+          restore-keys: paccache-
+
       - name: Construir la ISO (archiso en contenedor)
         if: steps.cache-iso.outputs.cache-hit != 'true'
         run: |
           set -o pipefail
-          mkdir -p out
+          mkdir -p out .paccache
           docker run --rm --privileged \
             -v "$PWD":/work -w /work \
+            -v "$PWD/.paccache":/var/cache/pacman/pkg \
             -e REPO=/work -e WORK=/tmp/orion-build -e OUT=/work/out \
             archlinux:latest \
             bash -c 'pacman -Sy --noconfirm --needed archiso >/dev/null && bash /work/tools/ci/construir-iso.sh' \

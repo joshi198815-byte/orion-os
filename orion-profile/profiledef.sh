@@ -23,7 +23,11 @@ pacman_conf="pacman.conf"
 # lento en el arranque; zstd tarda minutos y arranca mas rapido. Para una ISO
 # de uso personal la diferencia de tamano (~15%) no justifica la espera.
 airootfs_image_type="squashfs"
-airootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '15' '-b' '1M')
+# Nivel 6 y no 15: el build es lo que domina la espera (12:31 de 17 min en el
+# run 49449987213) y mksquashfs con zstd nivel 15 es la parte mas lenta. El
+# nivel 6 comprime casi igual de rapido que el 3 y la ISO crece poco (~5%);
+# el arranque del live ademas descomprime mas rapido.
+airootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '6' '-b' '1M')
 file_permissions=(
   ["/etc/shadow"]="0:0:400"
   ["/etc/gshadow"]="0:0:400"

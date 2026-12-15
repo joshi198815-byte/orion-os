@@ -8,24 +8,26 @@
 #     solo wallpaper);
 #   - reescribe [ScreenMapping] con su propio formato (desktop:/x.desktop,0,<uuid>);
 #   - los paneles 10/20/30 SI sobreviven intactos.
-# Conclusion: el escritorio no se puede bootstrap-ear por archivo; se arma con
-# la API oficial de scripting de PlasmaShell (evaluateScript).
+# Conclusion: el escritorio se arma con la API de scripting de PlasmaShell.
 #
-# Herramientas: qdbus6 (qt6-tools) si esta; si no, dbus-send (paquete dbus,
-# siempre presente en cualquier sistema Arch). No se agrego qt6-tools a
-# packages.x86_64 solo por esto.
+# IDEMPOTENCIA (medido en el run 49449987213): `print()` de evaluateScript va al
+# journal y NO vuelve como respuesta por dbus, asi que el "resultado" del script
+# era vacio y el reintento volvia a ejecutar `addWidget`: aparecieron 4 copias
+# de la tarjeta. La fuente de verdad es el appletsrc del usuario: antes de
+# agregar se hace grep; el script JS solo AGREGA, el de posicionar es aparte.
 set -u
 
 FONDO="/usr/share/orion/wallpapers/escritorio-futurista-orion-os-espacial.png"
 LOG="/tmp/orion-escritorio.log"
+CFG="$HOME/.config/plasma-org.kde.plasma.desktop-appletsrc"
 : > "$LOG"
 
 log() { echo "ORION_ESCRITORIO $*" >> "$LOG"; }
 
-# --- herramientas disponibles ---------------------------------------------
 TIENE_QDBUS6=0
 command -v qdbus6 >/dev/null 2>&1 && TIENE_QDBUS6=1
-command -v dbus-send >/dev/null 2>&1 && TIENE_DBUSSEND=1 || TIENE_DBUSSEND=0
+TIENE_DBUSSEND=0
+command -v dbus-send >/dev/null 2>&1 && TIENE_DBUSSEND=1
 log "TOOLS qdbus6=$TIENE_QDBUS6 dbus-send=$TIENE_DBUSSEND"
 
 # --- esperar a que plasmashell tenga el bus listo -------------------------
@@ -39,57 +41,59 @@ for _ in $(seq 1 30); do
     fi
     sleep 2
 done
-if [ "$LISTO" != "1" ]; then
-    log "FAIL sin_dbus_plasmashell"
-    exit 0
-fi
+[ "$LISTO" = "1" ] || { log "FAIL sin_dbus_plasmashell"; exit 0; }
 
 evaluar() {  # evaluar <javascript>
     if [ "$TIENE_QDBUS6" = "1" ]; then
         qdbus6 org.kde.plasmashell /PlasmaShell \
             org.kde.PlasmaShell.evaluateScript "$1" >> "$LOG" 2>&1
-    elif [ "$TIENE_DBUSSEND" = "1" ]; then
+    else
         dbus-send --session --print-reply --dest=org.kde.plasmashell \
             /PlasmaShell org.kde.PlasmaShell.evaluateScript string:"$1" >> "$LOG" 2>&1
-    else
-        return 1
     fi
 }
 
 # --- 1. fondo espacial ----------------------------------------------------
-if [ -f "$FONDO" ]; then
-    if command -v plasma-apply-wallpaperimage >/dev/null 2>&1; then
-        plasma-apply-wallpaperimage "$FONDO" >> "$LOG" 2>&1 \
-            && log "WALLPAPER=OK" || log "WALLPAPER=FAIL"
+if [ -f "$FONDO" ] && command -v plasma-apply-wallpaperimage >/dev/null 2>&1; then
+    plasma-apply-wallpaperimage "$FONDO" >> "$LOG" 2>&1 \
+        && log "WALLPAPER=OK" || log "WALLPAPER=FAIL"
+fi
+
+# --- 2. tarjeta del asistente (agregar UNA vez) ---------------------------
+# La fuente de verdad es el appletsrc: si ya hay un plugin=org.orion.asistente,
+# no se agrega otro. Se da un margen (5 s) para que Plasma escriba el archivo.
+AGREGADO=0
+if grep -q 'plugin=org\.orion\.asistente' "$CFG" 2>/dev/null; then
+    log "ASISTENTE=ya_esta_en_cfg"
+    AGREGADO=1
+else
+    evaluar '
+var d = desktops()[0];
+if (d) { d.addWidget("org.orion.asistente", 980, 90); }' || true
+    sleep 3
+    if grep -q 'plugin=org\.orion\.asistente' "$CFG" 2>/dev/null; then
+        log "ASISTENTE=agregado"
+        AGREGADO=1
     else
-        log "WALLPAPER=sin_plasma-apply-wallpaperimage"
+        log "ASISTENTE=addWidget_no_persistio"
     fi
 fi
 
-# --- 2. tarjeta del asistente a la derecha --------------------------------
-# Se crea a mano y se ubica por geometria en vez de depender del containment
-# del escritorio, que Plasma descarta.
-JS='
+# --- 3. posicionarlo a la derecha (repetible, NO agrega) ------------------
+if [ "$AGREGADO" = "1" ]; then
+    for _ in 1 2 3; do
+        evaluar '
 var d = desktops()[0];
-if (!d) { print("NO_DESKTOP"); }
-else {
-    var ya = d.widgets("org.orion.asistente");
-    var w = (ya && ya.length > 0) ? ya[0] : d.addWidget("org.orion.asistente", 980, 90);
-    w.geometry = Qt.rect(d.width - 300, 90, 260, 440);
-    print("ASISTENTE=OK x=" + w.geometry.x + " y=" + w.geometry.y);
-}'
+if (d) {
+    var w = d.widgets("org.orion.asistente");
+    if (w && w.length > 0) { w[0].geometry = Qt.rect(d.width - 290, 80, 260, 440); }
+}' || true
+        sleep 2
+    done
+    log "POSICION=intentada"
+fi
 
-for i in 1 2 3; do
-    RES=$(evaluar "$JS" | tr -d '\n')
-    case "$RES" in
-        *ASISTENTE=OK*) log "$RES"; break ;;
-        *) log "ASISTENTE_REINTENTO $i $RES"; sleep 3 ;;
-    esac
-done
-
-# --- 3. constancia del estado final ---------------------------------------
-CFG="$HOME/.config/plasma-org.kde.plasma.desktop-appletsrc"
-log "CONTAINMENTS=$(grep -cE '^\[Containments\]\[[0-9]+\]$' "$CFG" 2>/dev/null || echo 0)"
-log "ASISTENTE_EN_CFG=$(grep -c 'org.orion.asistente' "$CFG" 2>/dev/null || echo 0)"
+# --- 4. constancia del estado final ---------------------------------------
+log "ASISTENTE_EN_CFG=$(grep -c 'plugin=org\.orion\.asistente' "$CFG" 2>/dev/null || echo 0)"
 log "FIN"
 exit 0
