@@ -59,7 +59,7 @@ jobs:
       - name: Herramientas (QEMU + KVM + xorriso)
         run: |
           sudo apt-get update
-          sudo apt-get install -y qemu-system-x86 qemu-utils xorriso libarchive-tools sshpass
+          sudo apt-get install -y qemu-system-x86 qemu-utils xorriso libarchive-tools sshpass ovmf
           for b in qemu-system-x86_64 xorriso bsdtar sshpass; do
             command -v $b || { echo "FALTA_TOOL=$b"; exit 1; }
           done
@@ -128,6 +128,22 @@ jobs:
           python3 tools/ci/verificar-escritorio.py "$ISO" ./evidencia | tee verificar.log
           grep -q '^ESCRITORIO=OK' verificar.log || { echo "ESCRITORIO=FAIL"; exit 1; }
 
+      - name: Arrancar la ISO en UEFI (OVMF) y medir el escritorio
+        # profiledef.sh declara bootmodes=('bios.syslinux' 'uefi.systemd-boot')
+        # y hasta ahora el CI solo arrancaba por BIOS: el bootmode UEFI no se
+        # habia probado nunca (F4). La verificacion es la misma (mismo medidor,
+        # mismo ESCRITORIO=OK) con ORION_FIRMWARE=uefi, que arranca QEMU con
+        # OVMF y una copia escribible de las NVRAM.
+        env:
+          ORION_FIRMWARE: uefi
+          INTENTOS: '20'
+          ESPERA: '12'
+        run: |
+          ISO=$(ls -t out/*.iso | head -1)
+          echo "ISO=$ISO bytes=$(stat -c %s "$ISO")"
+          python3 tools/ci/verificar-escritorio.py "$ISO" ./evidencia-uefi | tee verificar-uefi.log
+          grep -q '^ESCRITORIO=OK' verificar-uefi.log || { echo "ESCRITORIO_UEFI=FAIL"; exit 1; }
+
       - name: Diagnostico de arranque (serial del kernel)
         # Solo cuando la verificacion FALLA: son 162 s por corrida (medido en
         # 49456853877) y en verde no aporta nada — la captura ya es la prueba.
@@ -166,6 +182,10 @@ jobs:
         with:
           name: evidencia-escritorio
           path: |
+            evidencia-uefi/escritorio.png
+            evidencia-uefi/ultimo.png
+            evidencia-uefi/serial.log
+            verificar-uefi.log
             evidencia/escritorio.png
             evidencia/ultimo.png
             evidencia/serial.log

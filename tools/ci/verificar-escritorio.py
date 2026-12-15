@@ -122,8 +122,45 @@ def main():
         acel = ["-accel", "tcg,thread=multi", "-cpu", "qemu64"]
         print("ACELERACION=tcg")
 
+    # Firmware: por defecto BIOS (syslinux). Con ORION_FIRMWARE=uefi se arranca
+    # con OVMF, que es la UNICA forma de probar que el bootmode
+    # `uefi.systemd-boot` del profiledef realmente llega al escritorio (el CI
+    # solo probaba BIOS). OVMF necesita una copia escribible de las VARS.
+    firmware = os.environ.get("ORION_FIRMWARE", "bios").lower()
+    extra = []
+    if firmware == "uefi":
+        code = vars_ = None
+        for code_c in ("/usr/share/OVMF/OVMF_CODE_4M.fd",
+                       "/usr/share/OVMF/OVMF_CODE.fd",
+                       "/usr/share/ovmf/OVMF.fd"):
+            if Path(code_c).is_file():
+                code = code_c
+                break
+        for vars_c in ("/usr/share/OVMF/OVMF_VARS_4M.fd",
+                       "/usr/share/OVMF/OVMF_VARS.fd",
+                       "/usr/share/ovmf/OVMF_VARS.fd"):
+            if Path(vars_c).is_file():
+                vars_ = vars_c
+                break
+        if not code:
+            print("FIRMWARE=uefi")
+            print("ESCRITORIO=FAIL motivo=sin_ovmf (falta el paquete ovmf en el runner)")
+            return 6
+        copia_vars = Path(os.path.dirname(str(serial))) / "OVMF_VARS.fd"
+        if vars_:
+            with open(vars_, "rb") as fi, open(copia_vars, "wb") as fo:
+                fo.write(fi.read())
+            extra = ["-drive", "if=pflash,format=raw,readonly=on,file=%s" % code,
+                     "-drive", "if=pflash,format=raw,file=%s" % copia_vars]
+        else:
+            extra = ["-bios", code]
+        print("FIRMWARE=uefi code=%s vars=%s" % (code, vars_ or "(solo bios)"))
+    else:
+        print("FIRMWARE=bios")
+
     orden = [
         "qemu-system-x86_64", "-m", memoria, "-smp", cpus, *acel,
+        *extra,
         "-cdrom", str(iso), "-boot", "order=d",
         "-device", "virtio-vga",
         "-display", "none",
