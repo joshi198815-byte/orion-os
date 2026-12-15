@@ -242,6 +242,21 @@ class PlasmoidMenuTest(unittest.TestCase):
         for nombre in ("Trabajo", "Entretenimiento", "Estudio"):
             self.assertIn(nombre, self.texto)
 
+    def test_el_menu_solo_se_pinta_cuando_esta_desplegado(self):
+        """Si el applet se instancia en linea, el menu tapaba el escritorio.
+
+        Medido en la captura del run 49444055394: el menu aparecia desplegado
+        solo al iniciar la sesion. `visible: menu.expanded` lo ata al popup.
+        """
+        self.assertRegex(self.texto, r"visible:\s*menu\.expanded")
+
+    def test_la_tarjeta_del_asistente_cabe_a_la_derecha(self):
+        """260 px de ancho: con 280 quedaba pegada al borde y recortada."""
+        main = leer(PLASMOIDS / "org.orion.asistente" / "contents" / "ui" / "main.qml")
+        m = re.search(r"(?m)^\s*implicitWidth:\s*(\d+)", main)
+        self.assertIsNotNone(m)
+        self.assertLessEqual(int(m.group(1)), 280, "la tarjeta no entra a la derecha")
+
     def test_tiene_la_estetica_neon(self):
         self.assertIn("#38BDF8", self.texto, "falta el borde cian")
         self.assertIn("#A855F7", self.texto, "falta el borde violeta")

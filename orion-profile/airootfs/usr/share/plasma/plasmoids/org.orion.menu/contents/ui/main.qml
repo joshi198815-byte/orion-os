@@ -98,6 +98,11 @@ PlasmoidItem {
     // --- representacion completa (el menu) --------------------------------
     fullRepresentation: Rectangle {
         id: panel
+        // El menu solo se pinta cuando el popup esta abierto. Sin esto, si el
+        // applet se instancia en linea (panel), Plasma dibuja el menu entero
+        // encimado sobre el escritorio al iniciar la sesion (medido en la
+        // captura del run 49444055394: el menu aparecia desplegado solo).
+        visible: menu.expanded
         implicitWidth: 640
         implicitHeight: 430
         radius: 24

@@ -12,7 +12,7 @@ Item {
     // ColumnLayout se recorta: en el run 49423554120 la tarjeta salia como una
     // caja oscura con solo el orbe visible (el texto quedaba fuera del corte y
     // el mismo Card sirve de compactRepresentation, donde el tamano si es chico).
-    implicitWidth: 280
+    implicitWidth: 260
     implicitHeight: 440
 
     Rectangle {

@@ -13,13 +13,13 @@ PlasmoidItem {
     // applet no está dentro de un Layout, usa implicitWidth/implicitHeight.
     // Medido en el run 49423554120: sin tamaño, Plasma le daba una caja chica y
     // la tarjeta se recortaba (se veía sólo el orbe).
-    Layout.minimumWidth: 270
+    Layout.minimumWidth: 240
     Layout.minimumHeight: 420
-    Layout.preferredWidth: 280
+    Layout.preferredWidth: 260
     Layout.preferredHeight: 440
-    implicitWidth: 280
+    implicitWidth: 260
     implicitHeight: 440
-    width: 280
+    width: 260
     height: 440
 
     fullRepresentation: Card {
