@@ -12,6 +12,15 @@ set -u
 
 AVISO="$1"
 
+# Modo desatendido (FASE 3): `orion-instalar --auto --disco /dev/vda ...` no
+# abre la TUI; usa pacstrap y publica INSTALADO=OK. Es la ruta que el CI
+# verifica en QEMU (instalar el disco y arrancar de el). Ver orion-instalar-auto.
+case "$AVISO" in
+    --auto)
+        shift
+        exec /usr/local/bin/orion-instalar-auto "$@" ;;
+esac
+
 log() { echo "ORION_INSTALAR $*"; }
 
 if ! command -v archinstall >/dev/null 2>&1; then

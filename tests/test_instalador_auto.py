@@ -1,0 +1,100 @@
+"""Contrato del instalador desatendido y de la verificacion de instalacion (FASE 3).
+
+Hasta FASE 3 el CI solo verificaba el LIVE: nadie habia comprobado que ORION se
+instale en un disco y que ese disco arranque solo. Lo que fija este archivo:
+
+- `orion-instalar --auto` despacha a `orion-instalar-auto` (sin TUI).
+- El instalador particiona GPT con BIOS-BOOT + ESP + root (arranca en BIOS y UEFI),
+  usa pacstrap con la lista del live, instala grub, crea el usuario y aplica
+  `orion-identidad`, y solo imprime INSTALADO=OK si el disco quedo bien.
+- La lista de paquetes del instalado se copia al airootfs en preparar.sh.
+- `tools/ci/verificar-instalacion.py` maneja fase A (instalar) y fase B (medir
+  el escritorio del disco instalado) y emite INSTALACION=OK / INSTALACION=FAIL.
+"""
+
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+AIROOT = REPO / "orion-profile" / "airootfs"
+INSTALAR = AIROOT / "usr" / "local" / "bin" / "orion-instalar"
+AUTO = AIROOT / "usr" / "local" / "bin" / "orion-instalar-auto"
+PREPARAR = REPO / "orion-profile" / "preparar.sh"
+VERIF = REPO / "tools" / "ci" / "verificar-instalacion.py"
+WORKFLOW = REPO / ".github" / "workflows" / "instalacion-vm-test.yml"
+
+
+def leer(p: Path) -> str:
+    return p.read_text(encoding="utf-8")
+
+
+def test_instalar_despacha_el_modo_auto():
+    txt = leer(INSTALAR)
+    assert "--auto)" in txt, "orion-instalar no atiende --auto"
+    assert "exec /usr/local/bin/orion-instalar-auto" in txt
+    # el despacho va ANTES del chequeo de archinstall: el modo auto no usa la TUI
+    assert txt.index("--auto)") < txt.index("falta_archinstall")
+
+
+def test_auto_existe_y_tiene_contrato_de_salida():
+    txt = leer(AUTO)
+    assert txt.startswith("#!/usr/bin/env bash")
+    assert "set -uo pipefail" in txt
+    assert "INSTALADO=OK" in txt and "INSTALADO=FAIL motivo=" in txt
+    assert txt.rstrip().endswith("exit 0")
+
+
+def test_auto_particiona_para_bios_y_uefi():
+    txt = leer(AUTO)
+    assert "sgdisk" in txt
+    assert "ef02" in txt, "falta la particion BIOS-BOOT (grub por BIOS en GPT)"
+    assert "ef00" in txt, "falta la ESP (arranque UEFI)"
+    assert "--target=x86_64-efi" in txt and "--target=i386-pc" in txt
+    assert "grub-mkconfig" in txt
+
+
+def test_auto_instala_con_pacstrap_y_configura_el_sistema():
+    txt = leer(AUTO)
+    for paso in ("pacstrap", "genfstab", "arch-chroot", "locale-gen", "useradd",
+                 "passwd", "systemctl enable NetworkManager", "systemctl enable sddm"):
+        assert paso in txt, "el instalador no hace: %s" % paso
+    assert "/usr/share/orion/instalar/paquetes-base.txt" in txt
+
+
+def test_auto_aplica_identidad_y_verifica_antes_de_decir_ok():
+    txt = leer(AUTO)
+    assert "orion-identidad --destino" in txt
+    # las tres comprobaciones previas al OK tienen que estar ANTES del INSTALADO=OK
+    pos_ok = txt.index('echo "INSTALADO=OK')
+    for comprobacion in ("sin_fstab", "sin_usuario", "sin_grub_cfg"):
+        assert comprobacion in txt, "no verifica %s antes del OK" % comprobacion
+        assert txt.index(comprobacion) < pos_ok, "%s se comprueba despues del OK" % comprobacion
+
+
+def test_preparar_copia_la_lista_al_airootfs():
+    txt = leer(PREPARAR)
+    assert "usr/share/orion/instalar/paquetes-base.txt" in txt
+    # los paquetes que solo tienen sentido en el ISO no van al disco instalado
+    filtro = [l for l in txt.splitlines() if "grep -v -E" in l]
+    assert filtro, "no hay filtro de paquetes solo-live"
+    for solo_live in ("archiso", "memtest86", "syslinux", "mkinitcpio-archiso"):
+        assert solo_live in filtro[0], "%s no se filtra de la lista del instalado" % solo_live
+
+
+def test_verificador_hace_las_dos_fases():
+    txt = leer(VERIF)
+    assert "def fase_a" in txt and "def fase_b" in txt
+    assert "INSTALACION=OK" in txt and "INSTALACION=FAIL motivo=" in txt
+    assert "INSTALADO=OK" in txt and "INSTALADO=FAIL" in txt
+    assert "medir-captura.py" in txt
+    assert "orion-instalar --auto --disco /dev/vda" in txt
+    # arranca del disco con OVMF cuando le piden uefi
+    assert "OVMF_CODE" in txt and '"-bios"' in txt
+
+
+def test_workflow_manual_con_matrix_de_firmware():
+    txt = leer(WORKFLOW)
+    assert "workflow_dispatch" in txt, "el workflow de instalacion no puede correr en cada push"
+    assert "verificar-instalacion.py" in txt
+    assert "INSTALACION=OK" in txt
+    assert "\"bios\"" in txt and "\"uefi\"" in txt
+    assert "upload-artifact" in txt

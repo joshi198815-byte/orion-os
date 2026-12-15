@@ -129,4 +129,20 @@ bash "$VOZ_SCRIPT" "$PERFIL/airootfs" || {
   exit 5
 }
 
+# 6. Lista de paquetes del instalado (FASE 3): `orion-instalar --auto` instala
+#    con pacstrap EN EL LIVE, donde packages.x86_64 no existe. Se copia la
+#    lista al airootfs sin los paquetes que solo tienen sentido dentro del ISO
+#    (archiso/memtest/syslinux/mkinitcpio-archiso) ni los identificadores de
+#    hardware ucode que se agregan igual (no hacen dano, se dejan).
+LISTA_DEST="$PERFIL/airootfs/usr/share/orion/instalar/paquetes-base.txt"
+mkdir -p "$(dirname "$LISTA_DEST")"
+grep -v -E '^\s*(archiso|memtest86\+\+(-efi)?|syslinux|mkinitcpio-archiso)\s*$' \
+    "$PERFIL/packages.x86_64" > "$LISTA_DEST"
+PKGS_BASE=$(grep -c -v -E '^\s*(#|$)' "$LISTA_DEST")
+if [ "$PKGS_BASE" -lt 100 ]; then
+  echo "PREPARAR=FAIL lista_instalado_corta=$PKGS_BASE ($LISTA_DEST)"
+  exit 6
+fi
+echo "LISTA_INSTALADO=OK paquetes=$PKGS_BASE"
+
 echo "PREPARAR=OK enlaces + capa + locale + marca"

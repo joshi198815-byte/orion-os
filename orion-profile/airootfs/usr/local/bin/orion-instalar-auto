@@ -1,0 +1,191 @@
+#!/usr/bin/env bash
+# Instalador desatendido de ORION OS (FASE 3).
+#
+# Por que existe: `orion-instalar` abre archinstall (TUI) y hasta ahora NADIE
+# habia comprobado que ORION se instale de verdad en un disco y arranque. Sin
+# una ruta no interactiva no se puede verificar en el CI (consola serie) ni
+# dejar ORION instalado sin que el usuario conteste 20 pantallas.
+#
+# Este script instala con `pacstrap` (arch-install-scripts, ya en la ISO) el
+# MISMO conjunto de paquetes que trae el live, aplica la identidad ORION con
+# `orion-identidad` y deja el sistema arrancando por si solo.
+#
+# Uso:
+#   orion-instalar-auto --disco /dev/vda [--usuario orion] [--clave orion]
+#                       [--hostname orion] [--zona America/Argentina/Buenos_Aires]
+#                       [--teclado latam] [--efi] [--sin-identidad] [--sin-red]
+#
+# Contrato: imprime `INSTALADO=OK disco=... usuario=... efi=si|no` SOLO si el
+# sistema quedo instalado, con fstab, bootloader y usuario. Cualquier falla
+# imprime `INSTALADO=FAIL motivo=<cual>` y sale != 0. No hay exito parcial.
+set -uo pipefail
+
+DISCO=""
+USUARIO="orion"
+CLAVE="orion"
+HOSTNAME="orion"
+ZONA="America/Argentina/Buenos_Aires"
+TECLADO="latam"
+CON_IDENTIDAD=1
+CON_SERIAL=0
+
+log() { echo "INSTALADOR| $*"; }
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --disco) DISCO="${2:-}"; shift 2 ;;
+        --usuario) USUARIO="${2:-}"; shift 2 ;;
+        --clave) CLAVE="${2:-}"; shift 2 ;;
+        --hostname) HOSTNAME="${2:-}"; shift 2 ;;
+        --zona) ZONA="${2:-}"; shift 2 ;;
+        --teclado) TECLADO="${2:-}"; shift 2 ;;
+        --sin-identidad) CON_IDENTIDAD=0; shift ;;
+        --serial) CON_SERIAL=1; shift ;;
+        --sin-red) shift ;;
+        -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+        *) log "AVISO opcion_ignorada=$1"; shift ;;
+    esac
+done
+
+fallar() { echo "INSTALADO=FAIL motivo=$1"; exit "${2:-1}"; }
+
+# --- 1. Guardas -------------------------------------------------------------
+[ "$(id -u)" = "0" ] || fallar necesita_root 4
+[ -n "$DISCO" ] || fallar falta_disco 2
+[ -b "$DISCO" ] || fallar disco_inexistente 2
+if [ "${ORION_FORZAR_INSTALADOR:-0}" != "1" ] \
+   && ! grep -q archisobasedir /proc/cmdline 2>/dev/null \
+   && [ ! -f /run/archiso/bootmnt/.orion-live ]; then
+    # En el live archiso monta el ISO en /run/archiso/bootmnt; en un sistema ya
+    # instalado no existe. Se permite forzar para probar el script en una VM
+    # con imagen (ORION_FORZAR_INSTALADOR=1) sin tocar el resto de la logica.
+    fallar no_es_live 3
+fi
+for b in pacstrap genfstab arch-chroot sgdisk mkfs.vfat mkfs.ext4 blkid; do
+    command -v "$b" >/dev/null 2>&1 || fallar falta_herramienta_$b 5
+done
+PAQUETES="/usr/share/orion/instalar/paquetes-base.txt"
+[ -s "$PAQUETES" ] || fallar falta_lista_paquetes 5
+
+# El disco NO puede estar en uso (el live corre desde el ISO, no del disco).
+if [ -n "$(lsblk -no MOUNTPOINT "$DISCO" 2>/dev/null | grep -v '^$')" ]; then
+    fallar disco_en_uso 6
+fi
+
+# --- 2. Particionado (GPT: BIOS-BOOT + ESP + root) --------------------------
+# Las tres particiones van siempre: la BIOS-BOOT (1 MiB, sin formato) es lo que
+# grub exige en GPT para arrancar por BIOS; la ESP (512 MiB) es la del arranque
+# UEFI. Asi el MISMO disco arranca en los dos modos (es lo que se verifica en
+# el CI: una corrida BIOS y una UEFI).
+log "disco=$DISCO sellando y particionando"
+sgdisk --zap-all "$DISCO" >/dev/null 2>&1 || fallar zap_fallo 7
+sgdisk -n 1:0:+4M -t 1:ef02 -c 1:ORION_BIOS_BOOT \
+       -n 2:0:+512M -t 2:ef00 -c 2:ORION_ESP \
+       -n 3:0:0 -t 3:8300 -c 3:ORION_ROOT "$DISCO" >/dev/null || fallar sgdisk_fallo 7
+partprobe "$DISCO" >/dev/null 2>&1 || true
+sleep 2
+# Los nombres cambian: /dev/vda -> vda1, /dev/nvme0n1 -> nvme0n1p1
+if [ -b "${DISCO}1" ]; then SUF=""; elif [ -b "${DISCO}p1" ]; then SUF="p"; else fallar sin_particiones 7; fi
+P_ESP="${DISCO}${SUF}2"
+P_ROOT="${DISCO}${SUF}3"
+[ -b "$P_ROOT" ] || fallar sin_particion_root 7
+
+log "formateando root=$P_ROOT esp=$P_ESP"
+mkfs.vfat -F32 -n ORION_ESP "$P_ESP" >/dev/null || fallar mkfs_esp 8
+mkfs.ext4 -F -L ORION_ROOT "$P_ROOT" >/dev/null || fallar mkfs_root 8
+
+MNT=/mnt
+mkdir -p "$MNT"
+mount "$P_ROOT" "$MNT" || fallar mount_root 9
+mkdir -p "$MNT/boot/efi"
+mount "$P_ESP" "$MNT/boot/efi" || fallar mount_esp 9
+
+# --- 3. Instalar los paquetes del live -------------------------------------
+# La lista la deja el build en /usr/share/orion/instalar/paquetes-base.txt
+# (packages.x86_64 sin los paquetes que solo sirven dentro del ISO).
+mapfile -t PKGS < <(grep -v '^\s*#' "$PAQUETES" | grep -v '^\s*$')
+log "pacstrap ${#PKGS[@]} paquetes (tarda varios minutos)"
+if ! pacstrap -K "$MNT" "${PKGS[@]}" >/tmp/pacstrap.log 2>&1; then
+    tail -20 /tmp/pacstrap.log | while read -r l; do log "pacstrap: $l"; done
+    fallar pacstrap_fallo 10
+fi
+genfstab -U "$MNT" >> "$MNT/etc/fstab"
+grep -q 'ORION_ROOT\| / ' "$MNT/etc/fstab" || fallar fstab_vacio 11
+
+# --- 4. Configuracion del sistema dentro del chroot ------------------------
+log "configurando sistema (locale, teclado, usuario, systemd)"
+cat > "$MNT/tmp/orion-config.sh" <<CONFIG
+set -e
+ln -sf /usr/share/zoneinfo/$ZONA /etc/localtime
+hwclock --systohc
+sed -i 's/^#\\(es_AR.UTF-8 UTF-8\\)/\\1/' /etc/locale.gen
+sed -i 's/^#\\(es_MX.UTF-8 UTF-8\\)/\\1/' /etc/locale.gen
+locale-gen
+echo "LANG=es_AR.UTF-8" > /etc/locale.conf
+echo "KEYMAP=$TECLADO" > /etc/vconsole.conf
+echo "$HOSTNAME" > /etc/hostname
+printf '127.0.0.1\\tlocalhost\\n::1\\t\\tlocalhost\\n127.0.1.1\\t%s.localdomain\\t%s\\n' "$HOSTNAME" "$HOSTNAME" > /etc/hosts
+printf '%s\\n%s\\n' "$CLAVE" "$CLAVE" | passwd root
+id -u "$USUARIO" >/dev/null 2>&1 || useradd -m -s /bin/bash -G wheel,video,audio,storage,input,render -U "$USUARIO"
+printf '%s\\n%s\\n' "$CLAVE" "$CLAVE" | passwd "$USUARIO"
+echo "%wheel ALL=(ALL:ALL) NOPASSWD: ALL" > /etc/sudoers.d/90-orion
+chmod 440 /etc/sudoers.d/90-orion
+systemctl enable NetworkManager
+systemctl enable sddm
+systemctl enable bluetooth 2>/dev/null || true
+systemctl enable ufw 2>/dev/null || true
+CONFIG
+# --serial: consola serie activa en el sistema instalado. La usa el CI para
+# leer el arranque del disco (y sirve para diagnosticar un equipo sin monitor).
+if [ "$CON_SERIAL" = "1" ]; then
+    cat >> "$MNT/tmp/orion-config.sh" <<'SER'
+systemctl enable serial-getty@ttyS0.service
+grep -q 'console=ttyS0' /etc/default/grub || \
+  sed -i 's/^GRUB_CMDLINE_LINUX="\(.*\)"/GRUB_CMDLINE_LINUX="\1 console=ttyS0,115200"/' /etc/default/grub
+SER
+fi
+chmod +x "$MNT/tmp/orion-config.sh"
+if ! arch-chroot "$MNT" /tmp/orion-config.sh > /tmp/chroot.log 2>&1; then
+    tail -20 /tmp/chroot.log | while read -r l; do log "chroot: $l"; done
+    fallar chroot_fallo 12
+fi
+rm -f "$MNT/tmp/orion-config.sh"
+
+# --- 5. Bootloader: grub en los dos modos ----------------------------------
+EFI=no
+if [ -d /sys/firmware/efi ]; then EFI=si; fi
+log "bootloader grub (efi=$EFI)"
+if [ "$EFI" = "si" ]; then
+    arch-chroot "$MNT" grub-install --target=x86_64-efi --efi-directory=/boot/efi \
+        --bootloader-id=ORION --recheck >>/tmp/grub.log 2>&1 || { tail -20 /tmp/grub.log; fallar grub_efi 13; }
+else
+    arch-chroot "$MNT" grub-install --target=i386-pc --recheck "$DISCO" >>/tmp/grub.log 2>&1 \
+        || { tail -20 /tmp/grub.log; fallar grub_bios 13; }
+fi
+arch-chroot "$MNT" grub-mkconfig -o /boot/grub/grub.cfg >>/tmp/grub.log 2>&1 || { tail -20 /tmp/grub.log; fallar grub_mkconfig 13; }
+
+# --- 6. Identidad ORION en el sistema instalado -----------------------------
+if [ "$CON_IDENTIDAD" = "1" ] && command -v orion-identidad >/dev/null 2>&1; then
+    log "aplicando identidad ORION en $MNT"
+    if orion-identidad --destino "$MNT" --usuario "$USUARIO" >>/tmp/identidad.log 2>&1; then
+        log "identidad=ok"
+    else
+        tail -20 /tmp/identidad.log | while read -r l; do log "identidad: $l"; done
+        fallar identidad_fallo 14
+    fi
+fi
+
+# --- 7. Cierre y veredicto --------------------------------------------------
+# Se comprueba lo que quedo EN EL DISCO antes de desmontar y decir OK: nada de
+# exito a ciegas. Tres cosas que un instalado tiene que tener si o si:
+#   - fstab con la raiz
+#   - el usuario en /etc/passwd
+#   - el gestor de arranque en /boot
+[ -s "$MNT/etc/fstab" ] || fallar sin_fstab 15
+grep -q "^$USUARIO:" "$MNT/etc/passwd" || fallar sin_usuario 15
+[ -f "$MNT/boot/grub/grub.cfg" ] || fallar sin_grub_cfg 15
+
+sync
+umount -R "$MNT" >/dev/null 2>&1 || umount -l "$MNT" >/dev/null 2>&1 || true
+echo "INSTALADO=OK disco=$DISCO usuario=$USUARIO efi=$EFI paquetes=${#PKGS[@]}"
+exit 0

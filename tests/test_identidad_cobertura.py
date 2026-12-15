@@ -30,6 +30,9 @@ SOLO_LIVE = {
     # del esquema viejo (root con autologin). El del usuario ya va por
     # etc/skel/.config, que SI se copia.
     "root/.config/autostart/orion-wallpaper.desktop": "autostart de root del live",
+    # Instalador desatendido: solo tiene sentido corriendo desde el live (es
+    # quien INSTALA el disco). En el sistema instalado no hay nada que instalar.
+    "usr/local/bin/orion-instalar-auto": "instalador desatendido: solo existe en el live",
 }
 
 

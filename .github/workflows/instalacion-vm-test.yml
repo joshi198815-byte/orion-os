@@ -1,0 +1,114 @@
+name: Instalacion a disco real (KVM: BIOS + UEFI)
+
+# FASE 3: el CI ya prueba que el LIVE llega al escritorio; esto prueba que
+# ORION se instala EN UN DISCO y que ESE disco arranca solo hasta Plasma.
+#
+# Se dispara a mano (workflow_dispatch): son ~25 min de pacstrap + arranque y
+# no puede correr en cada push. Se puede pedir solo BIOS o los dos firmwares.
+#
+# Contrato: cada job tiene que imprimir `INSTALACION=OK firmware=bios|uefi`.
+# Solo lo emite tools/ci/verificar-instalacion.py despues de:
+#   - leer `INSTALADO=OK` del instalador (fase A, por consola serie), y
+#   - medir la captura del escritorio del DISCO instalado (fase B, medir-captura.py).
+
+on:
+  workflow_dispatch:
+    inputs:
+      firmware:
+        description: "Firmware a probar: ambos | bios | uefi"
+        required: false
+        default: "ambos"
+
+concurrency:
+  group: instalacion-vm-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  instalacion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        firmware: ${{ (github.event.inputs.firmware == 'bios') && fromJSON('["bios"]') || (github.event.inputs.firmware == 'uefi') && fromJSON('["uefi"]') || fromJSON('["bios","uefi"]') }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Herramientas (QEMU + KVM + OVMF + bsdtar)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-x86 qemu-utils ovmf libarchive-tools xorriso
+          for b in qemu-system-x86_64 qemu-img bsdtar; do
+            command -v $b || { echo "FALTA_TOOL=$b"; exit 1; }
+          done
+          sudo chmod 666 /dev/kvm 2>/dev/null || true
+          if [ -w /dev/kvm ]; then echo "KVM_ESCRIBIBLE=si"; else echo "KVM_ESCRIBIBLE=no"; fi
+
+      - name: Clave de la ISO (hash del perfil + tools/ci)
+        id: clave-iso
+        run: |
+          H=$(find orion-profile tools/ci/construir-iso.sh -type f -print0 \
+              | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -c1-40)
+          echo "clave=$H" >> "$GITHUB_OUTPUT"
+          echo "CLAVE_ISO=$H"
+
+      - name: Cache de la ISO (reusa la del workflow de escritorio)
+        id: cache-iso
+        continue-on-error: true
+        uses: actions/cache@v4
+        with:
+          path: out
+          key: iso-${{ steps.clave-iso.outputs.clave }}
+
+      - name: Cache de paquetes pacman
+        if: steps.cache-iso.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache@v4
+        with:
+          path: .paccache
+          key: paccache-${{ hashFiles('orion-profile/packages.x86_64', 'orion-profile/pacman.conf') }}
+          restore-keys: paccache-
+
+      - name: Tests de contrato
+        run: |
+          set -o pipefail
+          python3 -m unittest discover -s tests -t . 2>&1 | tee tests.log | tail -20
+
+      - name: Construir la ISO (solo si no hay cache)
+        if: steps.cache-iso.outputs.cache-hit != 'true'
+        run: |
+          set -o pipefail
+          mkdir -p out .paccache
+          docker run --rm --privileged \
+            -v "$PWD":/work -w /work \
+            -v "$PWD/.paccache":/var/cache/pacman/pkg \
+            -e REPO=/work -e WORK=/tmp/orion-build -e OUT=/work/out \
+            archlinux:latest \
+            bash -c 'pacman -Sy --noconfirm --needed archiso >/dev/null && bash /work/tools/ci/construir-iso.sh' \
+            | tee build.log
+          grep -q '^ISO=OK' build.log || { echo "ISO=FAIL"; exit 1; }
+
+      - name: Instalar en disco y arrancar el disco (${{ matrix.firmware }})
+        env:
+          ORION_FIRMWARE: ${{ matrix.firmware }}
+          INSTALACION_TIMEOUT_S: "2700"
+          INTENTOS: "30"
+          ESPERA: "15"
+        run: |
+          set -o pipefail
+          ISO=$(ls -t out/*.iso | head -1)
+          echo "ISO=$ISO bytes=$(stat -c %s "$ISO")"
+          python3 tools/ci/verificar-instalacion.py "$ISO" disco.qcow2 \
+            "./evidencia-instalacion-${{ matrix.firmware }}" | tee instalar.log
+          grep -q '^INSTALACION=OK' instalar.log || { echo "INSTALACION_${{ matrix.firmware }}=FAIL"; exit 1; }
+
+      - name: Evidencia
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidencia-instalacion-${{ matrix.firmware }}
+          path: |
+            evidencia-instalacion-${{ matrix.firmware }}/*.png
+            evidencia-instalacion-${{ matrix.firmware }}/*.log
+            instalar.log
+          if-no-files-found: warn
