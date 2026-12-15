@@ -138,3 +138,8 @@ vlc
 # piper. espeak-ng (que si esta) habla solo, pero el camino de piper sin aplay
 # se descartaba en silencio. Es repo oficial, no AUR.
 alsa-utils
+
+# kde-cli-tools: provee \kdialog\ (orion-bienvenida y orion-energia) y
+# \kioclient6\. No es dependencia de plasma-desktop: lo comprobo la sonda del
+# CI (run 49574584787: CHK_FAIL=kdialog, 21 de 22 chequeos OK).
+kde-cli-tools
