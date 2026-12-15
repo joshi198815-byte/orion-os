@@ -139,7 +139,11 @@ vlc
 # se descartaba en silencio. Es repo oficial, no AUR.
 alsa-utils
 
-# kde-cli-tools: provee \kdialog\ (orion-bienvenida y orion-energia) y
-# \kioclient6\. No es dependencia de plasma-desktop: lo comprobo la sonda del
-# CI (run 49574584787: CHK_FAIL=kdialog, 21 de 22 chequeos OK).
+# kde-cli-tools: provee kdialog, que usan orion-bienvenida y orion-energia.
+# OJO: en Arch actual kdialog salio de kde-cli-tools y es paquete PROPIO
+# (kdialog 26.12.0, repo extra). Medido: con solo kde-cli-tools la sonda del
+# guest seguia en CHK_FAIL=kdialog (run 49576315393). Se piden los dos.
+# (Se limpian los backticks del comentario anterior: git/utf-8 no los lleva bien
+# en el .txt.)
 kde-cli-tools
+kdialog

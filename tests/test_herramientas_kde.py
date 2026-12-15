@@ -30,7 +30,10 @@ BIN = AIROOT / "usr" / "local" / "bin"
 
 # Paquete que DEBE estar escrito en packages.x86_64 (no viene por transitividad).
 EXPLICITOS = {
-    "kdialog": "kde-cli-tools",          # el hueco real del run 49574584787
+    # En Arch actual kdialog es paquete PROPIO (kdialog 26.12.0, extra): salio
+    # de kde-cli-tools. Medido: con solo kde-cli-tools la sonda del guest seguia
+    # en CHK_FAIL=kdialog (run 49576315393).
+    "kdialog": "kdialog",
 }
 
 # Paquete que llega por la base; lo valida la sonda dentro del guest.
@@ -73,9 +76,16 @@ class HerramientasKdeTest(unittest.TestCase):
         self.textos = list(self.scripts.values())
 
     def test_kdialog_tiene_su_paquete_explicito(self):
-        """kde-cli-tools NO es dependencia de plasma-desktop: es el hueco real."""
+        """En Arch actual kdialog es un paquete PROPIO (kdialog 26.12.0).
+
+        Medido: run 49574584787 -> CHK_FAIL=kdialog sin el paquete;
+        run 49576315393 -> seguia fallando con SOLO kde-cli-tools (kdialog salio
+        de ese paquete; kde-cli-tools trae kioclient6/kdesu).
+        """
+        self.assertIn("kdialog", self.paq,
+                      "falta el paquete kdialog: la bienvenida y Apagar/Reiniciar no abren")
         self.assertIn("kde-cli-tools", self.paq,
-                      "falta kde-cli-tools: kdialog no existe y la bienvenida/Apagar no abren")
+                      "kde-cli-tools se mantiene (kioclient6/kdesu)")
         self.assertIn("kdialog", self.scripts.get("orion-bienvenida", ""))
         self.assertIn("kdialog", self.scripts.get("orion-energia", ""))
 
