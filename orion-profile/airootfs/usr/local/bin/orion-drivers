@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# Detecta la GPU e instala los drivers correctos (FASE 5, paridad con
+# `moonos-drivers`).
+#
+# Por que existe: ORION traia solo `linux-firmware` y los drivers libres. En
+# una NVIDIA la sesion no arranca o anda a 1 FPS y no habia forma de arreglarlo
+# desde el sistema. Este script MIRA la GPU real (lspci) y decide; no adivina.
+#
+# Uso:
+#   orion-drivers --detectar   : solo informa (no toca nada, no pide root)
+#   orion-drivers --instalar   : instala en ESTE sistema (no en el live)
+#
+# Contrato de salida (se lee, no se asume):
+#   DRIVERS=OK gpu=<nvidia|amd|intel|virtual|desconocida> paquetes=<lista|ninguno>
+#   DRIVERS=FAIL motivo=<cual>
+# exit 0 solo si el veredicto es OK.
+set -uo pipefail
+
+MODO="${1:---detectar}"
+
+# En el live NO se instalan drivers de video: se instalan en el disco.
+es_live() {
+    [ -d /run/archiso ] || grep -q archisobasedir /proc/cmdline 2>/dev/null
+}
+
+detectar() {
+    command -v lspci >/dev/null 2>&1 || { echo "desconocida"; return 0; }
+    local vga
+    vga=$(lspci -nn 2>/dev/null | grep -Ei 'vga|3d|display' || true)
+    [ -n "$vga" ] || { echo "desconocida"; return 0; }
+    if printf '%s' "$vga" | grep -qi 'nvidia'; then
+        echo "nvidia"
+    elif printf '%s' "$vga" | grep -qiE 'amd|ati|radeon'; then
+        echo "amd"
+    elif printf '%s' "$vga" | grep -qi 'intel'; then
+        echo "intel"
+    elif printf '%s' "$vga" | grep -qiE 'virtio|qxl|bochs|vmware|virtualbox'; then
+        echo "virtual"
+    else
+        echo "desconocida"
+    fi
+}
+
+paquetes_para() {
+    case "$1" in
+        nvidia) echo "nvidia-open-dkms nvidia-utils lib32-nvidia-utils nvidia-settings dkms linux-headers" ;;
+        amd)    echo "vulkan-radeon lib32-vulkan-radeon mesa-utils vulkan-tools" ;;
+        intel)  echo "vulkan-intel lib32-vulkan-intel intel-media-driver mesa-utils vulkan-tools" ;;
+        *)      echo "" ;;
+    esac
+}
+
+GPU="$(detectar)"
+
+case "$MODO" in
+    --detectar|-d)
+        PKGS="$(paquetes_para "$GPU")"
+        echo "DRIVERS=OK gpu=$GPU paquetes=${PKGS:-ninguno} modo=detectar"
+        exit 0
+        ;;
+    --instalar|-i)
+        if es_live; then
+            echo "DRIVERS=FAIL motivo=es_live (los drivers se instalan en el sistema instalado)"
+            exit 2
+        fi
+        [ "$GPU" != "desconocida" ] || { echo "DRIVERS=FAIL motivo=sin_gpu_detectada"; exit 3; }
+        PKGS="$(paquetes_para "$GPU")"
+        if [ -z "$PKGS" ]; then
+            echo "DRIVERS=OK gpu=$GPU paquetes=ninguno"
+            exit 0
+        fi
+        command -v pacman >/dev/null 2>&1 || { echo "DRIVERS=FAIL motivo=no_es_arch"; exit 4; }
+        # shellcheck disable=SC2086
+        if [ "$(id -u)" = "0" ]; then
+            LOG=$(pacman -S --noconfirm --needed $PKGS 2>&1) || {
+                printf '%s\n' "$LOG" | tail -5; echo "DRIVERS=FAIL motivo=pacman"; exit 5; }
+        else
+            LOG=$(sudo pacman -S --noconfirm --needed $PKGS 2>&1) || {
+                printf '%s\n' "$LOG" | tail -5; echo "DRIVERS=FAIL motivo=pacman"; exit 5; }
+        fi
+        # Se comprueba lo instalado, no lo pedido.
+        FALTA=""
+        for p in $PKGS; do
+            pacman -Q "$p" >/dev/null 2>&1 || FALTA="$FALTA $p"
+        done
+        if [ -n "$FALTA" ]; then
+            echo "DRIVERS=FAIL motivo=no_quedo_instalado:$FALTA"
+            exit 6
+        fi
+        echo "DRIVERS=OK gpu=$GPU paquetes=$PKGS"
+        exit 0
+        ;;
+    -h|--help)
+        sed -n '2,20p' "$0"; exit 0 ;;
+    *)
+        echo "DRIVERS=FAIL motivo=modo_desconocido=$MODO"; exit 7 ;;
+esac

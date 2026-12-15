@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Cortafuegos de ORION OS (FASE 5, paridad con `moonos-firewall`).
+#
+# Por que existe: `ufw` quedo en la lista de paquetes pero apagado: un
+# cortafuegos instalado y deshabilitado no protege nada (misma leccion que
+# kwinrc: instalado != activo).
+#
+# Uso:
+#   orion-firewall --estado    : informa si esta activo y sus reglas
+#   orion-firewall --activar   : lo enciende (deny entrante, allow saliente)
+#
+# Contrato de salida:
+#   FIREWALL=OK activo=si|no perfil=<basico> reglas=<n>
+#   FIREWALL=FAIL motivo=<cual>
+set -uo pipefail
+
+MODO="${1:---estado}"
+
+command -v ufw >/dev/null 2>&1 || { echo "FIREWALL=FAIL motivo=sin_ufw"; exit 2; }
+
+estado_activo() {
+    # `ufw status` en ingles: "Status: active" / "Status: inactive"
+    local st
+    st=$(ufw status 2>/dev/null | head -1 || true)
+    case "$st" in
+        *active*) if printf '%s' "$st" | grep -qi inactive; then echo no; else echo si; fi ;;
+        *) echo no ;;
+    esac
+}
+
+reglas() {
+    ufw status numbered 2>/dev/null | grep -c '^\[' || true
+}
+
+case "$MODO" in
+    --estado|-e)
+        echo "FIREWALL=OK activo=$(estado_activo) perfil=basico reglas=$(reglas)"
+        exit 0
+        ;;
+    --activar|-a)
+        if [ "$(id -u)" != "0" ]; then
+            command -v sudo >/dev/null 2>&1 || { echo "FIREWALL=FAIL motivo=necesita_root"; exit 3; }
+            RUN="sudo"
+        else
+            RUN=""
+        fi
+        $RUN ufw default deny incoming >/dev/null 2>&1 || { echo "FIREWALL=FAIL motivo=default_deny"; exit 4; }
+        $RUN ufw default allow outgoing >/dev/null 2>&1 || { echo "FIREWALL=FAIL motivo=default_allow"; exit 4; }
+        $RUN ufw --force enable >/dev/null 2>&1 || { echo "FIREWALL=FAIL motivo=enable"; exit 5; }
+        $RUN systemctl enable ufw >/dev/null 2>&1 || true
+        ACT="$(estado_activo)"
+        [ "$ACT" = "si" ] || { echo "FIREWALL=FAIL motivo=no_quedo_activo"; exit 6; }
+        echo "FIREWALL=OK activo=$ACT perfil=basico reglas=$(reglas)"
+        exit 0
+        ;;
+    -h|--help)
+        sed -n '2,18p' "$0"; exit 0 ;;
+    *)
+        echo "FIREWALL=FAIL motivo=modo_desconocido=$MODO"; exit 7 ;;
+esac

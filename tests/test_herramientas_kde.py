@@ -46,6 +46,12 @@ TRANSITIVOS = {
     "timedatectl": ("systemd", "base"),
     "systemctl": ("systemd", "base"),
     "sudo": ("sudo", "explicito"),
+    # FASE 5: binarios del sistema usados por orion-drivers / -firewall /
+    # -copias / -actualizar. Todos vienen por paquetes explicitos de la lista.
+    "lspci": ("pciutils", "explicito"),
+    "pacman": ("pacman", "base"),
+    "snapper": ("snapper", "explicito"),
+    "ufw": ("ufw", "explicito"),
 }
 
 

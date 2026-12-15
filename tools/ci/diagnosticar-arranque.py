@@ -95,6 +95,10 @@ ORDENES_SONDA = [
     # Voz offline (FASE 2): se chequean los archivos que el asistente usa de verdad.
     "([ -f /usr/lib/orion-voz/python/vosk/libvosk.so ] && [ -f /usr/share/orion/voz/modelo/am/final.mdl ] && [ -x /usr/lib/orion-voz/piper/piper ] && ls /usr/share/orion/voz/voces/*.onnx >/dev/null 2>&1) && echo CHK_ok=voz || echo CHK_FAIL=voz",
     "python3 -c 'import vosk' >/dev/null 2>&1 && echo CHK_ok=vosk_import || echo CHK_FAIL=vosk_import",
+    # Paridad de sistema (FASE 5): snapshots, drivers y herramientas.
+    "pacman -Q snapper snap-pac grub-btrfs dkms linux-headers >/dev/null 2>&1 && echo CHK_ok=snapshots || echo CHK_FAIL=snapshots",
+    "pacman -Q nvidia-open-dkms nvidia-utils nvidia-settings vulkan-tools btop mesa-utils >/dev/null 2>&1 && echo CHK_ok=drivers_herramientas || echo CHK_FAIL=drivers_herramientas",
+    "[ -x /usr/local/bin/orion-drivers ] && [ -x /usr/local/bin/orion-firewall ] && [ -x /usr/local/bin/orion-copias ] && echo CHK_ok=binarios_sistema || echo CHK_FAIL=binarios_sistema",
     "echo SONDA_FIN",
 ]
 

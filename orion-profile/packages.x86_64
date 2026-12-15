@@ -220,6 +220,28 @@ ffmpeg
 haruna
 poppler
 
+# --- Paridad de sistema con MoonOS (FASE 5) --------------------------------
+# snapshots: snapper + snap-pac (snapshot automatico antes/despues de cada
+# pacman) + grub-btrfs (entradas de snapshot en el menu de grub). Es la red de
+# seguridad que MoonOS trae y que ORION no tenia: hoy un update roto se arregla
+# a mano.
+# drivers: dkms + linux-headers para compilar nvidia-open en el instalado
+# (`orion-drivers` decide segun la GPU; en el live no se instala nvidia).
+# herramientas: mesa-utils/vulkan-tools para diagnosticar video, btop, util-linux.
+snapper
+snap-pac
+grub-btrfs
+dkms
+linux-headers
+nvidia-open-dkms
+nvidia-utils
+lib32-nvidia-utils
+nvidia-settings
+mesa-utils
+vulkan-tools
+btop
+util-linux
+
 # --- Dependencias del paquete python `vosk` (voz offline, FASE 2) ----------
 # El __init__.py de vosk importa requests/tqdm/srt y vosk_cffi usa cffi:
 # sin estos cuatro, `import vosk` falla y el asistente queda en texto.

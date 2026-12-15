@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# Copias de seguridad del sistema con snapper (FASE 5, paridad con
+# `moonos-copias`).
+#
+# Por que existe: snapper/snap-pac/grub-btrfs quedaron instalados pero sin
+# configuracion no hacen nada: sin un config de snapper no hay snapshot previo
+# a `pacman -Syu`, y un update roto deja el sistema sin vuelta atras.
+#
+# Uso:
+#   orion-copias --preparar   : crea/verifica el config de snapper y el timeline
+#   orion-copias --crear [desc] : crea un snapshot ahora
+#   orion-copias --listar     : lista los snapshots
+#
+# Contrato de salida:
+#   COPIAS=OK config=<nombre> snapshots=<n>
+#   COPIAS=FAIL motivo=<cual>
+set -uo pipefail
+
+MODO="${1:---listar}"
+CONF="${ORION_SNAPPER_CONFIG:-root}"
+
+command -v snapper >/dev/null 2>&1 || { echo "COPIAS=FAIL motivo=sin_snapper"; exit 2; }
+
+raiz_btrfs() {
+    # snapper sólo funciona si la raiz es btrfs (subvolumen con .snapshots).
+    local fs
+    fs=$(findmnt -no FSTYPE / 2>/dev/null || echo desconocido)
+    [ "$fs" = "btrfs" ]
+}
+
+contar() {
+    snapper -c "$CONF" list --csv 2>/dev/null | tail -n +2 | grep -c . || true
+}
+
+case "$MODO" in
+    --preparar|-p)
+        if ! raiz_btrfs; then
+            echo "COPIAS=FAIL motivo=raiz_no_es_btrfs"
+            exit 3
+        fi
+        if [ "$(id -u)" != "0" ]; then
+            command -v sudo >/dev/null 2>&1 || { echo "COPIAS=FAIL motivo=necesita_root"; exit 4; }
+            RUN="sudo"
+        else
+            RUN=""
+        fi
+        if ! $RUN snapper -c "$CONF" get-config >/dev/null 2>&1; then
+            $RUN snapper -c "$CONF" create-config / >/dev/null 2>&1 \
+                || { echo "COPIAS=FAIL motivo=create_config"; exit 5; }
+        fi
+        $RUN systemctl enable snapper-timeline.timer >/dev/null 2>&1 || true
+        $RUN systemctl enable snapper-cleanup.timer >/dev/null 2>&1 || true
+        $RUN systemctl enable grub-btrfsd >/dev/null 2>&1 || true
+        if ! $RUN snapper -c "$CONF" get-config >/dev/null 2>&1; then
+            echo "COPIAS=FAIL motivo=config_no_quedo"
+            exit 6
+        fi
+        echo "COPIAS=OK config=$CONF snapshots=$(contar)"
+        exit 0
+        ;;
+    --crear|-c)
+        DESC="${2:-manual}"
+        if [ "$(id -u)" != "0" ]; then
+            command -v sudo >/dev/null 2>&1 || { echo "COPIAS=FAIL motivo=necesita_root"; exit 4; }
+            RUN="sudo"
+        else
+            RUN=""
+        fi
+        $RUN snapper -c "$CONF" create -d "$DESC" -c number >/dev/null 2>&1 \
+            || { echo "COPIAS=FAIL motivo=create"; exit 5; }
+        echo "COPIAS=OK config=$CONF snapshots=$(contar)"
+        exit 0
+        ;;
+    --listar|-l)
+        snapper -c "$CONF" list 2>/dev/null || { echo "COPIAS=FAIL motivo=listar"; exit 5; }
+        echo "COPIAS=OK config=$CONF snapshots=$(contar)"
+        exit 0
+        ;;
+    -h|--help)
+        sed -n '2,18p' "$0"; exit 0 ;;
+    *)
+        echo "COPIAS=FAIL motivo=modo_desconocido=$MODO"; exit 7 ;;
+esac
