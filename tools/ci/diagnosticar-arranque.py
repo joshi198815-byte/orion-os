@@ -51,6 +51,25 @@ ORDENES_GUEST = [
     "fuser -v /dev/dri/card0 2>&1 | tail -3",
 ]
 
+# --- Sonda de identidad: se corre DENTRO del live (ORION_SONDA=1) ---------
+# Cada chequeo imprime CHK_ok=<nombre> o CHK_FAIL=<nombre>; el veredicto sale
+# de contar los CHK_FAIL. Es lo que cierra el circulo entre "los tests del
+# repo" y "lo que realmente trae la ISO construida".
+ORDENES_SONDA = [
+    "grep -q '^NAME=\"ORION OS\"' /etc/os-release && echo CHK_ok=osrelease || echo CHK_FAIL=osrelease",
+    "grep -q '^ID=orion' /etc/os-release && echo CHK_ok=osid || echo CHK_FAIL=osid",
+    "[ -x /usr/local/bin/orion-instalar ] && echo CHK_ok=instalar || echo CHK_FAIL=instalar",
+    "[ -x /usr/local/bin/orion-bienvenida ] && echo CHK_ok=bienvenida || echo CHK_FAIL=bienvenida",
+    "[ -x /usr/local/bin/orion-identidad ] && echo CHK_ok=identidad || echo CHK_FAIL=identidad",
+    "[ -x /usr/local/bin/orion-escritorio ] && echo CHK_ok=escritorio || echo CHK_FAIL=escritorio",
+    "grep -q latam /etc/X11/xorg.conf.d/00-keyboard.conf && echo CHK_ok=teclado || echo CHK_FAIL=teclado",
+    "grep -q 'LayoutList=latam' /etc/skel/.config/kxkbrc && echo CHK_ok=kxkbrc || echo CHK_FAIL=kxkbrc",
+    "ls /usr/share/plasma/plasmoids/ 2>/dev/null | grep -c '^org.orion' | grep -qE '^[3-9]' && echo CHK_ok=plasmoids || echo CHK_FAIL=plasmoids",
+    "ls /home/orion/Desktop/instalar-orion.desktop >/dev/null 2>&1 && echo CHK_ok=icono_instalar || echo CHK_FAIL=icono_instalar",
+    "timedatectl show -p Timezone --value 2>/dev/null | grep -q 'America/Argentina' && echo CHK_ok=zona || echo CHK_FAIL=zona",
+    "echo SONDA_FIN",
+]
+
 ANSI = re.compile(r"\x1b\[[0-9;?]*[a-zA-Z]|\x1b\][^\x07]*\x07|\x1b[()][A-Z0-9]")
 
 
@@ -122,8 +141,13 @@ class Consola:
         time.sleep(0.4)
 
 
-def guion(consola):
-    """Entra por la consola serie y trae el journal."""
+def guion(consola, ordenes=None):
+    """Entra por la consola serie y trae el journal (o la sonda).
+
+    ordenes: lista a ejecutar; por defecto ORDENES_GUEST.
+    """
+    if ordenes is None:
+        ordenes = ORDENES_GUEST
     if not consola.esperar("login:", 150):
         print("DIAG_CONSOLA=sin_prompt_login")
         return
@@ -139,7 +163,7 @@ def guion(consola):
         return
     print("DIAG_CONSOLA=shell_root")
     consola.buf = ""
-    for i, orden in enumerate(ORDENES_GUEST, 1):
+    for i, orden in enumerate(ordenes, 1):
         marca = "__FIN_%d__" % i
         consola.enviar("%s ; echo %s" % (orden, marca))
         if not consola.esperar(marca, 60):
@@ -160,7 +184,9 @@ def main():
         print("DIAG=FAIL motivo=falta_iso")
         return 2
     iso = sys.argv[1]
-    outdir = Path(sys.argv[2] if len(sys.argv) > 2 else "./diagnostico")
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    sonda = "--sonda" in sys.argv or os.environ.get("ORION_SONDA") == "1"
+    outdir = Path(args[1] if len(args) > 1 else "./diagnostico")
     outdir.mkdir(parents=True, exist_ok=True)
     espera = int(os.environ.get("DIAG_ESPERA", "20"))
 
@@ -203,7 +229,7 @@ def main():
             print("DIAG_QEMU=salio_rc%s" % qemu.returncode)
         try:
             consola = Consola(ser_sock)
-            guion(consola)
+            guion(consola, ORDENES_SONDA if sonda else ORDENES_GUEST)
             consola.leer(2)
             (outdir / "consola.log").write_text(consola.buf, encoding="utf-8",
                                                 errors="replace")
@@ -241,6 +267,21 @@ def main():
         print("VEREDICTO_ARRANQUE=sesion_iniciada")
     else:
         print("VEREDICTO_ARRANQUE=incompleto")
+    if sonda:
+        oks = consola_txt.count("CHK_ok=")
+        fallos = [l.split("CHK_FAIL=", 1)[1].strip()
+                  for l in consola_txt.splitlines() if "CHK_FAIL=" in l]
+        print("SONDA_OK=%d" % oks)
+        for f in fallos:
+            print("SONDA_FALLA=%s" % f)
+        if "SONDA_FIN" not in consola_txt:
+            print("SONDA_IDENTIDAD=FAIL motivo=sonda_no_termino")
+        elif fallos:
+            print("SONDA_IDENTIDAD=FAIL motivo=%s" % ",".join(sorted(set(fallos))))
+        elif oks >= 9:
+            print("SONDA_IDENTIDAD=OK checks=%d" % oks)
+        else:
+            print("SONDA_IDENTIDAD=FAIL motivo=pocos_checks (%d)" % oks)
     return 0
 
 

@@ -130,6 +130,18 @@ jobs:
           grep -q '^ISO=OK' build.log || { echo "ISO=FAIL"; exit 1; }
           ls -l out/
 
+      - name: Sonda de identidad dentro del live (consola serie)
+        # Comprueba EN EL GUEST lo que los tests solo pueden ver en el repo:
+        # os-release propio, binarios orion-*, teclado latam, 3+ plasmoids
+        # org.orion, icono de instalar en el escritorio y zona horaria.
+        # Mismo camino probado que el diagnostico: consola serie (SSH no entra).
+        env:
+          DIAG_ESPERA: '8'
+        run: |
+          ISO=$(ls -t out/*.iso | head -1)
+          python3 tools/ci/diagnosticar-arranque.py --sonda "$ISO" ./sonda | tee sonda.log
+          grep -q '^SONDA_IDENTIDAD=OK' sonda.log || { echo "SONDA_IDENTIDAD=FAIL"; exit 1; }
+
       - name: Arrancar la ISO y medir el escritorio
         env:
           INTENTOS: '20'
@@ -207,6 +219,7 @@ jobs:
             diagnostico/qemu-diag.log
             diagnostico/frame-diag.ppm
             verificar.log
+            sonda.log
             diagnostico.log
             build.log
           if-no-files-found: warn
