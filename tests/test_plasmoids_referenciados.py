@@ -26,6 +26,7 @@ APPSRC_SKEL = AIROOT / "etc" / "skel" / ".config" / "plasma-org.kde.plasma.deskt
 APPSRC_ROOT = AIROOT / "root" / ".config" / "plasma-org.kde.plasma.desktop-appletsrc"
 ESCRITORIO = AIROOT / "usr" / "local" / "bin" / "orion-escritorio"
 LIVE_SETUP = AIROOT / "usr" / "local" / "bin" / "orion-live-setup"
+LAYOUT_JS = AIROOT / "usr" / "share" / "orion" / "escritorio" / "layout.js"
 
 
 def leer(path: Path) -> str:
@@ -70,16 +71,23 @@ class PlasmoidsReferenciadosTest(unittest.TestCase):
         faltan = sorted(referenciados(leer(APPSRC_ROOT)) - self.instalados)
         self.assertEqual(faltan, [], f"appletsrc (root) nombra plasmoids que no estan: {faltan}")
 
-    def test_el_script_del_escritorio_solo_agrega_plasmoids_instalados(self):
-        """orion-escritorio hace addWidget('...'): el id tiene que existir."""
-        texto = leer(ESCRITORIO)
-        ids = [i for i in re.findall(r'addWidget\(\s*"([\w.\-]+)"', texto)]
-        ids += re.findall(r'widgets\(\s*"([\w.\-]+)"', texto)
-        self.assertTrue(ids, "orion-escritorio no agrega ningun widget")
-        for i in set(ids):
-            if i.startswith("org.orion."):
-                self.assertIn(i, self.instalados,
-                              f"orion-escritorio usa {i}, que no esta en la imagen")
+    def test_el_layout_solo_agrega_plasmoids_instalados(self):
+        """El layout del escritorio (layout.js) agrega widgets por id.
+
+        El JS ya no vive dentro de orion-escritorio: esta en
+        usr/share/orion/escritorio/layout.js. Los `org.orion.*` que use tienen
+        que existir en la imagen; los `org.kde.plasma.*` los provee
+        plasma-workspace/desktop y ademas el script los comprueba con
+        `knownWidgetTypes` antes de agregarlos.
+        """
+        js = leer(LAYOUT_JS)
+        ids = set(re.findall(r"'([\w.\-]+)'", js))
+        orion = {i for i in ids if i.startswith("org.orion.")}
+        self.assertTrue(orion, "el layout no usa ningun plasmoid de ORION")
+        for i in sorted(orion):
+            self.assertIn(i, self.instalados,
+                          f"el layout usa {i}, que no esta en la imagen")
+        self.assertIn("knownWidgetTypes", js)
 
     def test_cada_plasmoid_instalado_tiene_metadata_valido_y_qml(self):
         for carpeta in sorted(PLASMOIDS.glob("org.orion.*")):

@@ -1,29 +1,27 @@
 #!/bin/bash
-# Arma el escritorio de ORION sobre la sesion Plasma ya iniciada.
+# Arma el escritorio ORION sobre la sesion Plasma ya iniciada.
 #
-# Por que existe: el [Containments][1] (escritorio + tarjeta del asistente) que
-# se escribe en el appletsrc NO sobrevive a plasmashell. Medido en el guest
-# (run 49446937227, appletsrc real de /home/orion/.config):
-#   - Plasma BORRA el [Containments][1] y crea el suyo (plugin=org.kde.plasma.folder,
-#     solo wallpaper);
-#   - reescribe [ScreenMapping] con su propio formato (desktop:/x.desktop,0,<uuid>);
-#   - los paneles 10/20/30 SI sobreviven intactos.
-# Conclusion: el escritorio se arma con la API de scripting de PlasmaShell.
+# Misma via que MoonOS: el escritorio se CONSTRUYE POR SCRIPTING (evaluateScript
+# de PlasmaShell), no por appletsrc. MoonOS crea las barras desde cero porque
+# modificar las originales las dejaba invisibles.
 #
-# IDEMPOTENCIA (medido en el run 49449987213): `print()` de evaluateScript va al
-# journal y NO vuelve como respuesta por dbus, asi que el "resultado" del script
-# era vacio y el reintento volvia a ejecutar `addWidget`: aparecieron 4 copias
-# de la tarjeta. La fuente de verdad es el appletsrc del usuario: antes de
-# agregar se hace grep; el script JS solo AGREGA, el de posicionar es aparte.
+# Por que en ORION no alcanzaba el appletsrc (medido en el guest, runs
+# 49441135799 y 49446937227): Plasma DESCARTA el [Containments][1] del perfil,
+# crea su propio containment de escritorio, reescribe [ScreenMapping] y al
+# duplicarse los widgets dejaba la tarjeta del asistente 3 veces. Con
+# evaluateScript se borra todo y se crea lo justo una vez: idempotente.
+#
+# El layout esta en /usr/share/orion/escritorio/layout.js (texto testeable).
 set -u
 
 FONDO="/usr/share/orion/wallpapers/escritorio-futurista-orion-os-espacial.png"
+LAYOUT="/usr/share/orion/escritorio/layout.js"
 LOG="/tmp/orion-escritorio.log"
-CFG="$HOME/.config/plasma-org.kde.plasma.desktop-appletsrc"
 : > "$LOG"
 
 log() { echo "ORION_ESCRITORIO $*" >> "$LOG"; }
 
+# --- herramientas disponibles ---------------------------------------------
 TIENE_QDBUS6=0
 command -v qdbus6 >/dev/null 2>&1 && TIENE_QDBUS6=1
 TIENE_DBUSSEND=0
@@ -32,7 +30,7 @@ log "TOOLS qdbus6=$TIENE_QDBUS6 dbus-send=$TIENE_DBUSSEND"
 
 # --- esperar a que plasmashell tenga el bus listo -------------------------
 LISTO=0
-for _ in $(seq 1 30); do
+for _ in $(seq 1 40); do
     if [ "$TIENE_QDBUS6" = "1" ]; then
         qdbus6 org.kde.plasmashell >/dev/null 2>&1 && { LISTO=1; break; }
     elif [ "$TIENE_DBUSSEND" = "1" ]; then
@@ -42,6 +40,22 @@ for _ in $(seq 1 30); do
     sleep 2
 done
 [ "$LISTO" = "1" ] || { log "FAIL sin_dbus_plasmashell"; exit 0; }
+
+# --- 1. fondo espacial ----------------------------------------------------
+if [ -f "$FONDO" ] && command -v plasma-apply-wallpaperimage >/dev/null 2>&1; then
+    plasma-apply-wallpaperimage "$FONDO" >> "$LOG" 2>&1 \
+        && log "WALLPAPER=OK" || log "WALLPAPER=FAIL"
+fi
+
+# --- 2. escritorio por scripting -----------------------------------------
+if [ ! -f "$LAYOUT" ]; then
+    log "FAIL falta_layout $LAYOUT"
+    exit 1
+fi
+
+# El JS se aplana a UNA linea para pasarlo igual por qdbus6 y por dbus-send
+# (el archivo no lleva comentarios de linea // a proposito).
+JS="$(tr '\n' ' ' < "$LAYOUT")"
 
 evaluar() {  # evaluar <javascript>
     if [ "$TIENE_QDBUS6" = "1" ]; then
@@ -53,47 +67,21 @@ evaluar() {  # evaluar <javascript>
     fi
 }
 
-# --- 1. fondo espacial ----------------------------------------------------
-if [ -f "$FONDO" ] && command -v plasma-apply-wallpaperimage >/dev/null 2>&1; then
-    plasma-apply-wallpaperimage "$FONDO" >> "$LOG" 2>&1 \
-        && log "WALLPAPER=OK" || log "WALLPAPER=FAIL"
-fi
-
-# --- 2. tarjeta del asistente (agregar UNA vez) ---------------------------
-# La fuente de verdad es el appletsrc: si ya hay un plugin=org.orion.asistente,
-# no se agrega otro. Se da un margen (5 s) para que Plasma escriba el archivo.
-AGREGADO=0
-if grep -q 'plugin=org\.orion\.asistente' "$CFG" 2>/dev/null; then
-    log "ASISTENTE=ya_esta_en_cfg"
-    AGREGADO=1
-else
-    evaluar '
-var d = desktops()[0];
-if (d) { d.addWidget("org.orion.asistente", 980, 90); }' || true
+# Se aplica hasta dos veces: en un login lento, el primer evaluateScript puede
+# llegar antes de que el containment de escritorio exista. El layout es
+# idempotente (borra paneles y widgets y los recrea).
+OK=0
+for intento in 1 2 3; do
+    evaluar "$JS" || true
     sleep 3
-    if grep -q 'plugin=org\.orion\.asistente' "$CFG" 2>/dev/null; then
-        log "ASISTENTE=agregado"
-        AGREGADO=1
-    else
-        log "ASISTENTE=addWidget_no_persistio"
+    if grep -q 'ORION_LAYOUT=OK' "$LOG" 2>/dev/null; then
+        OK=1
+        log "LAYOUT=aplicado intento=$intento"
+        break
     fi
-fi
+    log "LAYOUT_reintento $intento"
+done
 
-# --- 3. posicionarlo a la derecha (repetible, NO agrega) ------------------
-if [ "$AGREGADO" = "1" ]; then
-    for _ in 1 2 3; do
-        evaluar '
-var d = desktops()[0];
-if (d) {
-    var w = d.widgets("org.orion.asistente");
-    if (w && w.length > 0) { w[0].geometry = Qt.rect(d.width - 290, 80, 260, 440); }
-}' || true
-        sleep 2
-    done
-    log "POSICION=intentada"
-fi
-
-# --- 4. constancia del estado final ---------------------------------------
-log "ASISTENTE_EN_CFG=$(grep -c 'plugin=org\.orion\.asistente' "$CFG" 2>/dev/null || echo 0)"
+log "LAYOUT_OK=$OK"
 log "FIN"
 exit 0

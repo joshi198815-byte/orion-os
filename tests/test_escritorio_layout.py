@@ -22,6 +22,7 @@ KWINRC = AIROOT / "etc" / "skel" / ".config" / "kwinrc"
 PLASMOIDS = AIROOT / "usr" / "share" / "plasma" / "plasmoids"
 WALLPAPERS = AIROOT / "usr" / "share" / "orion" / "wallpapers"
 LIVE_SETUP = AIROOT / "usr" / "local" / "bin" / "orion-live-setup"
+LAYOUT_JS = AIROOT / "usr" / "share" / "orion" / "escritorio" / "layout.js"
 SKEL_DESKTOP = AIROOT / "etc" / "skel" / "Desktop"
 
 
@@ -84,11 +85,20 @@ class EscritorioPorScriptingTest(unittest.TestCase):
                 self.assertNotEqual(plugin_de(self.texto, c, int(a)), "org.orion.asistente")
 
     def test_el_script_usa_la_api_de_scripting_de_plasma(self):
+        """El escritorio se arma por evaluateScript con el layout de un archivo.
+
+        Antes el JS vivia dentro de orion-escritorio; ahora esta en
+        usr/share/orion/escritorio/layout.js (texto testeable, y se aplana a una
+        linea para pasarlo por qdbus6 o dbus-send).
+        """
         self.assertTrue(self.SCRIPT.is_file(), "falta /usr/local/bin/orion-escritorio")
+        self.assertTrue(LAYOUT_JS.is_file(), "falta el layout.js del escritorio")
         texto = leer(self.SCRIPT)
         self.assertIn("org.kde.PlasmaShell.evaluateScript", texto)
-        self.assertIn("addWidget", texto)
-        self.assertIn("org.orion.asistente", texto)
+        self.assertIn("/usr/share/orion/escritorio/layout.js", texto)
+        js = leer(LAYOUT_JS)
+        self.assertIn("addWidget", js)
+        self.assertIn("org.orion.asistente", js)
 
     def test_el_script_fija_tambien_el_fondo(self):
         texto = leer(self.SCRIPT)
