@@ -136,13 +136,25 @@ def test_binarios_de_voz_en_file_permissions():
 
 def test_el_build_corta_si_piper_no_es_ejecutable():
     """La comprobacion del modo dentro del sfs tiene que ser un FAIL, no un aviso, y
-    tiene que tolerar el prefijo `squashfs-root/` que imprime `unsquashfs -ll`
-    (con el ancla `$` sin normalizar el run 49641168232 imprimio
-    SFS_PIPER_MODO=ausente aunque el archivo estaba)."""
+    tiene que leer la MISMA lista que el chequeo de contenido.
+
+    Dos corridas perdidas por esto: el ancla `$` sin normalizar dio
+    `SFS_PIPER_MODO=ausente` en 49641168232, y en 49646425874 se volvio a correr
+    `unsquashfs` despues de `rm -rf "$TMP_CHK"` (el sfs ya no existia), con lo que
+    el build se corto por un fallo falso teniendo el archivo con la x.
+    """
     txt = leer(REPO / "tools" / "ci" / "construir-iso.sh")
     assert "SFS_PIPER_MODO=" in txt
     assert "ISO=FAIL motivo=piper_sin_bit_x" in txt
-    assert "(^|/)usr/share/orion/voz/piper/piper$" in txt
+    assert "LISTA_CRUDA=" in txt
+    assert "sub(/^squashfs-root\\//" in txt
+    # el modo se calcula ANTES de borrar el directorio temporal
+    i_lista = txt.index("LISTA_CRUDA=")
+    i_rm = txt.index("rm -rf \"$TMP_CHK\"", i_lista)
+    assert i_lista < i_rm
+    # y no se vuelve a invocar unsquashfs despues del borrado
+    despues = txt[i_rm + len("rm -rf \"$TMP_CHK\""):]
+    assert "unsquashfs" not in despues
 
 
 def test_perfil_de_python_para_import_vosk():

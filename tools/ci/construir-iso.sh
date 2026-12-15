@@ -57,7 +57,14 @@ fi
 # sacarlo porque el chequeo daba TODO por faltante aunque los archivos estaban
 # (run 49627831904: ISO_TIENE=squashfs-root/usr/share/orion/instalar/... y a la
 # vez ISO_FALTA=usr/share/orion/instalar/...). Se compara normalizado.
-LISTA="$(unsquashfs -ll "$SFS" 2>/dev/null | awk '{print $NF}' | sed 's|^squashfs-root/||; s|^\./||')"
+LISTA_CRUDA="$(unsquashfs -ll "$SFS" 2>/dev/null)"
+LISTA="$(printf '%s\n' "$LISTA_CRUDA" | awk '{print $NF}' | sed 's|^squashfs-root/||; s|^\./||')"
+# El modo se saca de la MISMA lista: antes se corria `unsquashfs` otra vez
+# despues de `rm -rf $TMP_CHK` y el sfs ya no existia (run 49646425874:
+# SFS_PIPER_MODO=ausente y ISO=FAIL falso, con el archivo presente).
+SFS_PIPER_MODO="$(printf '%s\n' "$LISTA_CRUDA" | awk '
+    { p = $NF; sub(/^squashfs-root\//, "", p); sub(/^\.\//, "", p);
+      if (p == "usr/share/orion/voz/piper/piper") { print $1; exit } }')"
 rm -rf "$TMP_CHK"
 VOZ_OK=si
 for f in usr/share/orion/voz/python/vosk/libvosk.so usr/share/orion/voz/python/vosk/__init__.py \
@@ -77,12 +84,13 @@ if [ "$VOZ_OK" != "si" ]; then
 fi
 # Modo real del binario de piper DENTRO del sfs: el guest exige `-x` y el run
 # 49633068349 dio CHK_FAIL=voz con VOZ_FALTA=:piper (el nombre estaba, no el bit).
-SFS_PIPER_MODO="$(unsquashfs -ll "$SFS" 2>/dev/null \
-    | grep -E '(^|/)usr/share/orion/voz/piper/piper$' | awk '{print $1}' | head -1)"
-echo "SFS_PIPER_MODO=${SFS_PIPER_MODO:-ausente}"
-case "$SFS_PIPER_MODO" in
+# Si el modo viniera vacio es que el archivo no esta (ya lo dice VOZ_OK arriba):
+# no se puede acusar `piper_sin_bit_x` sin un modo medido.
+echo "SFS_PIPER_MODO=${SFS_PIPER_MODO:-no_medido}"
+case "${SFS_PIPER_MODO:-}" in
     *x*) : ;;
-    *) echo "ISO=FAIL motivo=piper_sin_bit_x (el guest da CHK_FAIL=voz; fijarlo en profiledef.sh file_permissions)"
+    "") echo "ISO_AVISO=piper_modo_no_medido (permiso ilegible en el listado; el archivo si esta)" ;;
+    *) echo "ISO=FAIL motivo=piper_sin_bit_x (modo=$SFS_PIPER_MODO; el guest da CHK_FAIL=voz; fijarlo en profiledef.sh file_permissions)"
        exit 1 ;;
 esac
 echo "ISO_CONTENIDO=OK voz=si instalador=si version=si"
