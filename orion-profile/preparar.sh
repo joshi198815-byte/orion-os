@@ -128,6 +128,19 @@ bash "$VOZ_SCRIPT" "$PERFIL/airootfs" || {
   echo "PREPARAR=FAIL voz salio $CODIGO_VOZ"
   exit 5
 }
+# Los binarios de voz tienen que quedar ejecutables en el perfil: el guest
+# exige `[ -x .../voz/piper/piper ]` (run 49633068349: CHK_FAIL=voz,
+# VOZ_FALTA=:piper; el archivo estaba y el bit no). Se reafirma aca, que es el
+# ultimo punto antes de que mkarchiso copie el airootfs.
+for bin_voz in "$PERFIL/airootfs/usr/share/orion/voz/piper/piper" \
+               "$PERFIL/airootfs/usr/share/orion/voz/piper/espeak-ng"; do
+  if [ -f "$bin_voz" ]; then
+    chmod 755 "$bin_voz"
+    echo "VOZ_BIN=OK $(basename "$bin_voz") modo=$(stat -c %a "$bin_voz")"
+  else
+    echo "VOZ_BIN=FALTA $bin_voz"
+  fi
+done
 
 # 6. Lista de paquetes del instalado (FASE 3): `orion-instalar --auto` instala
 #    con pacstrap EN EL LIVE, donde packages.x86_64 no existe. Se copia la
