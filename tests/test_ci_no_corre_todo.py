@@ -11,8 +11,6 @@ test o un medidor gastaba un build completo igual. Estos chequeos fijan el repar
 
 from pathlib import Path
 
-import pytest
-
 REPO = Path(__file__).resolve().parents[1]
 WF = REPO / ".github" / "workflows"
 ISO = WF / "iso-vm-test.yml"
@@ -24,7 +22,11 @@ def leer(p: Path) -> str:
 
 
 def datos(p: Path) -> dict:
-    yaml = pytest.importorskip("yaml")
+    # Sin import de pytest a nivel modulo: en el CI el paso de contrato corre con
+    # `unittest discover` y sin pytest instalado (run 49654327563: el loader
+    # exploto con ModuleNotFoundError y tumbo 489 tests que ya pasaban).
+    import yaml
+
     return yaml.safe_load(leer(p))
 
 
@@ -38,7 +40,8 @@ def paths_de_push(archivo: Path) -> list:
 def test_existe_el_workflow_rapido_con_pytest():
     assert RAPIDO.exists(), "falta .github/workflows/pruebas.yml"
     txt = leer(RAPIDO)
-    assert "unittest discover -s tests" in txt
+    assert "python3 -m pytest -q" in txt
+    assert "pip install --quiet pytest" in txt
     assert "workflow_dispatch" in txt
 
 

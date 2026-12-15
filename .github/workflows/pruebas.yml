@@ -39,10 +39,15 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Dependencias de test
+        # pytest ejecuta tambien los tests escritos como funciones; PyYAML evita
+        # que los contratos de los workflows se salteen por falta del modulo.
+        run: python3 -m pip install --quiet pytest pyyaml
+
       - name: Suite de contrato
         run: |
           set -o pipefail
-          python3 -m unittest discover -s tests -t . 2>&1 | tee tests.log | tail -30
+          python3 -m pytest -q 2>&1 | tee tests.log | tail -30
 
       - name: Resumen
         if: always()
