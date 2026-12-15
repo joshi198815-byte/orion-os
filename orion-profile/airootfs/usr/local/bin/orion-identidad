@@ -24,9 +24,14 @@ set -u
 DESTINO=""
 USUARIO=""
 FORZAR=0
+# Raiz de ORIGEN de la identidad. Por defecto "/" (el live).
+# --origen existe para las pruebas funcionales: apunta a un arbol
+# falso con los archivos de identidad y asi se ejercita el script
+# sin arrancar una VM.
+ORIGEN_RAIZ=""
 
 uso() {
-    echo "uso: orion-identidad --destino <raiz> [--usuario <nombre>] [--forzar]" >&2
+    echo "uso: orion-identidad --destino <raiz> [--usuario <nombre>] [--origen <raiz>] [--forzar]" >&2
     echo "IDENTIDAD=FAIL motivo=uso" >&2
     exit 2
 }
@@ -35,6 +40,7 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --destino) DESTINO="${2:-}"; shift 2 || uso ;;
         --usuario) USUARIO="${2:-}"; shift 2 || uso ;;
+        --origen) ORIGEN_RAIZ="${2:-}"; shift 2 || uso ;;
         --forzar) FORZAR=1; shift ;;
         -h|--help) uso ;;
         *) uso ;;
@@ -118,7 +124,8 @@ done
 COPIADAS=0
 FALTAN=0
 for ruta in "${IDENTIDAD[@]}"; do
-    ORIGEN="/$ruta"
+    # ORIGEN_RAIZ vacio => "/" (el live); con --origen, ese arbol.
+    ORIGEN="${ORIGEN_RAIZ%/}/$ruta"
     if [ ! -e "$ORIGEN" ]; then
         echo "AVISO no_esta_en_el_live $ruta"
         FALTAN=$((FALTAN + 1))
