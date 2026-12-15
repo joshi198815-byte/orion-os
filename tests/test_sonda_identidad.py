@@ -85,5 +85,20 @@ class SondaIdentidadTest(unittest.TestCase):
         self.assertIn("sonda.log", self.wf)
 
 
+    def test_el_veredicto_lee_la_consola_completa(self):
+        """El veredicto sale de consola.log: tiene que ser la sesion entera.
+
+        Medido en el run 49482362928: los 11 CHK_ok y SONDA_FIN se imprimieron,
+        pero el veredicto dio sonda_no_termino porque consola.log se escribia con
+        `consola.buf`, que guion() resetea despues de cada comando (quedaba solo
+        el tail). Ahora hay un acumulador que no se resetea y consola.log se
+        escribe con el.
+        """
+        self.assertIn("self.todo = \"\"", self.texto)
+        self.assertIn("self.todo += trozo", self.texto)
+        self.assertIn('write_text(consola.todo,', self.texto)
+        # el veredicto lee consola.log (escrito con todo), no solo buf
+        self.assertIn("consola.log", self.texto)
+
 if __name__ == "__main__":
     unittest.main()

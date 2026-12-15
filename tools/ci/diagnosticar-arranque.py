@@ -113,6 +113,11 @@ class Consola:
                     raise
                 time.sleep(1)
         self.buf = ""
+        # `buf` se resetea por comando (para leer el ultimo); `todo` acumula
+        # la sesion ENTERA. consola.log se escribe con `todo`: antes iba con
+        # buf y quedaba solo el tail -> sonda_no_termino con los CHK_ok ya
+        # impresos (run 49482362928).
+        self.todo = ""
 
     def leer(self, segundos):
         fin = time.time() + segundos
@@ -126,7 +131,9 @@ class Consola:
                 break
             if not datos:
                 break
-            self.buf += limpiar(datos.decode("utf-8", "replace"))
+            trozo = limpiar(datos.decode("utf-8", "replace"))
+            self.buf += trozo
+            self.todo += trozo
 
     def esperar(self, patron, segundos):
         fin = time.time() + segundos
@@ -235,7 +242,7 @@ def main():
             consola = Consola(ser_sock)
             guion(consola, ORDENES_SONDA if sonda else ORDENES_GUEST)
             consola.leer(2)
-            (outdir / "consola.log").write_text(consola.buf, encoding="utf-8",
+            (outdir / "consola.log").write_text(consola.todo, encoding="utf-8",
                                                 errors="replace")
         except Exception as exc:
             print("DIAG_CONSOLA=fallo %s" % exc)
