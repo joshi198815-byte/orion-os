@@ -186,6 +186,31 @@ def guion(consola, ordenes=None):
         consola.buf = ""
 
 
+
+def evaluar_sonda(consola_txt):
+    """Veredicto de la sonda a partir del texto de la consola serie.
+
+    Devuelve (veredicto, motivo, oks, fallos):
+      veredicto: "OK" | "FAIL"
+      motivo: el detalle que se imprime como SONDA_IDENTIDAD=FAIL motivo=...
+
+    Solo cuentan las lineas EXACTAS `CHK_ok=<n>` / `CHK_FAIL=<n>` y `SONDA_FIN`:
+    la consola ecos la linea de comando y esa linea trae `echo CHK_FAIL=...`
+    (medido en el run 49484331485: motivo=bienvenida,escritorio,... falsos).
+    """
+    lineas = [l.strip() for l in consola_txt.splitlines()]
+    oks = len([l for l in lineas if re.fullmatch(r"CHK_ok=\w+", l)])
+    fallos = [m.group(1) for l in lineas
+              for m in [re.fullmatch(r"CHK_FAIL=(\w+)", l)] if m]
+    if "SONDA_FIN" not in lineas:
+        return "FAIL", "sonda_no_termino", oks, fallos
+    if fallos:
+        return "FAIL", ",".join(sorted(set(fallos))), oks, fallos
+    if oks >= 9:
+        return "OK", "", oks, fallos
+    return "FAIL", "pocos_checks (%d)" % oks, oks, fallos
+
+
 def main():
     # Los flags (--sonda) van en cualquier posicion: la ruta del ISO es el primer
     # argumento que NO empieza con "--". Antes `sys.argv[1]` se comia el flag y
@@ -279,20 +304,14 @@ def main():
     else:
         print("VEREDICTO_ARRANQUE=incompleto")
     if sonda:
-        oks = consola_txt.count("CHK_ok=")
-        fallos = [l.split("CHK_FAIL=", 1)[1].strip()
-                  for l in consola_txt.splitlines() if "CHK_FAIL=" in l]
+        veredicto, motivo, oks, fallos = evaluar_sonda(consola_txt)
         print("SONDA_OK=%d" % oks)
         for f in fallos:
             print("SONDA_FALLA=%s" % f)
-        if "SONDA_FIN" not in consola_txt:
-            print("SONDA_IDENTIDAD=FAIL motivo=sonda_no_termino")
-        elif fallos:
-            print("SONDA_IDENTIDAD=FAIL motivo=%s" % ",".join(sorted(set(fallos))))
-        elif oks >= 9:
+        if veredicto == "OK":
             print("SONDA_IDENTIDAD=OK checks=%d" % oks)
         else:
-            print("SONDA_IDENTIDAD=FAIL motivo=pocos_checks (%d)" % oks)
+            print("SONDA_IDENTIDAD=FAIL motivo=%s" % motivo)
     return 0
 
 

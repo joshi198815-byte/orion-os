@@ -100,5 +100,80 @@ class SondaIdentidadTest(unittest.TestCase):
         # el veredicto lee consola.log (escrito con todo), no solo buf
         self.assertIn("consola.log", self.texto)
 
+def _evaluar_sonda():
+    """Carga evaluar_sonda() del script (el archivo tiene guiones: por path)."""
+    import importlib.util
+    import sys
+
+    spec = importlib.util.spec_from_file_location("orion_diag_mod", str(DIAG))
+    modulo = importlib.util.module_from_spec(spec)
+    anterior = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
+    try:
+        spec.loader.exec_module(modulo)
+    finally:
+        sys.dont_write_bytecode = anterior
+    return modulo.evaluar_sonda
+
+
+class EvaluarSondaTest(unittest.TestCase):
+    """El veredicto de la sonda, sin QEMU.
+
+    Dos bugs reales que vivieron aca:
+      - contar `CHK_FAIL=` por substring: la consola ECOSA la linea de comando y
+        esa linea trae `echo CHK_FAIL=...` (run 49484331485: motivo con 8
+        nombres falsos);
+      - leer solo el tail de la consola (run 49482362928: sonda_no_termino con
+        los 11 CHK_ok ya impresos).
+    """
+
+    def setUp(self):
+        self.evaluar = _evaluar_sonda()
+
+    def test_todos_ok_con_fin_da_ok(self):
+        texto = "\n".join(["CHK_ok=%d" % i for i in range(11)] + ["SONDA_FIN"])
+        veredicto, motivo, oks, fallos = self.evaluar(texto)
+        self.assertEqual(veredicto, "OK")
+        self.assertEqual(motivo, "")
+        self.assertEqual(oks, 11)
+        self.assertEqual(fallos, [])
+
+    def test_un_fallo_real_da_fail_con_el_nombre(self):
+        texto = "\n".join(["CHK_ok=a", "CHK_ok=b", "CHK_FAIL=teclado",
+                            "CHK_ok=c", "CHK_ok=d", "CHK_ok=e", "CHK_ok=f",
+                            "CHK_ok=g", "CHK_ok=h", "CHK_ok=i", "SONDA_FIN"])
+        veredicto, motivo, oks, fallos = self.evaluar(texto)
+        self.assertEqual(veredicto, "FAIL")
+        self.assertEqual(motivo, "teclado")
+        self.assertIn("teclado", fallos)
+
+    def test_el_eco_del_comando_no_cuenta_como_fallo(self):
+        """La consola reimprime el comando, que contiene 'echo CHK_FAIL=...'."""
+        texto = ("$ grep -q x /algo && echo CHK_ok=osrelease || echo CHK_FAIL=osrelease\n"
+                 "CHK_ok=osrelease\n"
+                 + "\n".join(["CHK_ok=%d" % i for i in range(10)]) + "\nSONDA_FIN\n")
+        veredicto, motivo, oks, fallos = self.evaluar(texto)
+        self.assertEqual(veredicto, "OK", "el eco del comando se conto como fallo")
+        self.assertEqual(fallos, [])
+        self.assertEqual(oks, 11)
+
+    def test_sin_la_marca_final_no_es_ok(self):
+        veredicto, motivo, _, _ = self.evaluar("\n".join("CHK_ok=%d" % i for i in range(11)))
+        self.assertEqual(veredicto, "FAIL")
+        self.assertEqual(motivo, "sonda_no_termino")
+
+    def test_pocos_checks_no_es_ok(self):
+        veredicto, motivo, oks, _ = self.evaluar("CHK_ok=a\nCHK_ok=b\nSONDA_FIN\n")
+        self.assertEqual(veredicto, "FAIL")
+        self.assertIn("pocos_checks", motivo)
+        self.assertEqual(oks, 2)
+
+    def test_consola_vacia_no_es_ok(self):
+        veredicto, motivo, oks, _ = self.evaluar("")
+        self.assertEqual(veredicto, "FAIL")
+        self.assertEqual(oks, 0)
+        self.assertEqual(motivo, "sonda_no_termino")
+
+
 if __name__ == "__main__":
     unittest.main()
