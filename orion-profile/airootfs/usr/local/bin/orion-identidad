@@ -134,6 +134,22 @@ for ruta in "${IDENTIDAD[@]}"; do
     fi
 done
 
+# --- Activar el tema de login ORION en el sistema instalado ----------------
+# El tema se copia arriba (usr/share/sddm/themes/orion), pero en el instalado
+# nada lo seleccionaba: /etc/sddm.conf.d del live NO se copia (ahi esta el
+# autologin a `orion`, que es del live). Se GENERA un archivo que solo fija el
+# tema, con el nombre de la carpeta copiada (no literal: se lee de la lista).
+TEMA="$(basename "$(printf '%s\n' "${IDENTIDAD[@]}" | grep 'sddm/themes/' | head -1)")"
+if [ -n "$TEMA" ] && [ -d "$DESTINO/usr/share/sddm/themes/$TEMA" ]; then
+    install -d "$DESTINO/etc/sddm.conf.d"
+    # 10- para que gane sobre cualquier default del paquete sddm.
+    cat > "$DESTINO/etc/sddm.conf.d/10-orion-theme.conf" <<CONF
+[Theme]
+Current=$TEMA
+CONF
+    echo "IDENTIDAD_TEMA=$TEMA"
+fi
+
 # --- Aplicar la config al usuario que ya creo archinstall ------------------
 # archinstall crea el usuario con el skel de Arch: si le copiamos recien ahora
 # el skel de ORION, hay que llevarselo a su home a mano.

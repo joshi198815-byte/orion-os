@@ -104,6 +104,15 @@ class IdentidadInstaladoTest(unittest.TestCase):
         self.assertIn("IDENTIDAD_USUARIO", self.texto)
         self.assertIn("etc/passwd", self.texto)
 
+    def test_activa_el_tema_de_login_en_el_instalado(self):
+        """El tema se copia a usr/share/sddm/themes/ pero nada lo seleccionaba:
+        /etc/sddm.conf.d del live NO se copia (ahi esta el autologin a orion).
+        orion-identidad genera 10-orion-theme.conf con la carpeta copiada."""
+        self.assertIn("10-orion-theme.conf", self.texto)
+        self.assertIn("Current=$TEMA", self.texto)
+        self.assertIn("IDENTIDAD_TEMA", self.texto)
+        self.assertIn("sddm/themes/", self.texto)
+
     def test_dice_que_copio(self):
         self.assertRegex(self.texto, r'IDENTIDAD=OK copiadas=')
 
