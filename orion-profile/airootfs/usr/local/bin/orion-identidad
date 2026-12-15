@@ -84,6 +84,11 @@ IDENTIDAD=(
     "etc/machine-info"
     # teclado latam en la sesion grafica (sin esto el instalado arranca en `us`)
     "etc/X11/xorg.conf.d/00-keyboard.conf"
+    # idioma y teclado de consola del sistema instalado (sin esto arranca en
+    # ingles y con la consola en `us`: archinstall los deja por defecto)
+    "etc/locale.conf"
+    "etc/vconsole.conf"
+    "etc/locale.gen"
     # apps propias (NO orion-live-setup: es del live)
     "usr/local/bin/orion-asistente"
     "usr/local/bin/orion-instalar"
@@ -178,6 +183,20 @@ if [ "$BOOT_CAMBIOS" -gt 0 ]; then
     echo "IDENTIDAD_ARRANQUE=OK archivos=$BOOT_CAMBIOS"
 else
     echo "IDENTIDAD_ARRANQUE=AVISO sin_entradas_arch"
+fi
+
+# --- Generar el locale en el sistema instalado ------------------------------
+# Copiar etc/locale.gen y locale.conf NO alcanza: sin localedef, el sistema
+# avisa "locale not supported" y cae a C. Si hay chroot y locale-gen en el
+# destino, se genera ahi. Es best-effort: si falla, se avisa y se sigue.
+if [ -x "$DESTINO/usr/bin/locale-gen" ] && command -v chroot >/dev/null 2>&1; then
+    if chroot "$DESTINO" locale-gen >/dev/null 2>&1; then
+        echo "IDENTIDAD_LOCALE=OK"
+    else
+        echo "IDENTIDAD_LOCALE=AVISO locale-gen fallo (correr: arch-chroot <destino> locale-gen)"
+    fi
+else
+    echo "IDENTIDAD_LOCALE=AVISO no_hay_locale-gen_en_el_destino"
 fi
 
 # --- Aplicar la config al usuario que ya creo archinstall ------------------

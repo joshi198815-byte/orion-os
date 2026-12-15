@@ -138,6 +138,20 @@ class IdentidadInstaladoTest(unittest.TestCase):
         self.assertIn("IDENTIDAD_TEMA", self.texto)
         self.assertIn("sddm/themes/", self.texto)
 
+    def test_copia_idioma_y_teclado_de_consola(self):
+        """Sin locale.conf/vconsole.conf el instalado arranca en ingles y con la
+        consola en `us` (archinstall los deja por defecto)."""
+        for ruta in ("etc/locale.conf", "etc/vconsole.conf", "etc/locale.gen"):
+            # self.identidad ya viene SIN comillas (lista() extrae el valor)
+            self.assertIn(ruta, self.identidad, "no copia " + ruta)
+
+    def test_genera_el_locale_en_el_destino(self):
+        """Copiar locale.gen no alcanza: sin locale-gen el locale cae a C."""
+        self.assertIn("IDENTIDAD_LOCALE=OK", self.texto)
+        self.assertIn("locale-gen", self.texto)
+        self.assertIn("chroot", self.texto)
+        self.assertIn("IDENTIDAD_LOCALE=AVISO", self.texto)
+
     def test_dice_que_copio(self):
         self.assertRegex(self.texto, r'IDENTIDAD=OK copiadas=')
 
