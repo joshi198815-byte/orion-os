@@ -17,6 +17,10 @@ on:
     paths:
       - 'orion-profile/**'
       - 'tools/ci/**'
+      # tests/ tambien: el job corre la suite de contrato antes de construir, y
+      # un cambio en un test tiene que disparar la verificacion (medido: el push
+      # 716c89c, que solo tocaba tests/, no disparo el workflow).
+      - 'tests/**'
       - '.github/workflows/iso-vm-test.yml'
 
 concurrency:
