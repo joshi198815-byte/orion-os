@@ -46,16 +46,57 @@ log "OK archinstall=$(archinstall --version 2>/dev/null | head -1)"
 archinstall "$@"
 RC=$?
 
-# Aviso honesto: archinstall instala Arch desde los repos y usa el /etc/skel del
-# paquete filesystem, no el nuestro. Si el usuario no corre orion-identidad antes
-# de reiniciar, el sistema instalado arranca con Plasma de fabrica (sin menu
-# ORION, sin asistente, sin wallpaper). No se automatiza aca porque archinstall
-# puede desmontar el destino al terminar: el montaje se elige en el instalador.
+# --- Identidad ORION en el sistema instalado ------------------------------
+# archinstall instala Arch desde los repos y usa el /etc/skel del paquete
+# `filesystem`, no el nuestro: recien instalado arranca con Plasma de fabrica.
+# Tras un RC=0 se intenta aplicar orion-identidad sola, detectando el punto de
+# montaje y el usuario que creo el instalador. Si no se encuentra el destino
+# montado (archinstall puede desmontarlo), se avisa el comando manual.
+# Se puede desactivar con ORION_AUTO_IDENTIDAD=0.
+
+detectar_destino() {
+    # archinstall monta el destino en /mnt/archinstall o en /mnt.
+    for cand in /mnt/archinstall /mnt /target; do
+        if [ -f "$cand/etc/passwd" ] && [ -d "$cand/usr" ]; then
+            echo "$cand"
+            return 0
+        fi
+    done
+    return 1
+}
+
+detectar_usuario() {
+    # Primer usuario normal del destino (uid >= 1000, no nobody).
+    awk -F: '$3 >= 1000 && $3 < 65534 && $1 != "nobody" {print $1; exit}' \
+        "$1/etc/passwd" 2>/dev/null
+}
+
 if [ "$RC" -eq 0 ]; then
     echo
     echo "Instalacion terminada."
-    echo "Para conservar la identidad ORION en el sistema instalado, antes de reiniciar:"
-    echo "    sudo orion-identidad --destino /mnt --usuario <tu-usuario>"
-    echo "(ajusta /mnt si instalaste en otro punto de montaje)."
+    if [ "${ORION_AUTO_IDENTIDAD:-1}" = "1" ] && command -v orion-identidad >/dev/null 2>&1; then
+        DESTINO="$(detectar_destino || true)"
+        if [ -n "$DESTINO" ]; then
+            USR="$(detectar_usuario "$DESTINO")"
+            log "identidad: destino=$DESTINO usuario=${USR:-desconocido}"
+            if [ -n "$USR" ]; then
+                orion-identidad --destino "$DESTINO" --usuario "$USR"
+            else
+                orion-identidad --destino "$DESTINO"
+            fi
+            if [ $? -eq 0 ]; then
+                log "identidad: aplicada"
+            else
+                log "identidad: no se pudo aplicar (revisar la salida de arriba)"
+            fi
+        else
+            echo "No encontre el sistema instalado montado (archinstall lo desmonto)."
+            echo "Para conservar la identidad ORION, antes de reiniciar:"
+            echo "    sudo orion-identidad --destino /mnt --usuario <tu-usuario>"
+        fi
+    else
+        echo "Para conservar la identidad ORION en el sistema instalado:"
+        echo "    sudo orion-identidad --destino /mnt --usuario <tu-usuario>"
+    fi
 fi
 exit $RC

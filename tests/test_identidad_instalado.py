@@ -114,5 +114,39 @@ class IdentidadInstaladoTest(unittest.TestCase):
         self.assertIn("--destino", texto)
 
 
+class IdentidadAutomaticaTest(unittest.TestCase):
+    """orion-instalar aplica la identidad sola al terminar (si encuentra el
+    destino montado). Antes solo avisaba el comando a mano y el hueco quedaba."""
+
+    def setUp(self):
+        self.texto = leer(INSTALAR)
+
+    def test_detecta_el_punto_de_montaje_del_instalado(self):
+        self.assertIn("detectar_destino", self.texto)
+        for cand in ("/mnt/archinstall", "/mnt", "/target"):
+            self.assertIn(cand, self.texto, f"no contempla {cand}")
+        self.assertIn("etc/passwd", self.texto)
+
+    def test_detecta_el_usuario_que_creo_archinstall(self):
+        self.assertIn("detectar_usuario", self.texto)
+        self.assertRegex(self.texto, r"\$3 >= 1000")
+        self.assertIn("nobody", self.texto, "hay que excluir a nobody")
+
+    def test_llama_a_orion_identidad_con_usuario(self):
+        self.assertRegex(self.texto, r"orion-identidad --destino \"\$DESTINO\" --usuario \"\$USR\"")
+        self.assertRegex(self.texto, r"orion-identidad --destino \"\$DESTINO\"\s")
+
+    def test_se_puede_desactivar(self):
+        self.assertIn("ORION_AUTO_IDENTIDAD", self.texto)
+
+    def test_avisa_si_no_encontro_el_destino(self):
+        """archinstall puede desmontar: tiene que decir el comando a mano."""
+        self.assertIn("sudo orion-identidad --destino /mnt", self.texto)
+
+    def test_no_corre_si_archinstall_falla(self):
+        print("")
+        self.assertRegex(self.texto, r'if \[ "\$RC" -eq 0 \]')
+
+
 if __name__ == "__main__":
     unittest.main()
