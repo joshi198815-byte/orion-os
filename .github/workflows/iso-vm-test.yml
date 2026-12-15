@@ -15,12 +15,17 @@ on:
   workflow_dispatch:
   push:
     paths:
+      # Solo lo que cambia el CONTENIDO de la ISO o como se la verifica. Costo
+      # medido de este workflow: ~25-30 min (mkarchiso + QEMU BIOS + UEFI), asi
+      # que cada push de un arreglo chico de tests o de un medidor gastaba media
+      # hora sin necesidad (runs 49641168232, 49646425874, 49650870631).
+      # Lo que no esta aca lo cubre .github/workflows/pruebas.yml (~1 min).
       - 'orion-profile/**'
-      - 'tools/ci/**'
-      # tests/ tambien: el job corre la suite de contrato antes de construir, y
-      # un cambio en un test tiene que disparar la verificacion (medido: el push
-      # 716c89c, que solo tocaba tests/, no disparo el workflow).
-      - 'tests/**'
+      - 'tools/ci/construir-iso.sh'
+      - 'tools/ci/descargar-voz.sh'
+      - 'tools/ci/diagnosticar-arranque.py'
+      - 'tools/ci/verificar-escritorio.py'
+      - 'tools/ci/medir-captura.py'
       - '.github/workflows/iso-vm-test.yml'
 
 concurrency:

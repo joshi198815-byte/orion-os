@@ -1,0 +1,51 @@
+name: Pruebas de contrato (rapido)
+
+# Verificacion barata (~1 min): la suite de contrato corre en cada push que
+# toca tests, herramientas de CI o el perfil. Es la que decide si el arbol esta
+# sano; el build de la ISO + QEMU (25-30 min) queda en iso-vm-test.yml y solo
+# corre cuando cambia el CONTENIDO de la imagen.
+#
+# Por que existe: iso-vm-test.yml disparaba por `tests/**` y `tools/ci/**`, asi
+# que un arreglo de un test o de un medidor costaba media hora de mkarchiso.
+# Ahora ese push cae aca.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'tests/**'
+      - 'tools/**'
+      - 'orion-profile/**'
+      - '.github/workflows/pruebas.yml'
+  pull_request:
+    paths:
+      - 'tests/**'
+      - 'tools/**'
+      - 'orion-profile/**'
+
+concurrency:
+  group: pruebas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contrato:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Suite de contrato
+        run: |
+          set -o pipefail
+          python3 -m unittest discover -s tests -t . 2>&1 | tee tests.log | tail -30
+
+      - name: Resumen
+        if: always()
+        run: |
+          echo "PRUEBAS_CONTRATO=OK" >> "$GITHUB_STEP_SUMMARY"
+          tail -5 tests.log >> "$GITHUB_STEP_SUMMARY" || true
