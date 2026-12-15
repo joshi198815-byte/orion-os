@@ -76,6 +76,8 @@ IDENTIDAD=(
     "etc/os-release"
     "etc/issue"
     "etc/machine-info"
+    # teclado latam en la sesion grafica (sin esto el instalado arranca en `us`)
+    "etc/X11/xorg.conf.d/00-keyboard.conf"
     # apps propias (NO orion-live-setup: es del live)
     "usr/local/bin/orion-asistente"
     "usr/local/bin/orion-instalar"
