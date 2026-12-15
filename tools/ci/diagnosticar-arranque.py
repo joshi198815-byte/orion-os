@@ -85,6 +85,13 @@ ORDENES_SONDA = [
     "[ -f /usr/share/orion/escritorio/layout.js ] && echo CHK_ok=layout || echo CHK_FAIL=layout",
     "grep -q ORION_LAYOUT=OK /usr/share/orion/escritorio/layout.js && echo CHK_ok=layout_marca || echo CHK_FAIL=layout_marca",
     "grep -q LAYOUT=aplicado /tmp/orion-escritorio.log 2>/dev/null && echo CHK_ok=layout_converge || echo CHK_FAIL=layout_converge",
+    # Paridad de escritorio (auditoria 2026-12-15): estos paquetes se agregaron
+    # a packages.x86_64 y la sonda confirma que de verdad quedaron en la ISO.
+    "pacman -Q kscreen powerdevil polkit-kde-agent xdg-desktop-portal-kde bluedevil bluez kwallet-pam kdeplasma-addons breeze kde-gtk-config >/dev/null 2>&1 && echo CHK_ok=kde_escritorio || echo CHK_FAIL=kde_escritorio",
+    "pacman -Q ufw flatpak >/dev/null 2>&1 && echo CHK_ok=red_seguridad || echo CHK_FAIL=red_seguridad",
+    "pacman -Q curl wget htop fastfetch inxi pciutils usbutils playerctl power-profiles-daemon >/dev/null 2>&1 && echo CHK_ok=utilidades || echo CHK_FAIL=utilidades",
+    "pacman -Q lutris mangohud gamescope gamemode lib32-mesa lib32-vulkan-radeon >/dev/null 2>&1 && echo CHK_ok=gaming || echo CHK_FAIL=gaming",
+    "pacman -Q ffmpeg haruna poppler intel-media-driver >/dev/null 2>&1 && echo CHK_ok=multimedia || echo CHK_FAIL=multimedia",
     "echo SONDA_FIN",
 ]
 

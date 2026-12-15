@@ -147,3 +147,76 @@ alsa-utils
 # en el .txt.)
 kde-cli-tools
 kdialog
+
+# --- Paridad de escritorio con MoonOS (auditoria medida 2026-12-15) --------
+# Todo esto estaba SOLO en MoonOS (misma base Arch) y en ORION faltaba:
+# sin kscreen no se pueden cambiar resoluciones ni monitores; sin powerdevil no
+# hay bateria/suspension/perfil de energia; sin polkit-kde-agent los dialogos de
+# permisos no salen o salen sin estilo; sin xdg-desktop-portal-kde fallan los
+# selectores de archivo de Wayland; sin bluedevil/bluez no hay Bluetooth.
+# Lista verificada contra los repos oficiales con
+# tools/ci/verificar-paquetes-arch.py (PAQUETES_ARCH=OK); nada de AUR.
+kscreen
+powerdevil
+polkit-kde-agent
+xdg-desktop-portal-kde
+bluedevil
+bluez
+bluez-utils
+kwallet-pam
+kdeplasma-addons
+breeze
+kde-gtk-config
+xdg-user-dirs
+spectacle
+pipewire-jack
+drkonqi
+
+# --- Red, sistema y utilidades que faltaban --------------------------------
+# ufw: cortafuegos que MoonOS ya preinstala. flatpak: Discover sin backend no
+# sirve para instalar nada. El resto es diagnostico/red basico de escritorio.
+ufw
+flatpak
+curl
+wget
+htop
+fastfetch
+inxi
+pciutils
+usbutils
+pacman-contrib
+archlinux-keyring
+reflector
+playerctl
+power-profiles-daemon
+avahi
+nss-mdns
+qemu-guest-agent
+spice-vdagent
+
+# --- Tipografia e idioma ---------------------------------------------------
+noto-fonts-emoji
+ttf-dejavu
+ttf-liberation
+firefox-i18n-es-mx
+firefox-i18n-es-es
+firefox-ublock-origin
+
+# --- Juegos y multimedia (paridad con MoonOS) ------------------------------
+# lib32-* viven en [multilib], que orion-profile/pacman.conf ya habilita por
+# steam. lutris/mangohud/gamescope es lo que MoonOS trae preinstalado; sin
+# lib32-mesa/vulkan los juegos 32 bits de Steam no arrancan.
+lutris
+mangohud
+lib32-mangohud
+gamescope
+lib32-gamemode
+lib32-mesa
+lib32-vulkan-radeon
+lib32-vulkan-intel
+vulkan-icd-loader
+intel-media-driver
+ffmpeg
+haruna
+poppler
+
