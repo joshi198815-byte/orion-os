@@ -103,6 +103,14 @@ jobs:
           key: paccache-${{ hashFiles('orion-profile/packages.x86_64', 'orion-profile/pacman.conf') }}
           restore-keys: paccache-
 
+      - name: Tests de contrato (unittest)
+        # Antes de gastar 7 min en la ISO: tests/ fija el perfil (appletsrc,
+        # lanzadores, identidad, instalador, teclado, zona horaria...). Si un
+        # test falla, no tiene sentido construir la imagen.
+        run: |
+          set -o pipefail
+          python3 -m unittest discover -s tests -t . 2>&1 | tee tests.log | tail -20
+
       - name: Construir la ISO (archiso en contenedor)
         if: steps.cache-iso.outputs.cache-hit != 'true'
         run: |
