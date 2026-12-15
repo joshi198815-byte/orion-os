@@ -30,27 +30,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Liberar disco del runner
-        run: |
-          # En paralelo: medido en el run 49449987213, este paso tardaba 2:01
-          # con los rm en serie (el borrado de /usr/share/dotnet y
-          # /usr/local/lib/android es de miles de archivos chicos).
-          ( sudo rm -rf /usr/share/dotnet 2>/dev/null || true ) &
-          ( sudo rm -rf /usr/local/lib/android 2>/dev/null || true ) &
-          ( sudo rm -rf /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost 2>/dev/null || true ) &
-          wait
-          df -h /
-
-      - name: Herramientas (QEMU + KVM + xorriso)
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y qemu-system-x86 qemu-utils xorriso libarchive-tools sshpass
-          for b in qemu-system-x86_64 xorriso bsdtar sshpass; do
-            command -v $b || { echo "FALTA_TOOL=$b"; exit 1; }
-          done
-          echo "KVM=$(ls -l /dev/kvm 2>&1)"
-          qemu-system-x86_64 -accel help
-
       - name: Clave de la ISO (hash del perfil)
         id: clave-iso
         run: |
@@ -76,6 +55,30 @@ jobs:
         with:
           path: out
           key: iso-${{ steps.clave-iso.outputs.clave }}
+
+      - name: Herramientas (QEMU + KVM + xorriso)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-x86 qemu-utils xorriso libarchive-tools sshpass
+          for b in qemu-system-x86_64 xorriso bsdtar sshpass; do
+            command -v $b || { echo "FALTA_TOOL=$b"; exit 1; }
+          done
+          echo "KVM=$(ls -l /dev/kvm 2>&1)"
+          qemu-system-x86_64 -accel help
+
+      - name: Liberar disco del runner
+        # Solo se libera disco si hay que CONSTRUIR la ISO: son 83 s
+        # (medido en 49460381393) y con la ISO en cache no hace falta.
+        if: steps.cache-iso.outputs.cache-hit != 'true'
+        run: |
+          # En paralelo: medido en el run 49449987213, este paso tardaba 2:01
+          # con los rm en serie (el borrado de /usr/share/dotnet y
+          # /usr/local/lib/android es de miles de archivos chicos).
+          ( sudo rm -rf /usr/share/dotnet 2>/dev/null || true ) &
+          ( sudo rm -rf /usr/local/lib/android 2>/dev/null || true ) &
+          ( sudo rm -rf /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost 2>/dev/null || true ) &
+          wait
+          df -h /
 
       - name: Cache de paquetes pacman (mkarchiso baja 895 paquetes)
         # El build de la ISO son 12:31 de los 17 min del run (medido en
@@ -130,6 +133,13 @@ jobs:
           # cuenta; DIAG_ESPERA es solo el respiro antes de conectar.
           DIAG_ESPERA: '8'
         run: |
+          # Si el fallo fue de infra (el runner no expuso /dev/kvm), el
+          # diagnostico no puede decir nada: se sale en 1 s en vez de gastar
+          # 162 s (medido en 49460381393).
+          if grep -q 'motivo=sin_kvm' verificar.log 2>/dev/null; then
+            echo "DIAGNOSTICO=OMITIDO motivo=sin_kvm (es infra: relanzar)" | tee diagnostico.log
+            exit 0
+          fi
           ISO=$(ls -t out/*.iso | head -1)
           python3 tools/ci/diagnosticar-arranque.py "$ISO" ./diagnostico | tee diagnostico.log
 
