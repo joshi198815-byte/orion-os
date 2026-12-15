@@ -89,11 +89,12 @@ Evidencia archivada: `docs/evidence/escritorio-real/` y `docs/evidence/uefi/`.
 
 ## Que falta
 
-- **La identidad ORION no persiste en el sistema instalado.** `archinstall` instala
+- **La identidad ORION en el sistema instalado es manual.** `archinstall` instala
   Arch desde los repos y usa el `/etc/skel` del paquete `filesystem`, no el
-  nuestro: el sistema recien instalado arranca con Plasma de fabrica (sin menu
-  ORION, sin asistente, sin wallpaper ni esquema, sin `orion-instalar`). El
-  sistema funciona, pero pierde la marca. Plan en
+  nuestro: el sistema recien instalado arranca con Plasma de fabrica. Hay
+  herramienta (`orion-identidad --destino /mnt --usuario <tu-usuario>`), y
+  `orion-instalar` avisa al terminar como correrla, pero **no es automatica**
+  (archinstall desmonta el destino). Plan y detalle en
   `docs/roadmap/PENDIENTE-IDENTIDAD-INSTALADO-2026-12-15.md`.
 - **Asistente con voz**: el codigo esta, pero Vosk y Piper son paquetes de AUR y
   el perfil solo usa repos oficiales; sin ellos el asistente queda en modo texto

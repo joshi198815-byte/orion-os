@@ -1,6 +1,25 @@
 # Pendiente: la identidad ORION no persiste en el sistema instalado
 
-Fecha: 2026-12-15. Estado: **hueco abierto y declarado**, no resuelto.
+Fecha: 2026-12-15. Estado: **parcialmente cerrado** — existe la herramienta
+(`/usr/local/bin/orion-identidad`, commit `d4da22a`), falta el enganche automatico
+dentro de archinstall y la prueba instalando de verdad en la VM del CI.
+
+## Lo que ya hay
+
+`orion-identidad --destino <raiz> [--usuario <nombre>]` copia SOLO la lista
+explicita de identidad (plasmoids `org.orion.{menu,asistente,espacios}`,
+`ORION.colors`, `usr/share/orion`, tema sddm `orion`, binarios `orion-*`,
+entries `.desktop`, `etc/skel/Desktop`, `etc/skel/.config`). Valida el destino,
+se niega contra el live (`archisobasedir`), contrasta la lista contra
+`PROHIBIDAS` en runtime (nunca copia `etc/shadow`, `etc/passwd`, `etc/sddm.conf.d`,
+`orion-live-setup`, `getty@tty1.d`) y, con `--usuario`, lleva la config al home
+del usuario que creo archinstall usando el uid/gid del passwd del destino.
+Contrato: `tests/test_identidad_instalado.py` (13 casos). `orion-instalar` avisa
+al terminar como correrlo.
+
+Falta el paso automatico: archinstall desmonta el destino al terminar, asi que
+engancharse requiere su hook de `scripts` (o pedir el punto de montaje al
+usuario).
 
 ## El hueco
 
