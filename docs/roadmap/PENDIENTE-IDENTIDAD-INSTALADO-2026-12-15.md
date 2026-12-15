@@ -1,8 +1,12 @@
 # Pendiente: la identidad ORION no persiste en el sistema instalado
 
-Fecha: 2026-12-15. Estado: **parcialmente cerrado** — existe la herramienta
-(`/usr/local/bin/orion-identidad`, commit `d4da22a`), falta el enganche automatico
-dentro de archinstall y la prueba instalando de verdad en la VM del CI.
+Fecha: 2026-12-15. Estado: **cerrado el codigo, falta la prueba real** — existe la
+herramienta (`/usr/local/bin/orion-identidad`, commit `d4da22a`) y `orion-instalar`
+la aplica sola tras un RC=0 de archinstall (commit `4e8191d`: detecta el destino
+montado en /mnt/archinstall, /mnt o /target y el primer usuario uid>=1000 del
+passwd del destino, corre `orion-identidad --destino <dest> --usuario <usr>`;
+`ORION_AUTO_IDENTIDAD=0` lo desactiva). Falta la prueba instalando de verdad en la
+VM del CI y capturando el escritorio del disco instalado.
 
 ## Lo que ya hay
 
