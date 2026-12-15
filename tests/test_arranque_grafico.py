@@ -39,7 +39,10 @@ REPO = Path(__file__).resolve().parents[1]
 AIROOT = REPO / "orion-profile" / "airootfs"
 PAQUETES = REPO / "orion-profile" / "packages.x86_64"
 PREPARAR = REPO / "orion-profile" / "preparar.sh"
-BUILD = REPO / ".jarvis" / "scripts" / "archwsl-build.sh"
+# El build VERSIONADO: orion-profile/build.sh (lo invoca tools/ci/construir-iso.sh).
+# Antes se leia .jarvis/scripts/archwsl-build.sh, que esta en .gitignore: en el
+# runner de CI no existe y la suite fallaba con FileNotFoundError.
+BUILD = REPO / "orion-profile" / "build.sh"
 SDDM_CONF = AIROOT / "etc" / "sddm.conf.d" / "orion.conf"
 PRESET = AIROOT / "etc" / "systemd" / "system-preset" / "99-orion.preset"
 ENVIRONMENT = AIROOT / "etc" / "environment"
@@ -88,16 +91,23 @@ class Defecto1SddmHabilitadoTest(unittest.TestCase):
 
     def test_el_build_LLAMA_a_preparar(self):
         """El meta-defecto: preparar.sh existia pero nunca se ejecutaba."""
-        self.assertTrue(BUILD.is_file(), "falta archwsl-build.sh")
+        self.assertTrue(BUILD.is_file(), "falta orion-profile/build.sh")
         texto = leer(BUILD)
         self.assertIn("preparar.sh", texto,
                       "el build no llama a preparar.sh: sddm nunca se habilita")
+        # y tiene que ser ANTES de mkarchiso: si no, el enlace no esta en la ISO
+        self.assertLess(texto.index("preparar.sh"), texto.index("mkarchiso -v"),
+                        "preparar.sh se llama despues de mkarchiso")
 
-    def test_el_build_verifica_el_enlace_antes_de_construir(self):
+    def test_el_build_aborta_si_preparar_falla(self):
+        """El que verifica el enlace es preparar.sh (readlink); el build tiene que
+        abortar si preparar.sh falla, no seguir a mkarchiso con un perfil roto."""
         texto = leer(BUILD)
-        # Buscar el enlace antes de gastar 40 minutos evita un build inutil.
-        self.assertRegex(texto, r"multi-user\.target\.wants/sddm\.service")
-        self.assertIn("SDDM_ENLACE", texto)
+        self.assertIn("preparar.sh", texto)
+        self.assertRegex(texto, r"preparar\.sh salio|BUILD=FAIL")
+        # el enlace lo crea y verifica preparar.sh
+        self.assertIn("readlink", leer(PREPARAR))
+        self.assertIn("multi-user.target.wants", leer(PREPARAR))
 
     def test_el_preset_queda_de_respaldo_para_el_sistema_instalado(self):
         # El live usa el enlace; el sistema instalado usa el preset.
