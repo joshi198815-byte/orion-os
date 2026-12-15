@@ -1,10 +1,10 @@
 [Containments][1]
-activityId=
+activityId=00000000-0000-0000-0000-000000000000
 formfactor=0
 immutability=1
 lastScreen=0
 location=0
-plugin=org.kde.plasma.folder
+plugin=org.kde.desktop
 wallpaperplugin=org.kde.image
 
 [Containments][1][Applets][2]
@@ -21,6 +21,7 @@ AppletOrder=2
 # El archivo tiene que existir: un file:/// a una ruta inexistente deja el
 # escritorio en negro (hay test que verifica que el archivo este en el perfil).
 Image=file:///usr/share/orion/wallpapers/escritorio-futurista-orion-os-espacial.png
+PreviewImage=file:///usr/share/orion/wallpapers/escritorio-futurista-orion-os-espacial.png
 FillMode=2
 
 [Containments][10]

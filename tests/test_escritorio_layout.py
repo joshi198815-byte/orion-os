@@ -58,10 +58,14 @@ class FondoYAsistenteTest(unittest.TestCase):
     def setUp(self):
         self.texto = leer(SKEL)
 
-    def test_el_escritorio_es_un_containment_folder_con_wallpaper(self):
+    def test_el_escritorio_es_un_containment_desktop_con_wallpaper(self):
+        """plugin=org.kde.desktop + activityId en ceros (medido, run 49429821085:
+        con org.kde.plasma.folder y activityId vacio Plasma monta los paneles
+        pero deja el wallpaper por defecto)."""
         cuerpo = seccion(self.texto, "[Containments][1]")
-        self.assertIn("plugin=org.kde.plasma.folder", cuerpo)
+        self.assertIn("plugin=org.kde.desktop", cuerpo)
         self.assertIn("wallpaperplugin=org.kde.image", cuerpo)
+        self.assertIn("activityId=00000000-0000-0000-0000-000000000000", cuerpo)
 
     def test_el_wallpaper_declarado_existe_en_el_perfil(self):
         """Un file:/// a una ruta inexistente deja el escritorio en negro."""
