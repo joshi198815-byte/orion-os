@@ -96,10 +96,28 @@ class LayoutPorScriptingTest(unittest.TestCase):
         self.assertIn("dbus-send", self.sh)
         self.assertIn("org.kde.PlasmaShell.evaluateScript", self.sh)
 
-    def test_el_script_reintenta_y_busca_la_marca_de_ok(self):
-        self.assertIn("ORION_LAYOUT=OK", self.sh)
+    def test_el_script_converge_midiendo_el_estado(self):
+        """Reintenta MIDIENDO, no buscando una marca en el log.
+
+        `print()` de evaluateScript vuelve como respuesta de dbus, no al journal:
+        antes el script reintentaba a ciegas y quedaban el panel por defecto de
+        Plasma y la tarjeta del asistente repetida (run 49598054608).
+        """
+        self.assertIn("PANELES=3", self.sh)
+        self.assertIn("ASISTENTES=1", self.sh)
+        self.assertIn("medir()", self.sh)
+        self.assertIn('widgets("org.orion.asistente").length', self.sh)
+        self.assertRegex(self.sh, r'if \[ "\$MED" = "\$PANELES;\$ASISTENTES" \]')
+        self.assertIn("LAYOUT=aplicado", self.sh)
+        self.assertIn("LAYOUT_OK=", self.sh)
+
+    def test_el_layout_dice_ok_con_print(self):
+        """El print es lo que el script lee como respuesta de dbus."""
         self.assertIn("ORION_LAYOUT=OK", self.js)
-        self.assertRegex(self.sh, r"for intento in 1 2 3")
+
+    def test_el_script_espera_a_que_plasmashell_este_listo(self):
+        self.assertIn("org.kde.plasmashell", self.sh)
+        self.assertIn("Ping", self.sh)
 
     def test_el_script_fija_el_fondo_espacial(self):
         self.assertIn("plasma-apply-wallpaperimage", self.sh)

@@ -84,6 +84,7 @@ ORDENES_SONDA = [
     "{ command -v qdbus6 >/dev/null 2>&1 || command -v dbus-send >/dev/null 2>&1; } && echo CHK_ok=dbus_cli || echo CHK_FAIL=dbus_cli",
     "[ -f /usr/share/orion/escritorio/layout.js ] && echo CHK_ok=layout || echo CHK_FAIL=layout",
     "grep -q ORION_LAYOUT=OK /usr/share/orion/escritorio/layout.js && echo CHK_ok=layout_marca || echo CHK_FAIL=layout_marca",
+    "grep -q LAYOUT=aplicado /tmp/orion-escritorio.log 2>/dev/null && echo CHK_ok=layout_converge || echo CHK_FAIL=layout_converge",
     "echo SONDA_FIN",
 ]
 

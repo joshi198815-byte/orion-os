@@ -2,26 +2,29 @@
 # Arma el escritorio ORION sobre la sesion Plasma ya iniciada.
 #
 # Misma via que MoonOS: el escritorio se CONSTRUYE POR SCRIPTING (evaluateScript
-# de PlasmaShell), no por appletsrc. MoonOS crea las barras desde cero porque
-# modificar las originales las dejaba invisibles.
+# de PlasmaShell), no por appletsrc. En el guest, Plasma descartaba el
+# [Containments][1] del perfil y el appletsrc se sumaba a los paneles creados:
+# todo duplicado (runs 49441135799, 49446937227, 49589215348).
 #
-# Por que en ORION no alcanzaba el appletsrc (medido en el guest, runs
-# 49441135799 y 49446937227): Plasma DESCARTA el [Containments][1] del perfil,
-# crea su propio containment de escritorio, reescribe [ScreenMapping] y al
-# duplicarse los widgets dejaba la tarjeta del asistente 3 veces. Con
-# evaluateScript se borra todo y se crea lo justo una vez: idempotente.
-#
-# El layout esta en /usr/share/orion/escritorio/layout.js (texto testeable).
+# CONVERGENCIA (medido en la captura del run 49598054608): con el layout
+# aplicado a ciegas quedaban el panel por defecto de Plasma (menu abajo a la
+# izquierda) y la tarjeta del asistente repetida, porque:
+#   - Plasma crea su panel default DESPUES de que arranca el autostart, y
+#   - reintentar el script sin medir volvia a agregar la tarjeta.
+# Ahora se aplica el layout y se MIDE el resultado con evaluateScript (el print
+# de evaluateScript vuelve como respuesta de dbus, no al journal): se repite
+# hasta que queden 3 paneles y 1 asistente, con tope de intentos.
 set -u
 
 FONDO="/usr/share/orion/wallpapers/escritorio-futurista-orion-os-espacial.png"
 LAYOUT="/usr/share/orion/escritorio/layout.js"
 LOG="/tmp/orion-escritorio.log"
+PANELES=3
+ASISTENTES=1
 : > "$LOG"
 
 log() { echo "ORION_ESCRITORIO $*" >> "$LOG"; }
 
-# --- herramientas disponibles ---------------------------------------------
 TIENE_QDBUS6=0
 command -v qdbus6 >/dev/null 2>&1 && TIENE_QDBUS6=1
 TIENE_DBUSSEND=0
@@ -47,39 +50,38 @@ if [ -f "$FONDO" ] && command -v plasma-apply-wallpaperimage >/dev/null 2>&1; th
         && log "WALLPAPER=OK" || log "WALLPAPER=FAIL"
 fi
 
-# --- 2. escritorio por scripting -----------------------------------------
-if [ ! -f "$LAYOUT" ]; then
-    log "FAIL falta_layout $LAYOUT"
-    exit 1
-fi
-
-# El JS se aplana a UNA linea para pasarlo igual por qdbus6 y por dbus-send
-# (el archivo no lleva comentarios de linea // a proposito).
+[ -f "$LAYOUT" ] || { log "FAIL falta_layout $LAYOUT"; exit 1; }
 JS="$(tr '\n' ' ' < "$LAYOUT")"
 
-evaluar() {  # evaluar <javascript>
+# evaluateScript DEVUELVE lo que imprime el script (print): se usa para medir.
+evaluar() {  # evaluar <javascript>  -> imprime la respuesta de dbus
     if [ "$TIENE_QDBUS6" = "1" ]; then
         qdbus6 org.kde.plasmashell /PlasmaShell \
-            org.kde.PlasmaShell.evaluateScript "$1" >> "$LOG" 2>&1
+            org.kde.PlasmaShell.evaluateScript "$1" 2>/dev/null
     else
         dbus-send --session --print-reply --dest=org.kde.plasmashell \
-            /PlasmaShell org.kde.PlasmaShell.evaluateScript string:"$1" >> "$LOG" 2>&1
+            /PlasmaShell org.kde.PlasmaShell.evaluateScript string:"$1" 2>/dev/null
     fi
 }
 
-# Se aplica hasta dos veces: en un login lento, el primer evaluateScript puede
-# llegar antes de que el containment de escritorio exista. El layout es
-# idempotente (borra paneles y widgets y los recrea).
+medir() {
+    # Una linea: "npaneles nasistentes"
+    evaluar 'print(panels().length + ";" + desktops()[0].widgets("org.orion.asistente").length)' \
+        | tr -d '"\n ' 
+}
+
 OK=0
-for intento in 1 2 3; do
-    evaluar "$JS" || true
+for intento in 1 2 3 4 5; do
+    evaluar "$JS" >> "$LOG" 2>&1 || true
     sleep 3
-    if grep -q 'ORION_LAYOUT=OK' "$LOG" 2>/dev/null; then
+    MED="$(medir)"
+    log "MEDICION intento=$intento estado=$MED"
+    if [ "$MED" = "$PANELES;$ASISTENTES" ]; then
         OK=1
-        log "LAYOUT=aplicado intento=$intento"
+        log "LAYOUT=aplicado intento=$intento paneles=$PANELES asistentes=$ASISTENTES"
         break
     fi
-    log "LAYOUT_reintento $intento"
+    log "LAYOUT=reintento intento=$intento estado=$MED"
 done
 
 log "LAYOUT_OK=$OK"
