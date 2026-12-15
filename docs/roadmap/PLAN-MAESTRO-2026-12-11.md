@@ -9,8 +9,8 @@
 > registro histórico: las tareas y el protocolo por tarea siguen siendo válidos.
 
 **Fecha:** 2026-12-11
-**Fuente rectora:** `real arquitectura/REALARQUITECTURA.MD` (1.0, 1594 líneas)
-**Referencias visuales:** 4 PNG en `real arquitectura/` (Escritorio futurista ORION OS espacial,
+**Fuente rectora:** `referencia-visual/REALARQUITECTURA.MD` (1.0, 1594 líneas)
+**Referencias visuales:** 4 PNG en `referencia-visual/` (Escritorio futurista ORION OS espacial,
 Escritorio futurista sobre un planeta al amanecer, Identidad cósmica de ORION OS, Interfaz
 futurista de ORION OS en el espacio) + `ORION_OS_Brand_Kit_1.0.zip` + `ORION_OS_Desktop_Visual_Final_1.0.zip`
 **Estado:** plan propuesto. **No** se ejecuta hasta aprobación (regla 0.3 del documento maestro:
@@ -49,7 +49,7 @@ nada se declara terminado sin evidencia de esta sesión).
 | Evidencia | `docs/evidence/{desktop-mvp,live,phase4-*,security}/` | capturas in-guest, sondas, verdicts |
 | Documentación de estado | `docs/roadmap/DESKTOP-MVP-STATUS.md`, `PHASE4-FINAL-REPORT.md`, `PLAN-PRODUCTO-2026-12-10.md`, `docs/architecture/*` | inventario de 15 componentes, reportes de fase |
 
-**Conclusión del inventario:** los dos ZIP de `real arquitectura/` **ya están extraídos** en
+**Conclusión del inventario:** los dos ZIP de `referencia-visual/` **ya están extraídos** en
 `desktop/ORION_OS_Brand_Kit/` y `desktop/ORION_OS_Desktop_Visual_Final/`. No se re-extraen; se
 comparan contra el código para detectar deriva. El shell no es maqueta: es un shell QML+Qt con
 backend C++ sobre `kwin_wayland`.
@@ -263,10 +263,10 @@ número de esta fecha, (e) no rompió nada de lo que ya pasaba.
 
 ## 8. Insumos: qué se versiona y qué queda local
 
-La fuente rectora `real arquitectura/REALARQUITECTURA.MD` y este plan **sí** se versionan:
+La fuente rectora `referencia-visual/REALARQUITECTURA.MD` y este plan **sí** se versionan:
 son el contrato y la hoja de ruta. Los insumos binarios de diseño (los 4 PNG de referencia
-visual y los 2 ZIP) quedan **fuera de git** (`.gitignore`: `real arquitectura/*.png`,
-`real arquitectura/*.zip`), porque los ZIP ya están extraídos en `desktop/ORION_OS_Brand_Kit`
+visual y los 2 ZIP) quedan **fuera de git** (`.gitignore`: `referencia-visual/*.png`,
+`referencia-visual/*.zip`), porque los ZIP ya están extraídos en `desktop/ORION_OS_Brand_Kit`
 y `desktop/ORION_OS_Desktop_Visual_Final`, y los PNG son moodboard regenerable desde ellos.
 
 La evidencia de capturas de `docs/evidence/desktop-mvp/menu-orion/` **no** se versiona por

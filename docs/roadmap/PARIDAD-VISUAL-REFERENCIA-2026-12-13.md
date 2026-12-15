@@ -1,6 +1,6 @@
 # Paridad visual contra la referencia del usuario (2026-12-13)
 
-Referencia: `real arquitectura/Interfaz futurista de ORION OS en el espacio.png` (1672x941).
+Referencia: `referencia-visual/Interfaz futurista de ORION OS en el espacio.png` (1672x941).
 Frame actual: `docs/evidence/desktop-mvp/escritorio/in-guest/escritorio.png` (1280x800, 17:42Z).
 
 Regla: cada componente se cierra con frame in-guest propio, no con "se ve parecido".

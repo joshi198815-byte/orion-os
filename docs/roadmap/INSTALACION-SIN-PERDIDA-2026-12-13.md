@@ -6,7 +6,7 @@ Restricciones reales del usuario, textuales:
 2. **No quiere perder sus archivos** y **no tiene dónde copiarlos** (sin pendrive).
 3. El sistema es para **trabajar en código con Jarvis**.
 4. Usa **apps de Windows** que tiene instaladas.
-5. Las **fotos de `real arquitectura/`** son el objetivo visual.
+5. Las **fotos de `referencia-visual/`** son el objetivo visual.
 
 Esto cambia el plan anterior en un punto crítico: **no se puede instalar como
 estaba previsto**. Este documento resuelve las cinco, en orden de riesgo.
@@ -155,7 +155,7 @@ después, sin vuelta atrás.
 
 ## 5. Que quede como las fotos
 
-Las referencias están en `real arquitectura/` (4 PNG) y la marca ya está extraída en
+Las referencias están en `referencia-visual/` (4 PNG) y la marca ya está extraída en
 `branding/` (12 logos/iconos + 5 wallpapers, 2,56 MB).
 
 El look se logra con: wallpaper `ORION_OS_Wallpaper_Interfaz.jpg`, tema oscuro,

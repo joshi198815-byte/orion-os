@@ -141,7 +141,7 @@ contra.
 
 El frame in-guest ya muestra el wallpaper, así que medir desvíos de color tiene
 sentido. Base de comparación: `docs/evidence/desktop-mvp/escritorio/in-guest/escritorio.png`
-(`CENTRAL lum=0.0634 color=15.0`) contra `real arquitectura/*.png`
+(`CENTRAL lum=0.0634 color=15.0`) contra `referencia-visual/*.png`
 (referencias: `colorfulness` 55–70, `bordes` 0.13–0.29).
 
 | ID | Tarea | Verificación |
@@ -158,7 +158,7 @@ sentido. Base de comparación: `docs/evidence/desktop-mvp/escritorio/in-guest/es
 |---|---|---|
 | T3.1 | Inventario de hardware (8.1) | **cerrado**: CPU/RAM/GPU/discos de `/proc` y `/sys`, `INVENTORY_OK=SI` |
 | T3.2 | 14 secciones del maestro | **cerrado**: `ausentes=0`, `ServiceRow(readonly=True)` para las de sólo lectura |
-| T3.3 | ~~7.9–7.14 nuevas secciones~~ **corregido**: no existen como tales. Las secciones 9–14 del maestro (Usuarios, Seguridad, Aplicaciones, Actualizaciones, Sistema, Información) **ya están cubiertas** por P18–P22 + P9 | verificado en `real arquitectura/REALARQUITECTURA.MD:684-698` contra `T3.2-MAPA-SECCIONES-MAESTRO.md` |
+| T3.3 | ~~7.9–7.14 nuevas secciones~~ **corregido**: no existen como tales. Las secciones 9–14 del maestro (Usuarios, Seguridad, Aplicaciones, Actualizaciones, Sistema, Información) **ya están cubiertas** por P18–P22 + P9 | verificado en `referencia-visual/REALARQUITECTURA.MD:684-698` contra `T3.2-MAPA-SECCIONES-MAESTRO.md` |
 | T3.4 | Setters reales donde el maestro los exige (§7: "cada sección debe tener una API o servicio real", "los cambios que requieran privilegios deben usar Polkit") | **parcial y declarado**: M9/M10/M11 son de sólo lectura **por decisión** — crear cuentas, cambiar el cortafuegos o instalar paquetes no son acciones del panel hoy, y un botón sin efecto sería peor que su ausencia. M12 y M5 sí tienen setter real (polkit) |
 
 ### FASE 4 — Sesión y gráficos

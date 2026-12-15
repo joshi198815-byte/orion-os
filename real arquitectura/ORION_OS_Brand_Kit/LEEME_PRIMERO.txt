@@ -1,3 +1,0 @@
-ORION OS Brand Kit 1.0
-Abre 04_Guia/GUIA_IDENTIDAD_ORION_OS.md para la guía.
-Los SVG son los archivos maestros editables.

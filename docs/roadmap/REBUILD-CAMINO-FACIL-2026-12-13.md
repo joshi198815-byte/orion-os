@@ -26,7 +26,7 @@ lo que sirve.
 ## Qué se reusa tal cual (valor real ya pagado)
 
 - `desktop/ORION_OS_Desktop_Visual_Final/assets/` — wallpapers y arte de marca.
-- Brands kits (`real arquitectura/ORION_OS_Brand_Kit_1.0.zip`) — logo, tipografía Inter.
+- Brands kits (`referencia-visual/ORION_OS_Brand_Kit_1.0.zip`) — logo, tipografía Inter.
 - Textos en español y decisiones de UX (dock, escritorios, notificaciones).
 - `tests/` de contrato que siguen siendo válidos (idioma, marca, assets).
 - El conocimiento documentado en `.jarvis/memory.md` (lecciones de KWin, QMP, evidencia).

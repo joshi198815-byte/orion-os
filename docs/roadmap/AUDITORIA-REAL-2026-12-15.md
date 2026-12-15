@@ -22,7 +22,7 @@ Scripts: `.jarvis/scripts/audit-*.ps1`; salidas crudas: `.jarvis/tmp/audit-*.txt
 
 - Repo privado `joshi198815-byte/orion-os`, 289 commits, HEAD `973f72f` hoy 11:28 -0600.
 - Es un perfil `archiso` (`orion-profile/`) + 4 tests/CI Python. **366 archivos versionados**:
-  `orion-profile` 130, `real arquitectura` 59, `branding` 56, `docs` 49, `tools` 36, `tests` 28.
+  `orion-profile` 130, `referencia-visual` 59, `branding` 56, `docs` 49, `tools` 36, `tests` 28.
 - Código real (conteo): .py 44 arch / 7068 líneas, .sh 22 / 1171, .qml 5 / 776, .js 1 / 99,
   .desktop 19, .service 1. El resto son assets.
 - Producto propio instalable: **9 binarios** en `usr/local/bin` (`orion-asistente`, `orion-bienvenida`,
@@ -57,10 +57,10 @@ Scripts: `.jarvis/scripts/audit-*.ps1`; salidas crudas: `.jarvis/tmp/audit-*.txt
 ## 4. Basura concreta en ORION (medido)
 
 1. **Assets triplicados**: 61 grupos de archivos con el **mismo MD5** (`.jarvis/tmp/orion-dupes.txt`).
-   `real arquitectura/` (59 archivos versionados, 10.37 MB) es copia de `branding/` (56 versionados)
+   `referencia-visual/` (59 archivos versionados, 10.37 MB) es copia de `branding/` (56 versionados)
    y de `orion-profile/airootfs/usr/share/...`. Ej.: `ORION_OS_Logo_Principal.svg` existe en
-   `branding/Brand_Kit/01_Logos/` y en `real arquitectura/ORION_OS_Brand_Kit/01_Logos/`.
-   Además nombres con espacios y acentos (`real arquitectura/Escritorio futurista ORION OS espacial.png`).
+   `branding/Brand_Kit/01_Logos/` y en `referencia-visual/ORION_OS_Brand_Kit/01_Logos/`.
+   Además nombres con espacios y acentos (`referencia-visual/Escritorio futurista ORION OS espacial.png`).
 2. **`tools/preview/`: 30 archivos (136.5 KB), 26 sin ninguna referencia en tests**; nombres de
    parche descartable: `estado-parche2.sh`, `rebuild-definitivo.sh`, `ver-ahora.sh`,
    `parchear-diag2.sh`, `estado-build.sh`, `estado-final.sh`. En total `tools/` tiene 41 archivos,
@@ -119,6 +119,6 @@ mide, pero con menos contrato).
 3. Voz real: empaquetar vosk+piper+modelo `es_AR.onnx` (o degradar la promesa del README).
 4. Distribución: repo pacman propio (calamares / paquetes AUR) + actualizador; o aceptar archinstall
    como instalador oficial y decirlo en README.
-5. Limpieza: consolidar `branding/` + `real arquitectura/` (61 grupos duplicados), archivar
+5. Limpieza: consolidar `branding/` + `referencia-visual/` (61 grupos duplicados), archivar
    `tools/preview/` (26/30 sin referencias), borrar ISO local y `.jarvis/tmp/moonos` (420 MB).
 6. Copias del sistema y firewall (snapper/ufw) si se busca paridad de producto.

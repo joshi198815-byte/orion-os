@@ -1,8 +1,8 @@
 # Identidad visual de ORION OS (F2, 2026-12-13)
 
 Objetivo del usuario: "las fotos de referencia es como tiene que quedar ORION".
-Referencia: `real arquitectura/Interfaz futurista de ORION OS en el espacio.png`
-y el resto de `real arquitectura/`.
+Referencia: `referencia-visual/Interfaz futurista de ORION OS en el espacio.png`
+y el resto de `referencia-visual/`.
 
 ## Qué quedó aplicado en la imagen
 

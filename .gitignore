@@ -12,7 +12,7 @@ orion-profile/work/
 *.vmdk
 
 # Paquetes de assets entregados (el contenido extraido si se versiona)
-real arquitectura/*.zip
+referencia-visual/*.zip
 
 # Python
 __pycache__/

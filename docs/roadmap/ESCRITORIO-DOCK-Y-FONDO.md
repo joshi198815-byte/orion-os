@@ -132,5 +132,5 @@ in-guest queda para cuando esa corrida termine. Comando:
 
 ```bash
 tools/testing/t6-chain.sh     # stage + imagen + boot-prepare + sonda in-guest
-# luego: screenshot por QMP y comparar contra real arquitectura/*.png
+# luego: screenshot por QMP y comparar contra referencia-visual/*.png
 ```
