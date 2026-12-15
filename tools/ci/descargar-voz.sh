@@ -23,6 +23,11 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$PKGDIR" "$DAT/voces" "$LIB/piper"
 
+# Se descomprime con bsdtar (libarchive trae pacman en Arch base). `unzip` NO
+# esta en el contenedor archlinux:latest: el primer build murio con
+# `modelo_sin_am` sin decir que faltaba la herramienta (run 49614768782).
+command -v bsdtar >/dev/null 2>&1 || { echo "VOZ=FAIL motivo=sin_bsdtar"; exit 1; }
+
 VOSK_WHL="https://files.pythonhosted.org/packages/fc/ca/83398cfcd557360a3d7b2d732aee1c5f6999f68618d1645f38d53e14c9ff/vosk-0.3.45-py3-none-manylinux_2_12_x86_64.manylinux2010_x86_64.whl"
 VOSK_WHL_SHA="25e025093c4399d7278f543568ed8cc5460ac3a4bf48c23673ace1e25d26619f"
 MODELO_ZIP="https://alphacephei.com/vosk/models/vosk-model-small-es-0.42.zip"
@@ -58,7 +63,9 @@ if [ "${ORION_VOZ_FORZAR:-0}" != "1" ] && [ -f "$PKGDIR/vosk/__init__.py" ] && [
 else
   if bajar "$VOSK_WHL" "$TMP/vosk.whl" "$VOSK_WHL_SHA" && por_tamano "$TMP/vosk.whl" 1000000; then
     rm -rf "$PKGDIR/vosk"
-    unzip -q -o "$TMP/vosk.whl" 'vosk/*' -d "$TMP/dv" && mv "$TMP/dv/vosk" "$PKGDIR/vosk"
+    bsdtar -xf "$TMP/vosk.whl" -C "$TMP" 'vosk/*' 2>/dev/null || bsdtar -xf "$TMP/vosk.whl" -C "$TMP"
+    [ -f "$TMP/vosk/__init__.py" ] || { echo "VOZ=FAIL motivo=vosk_sin_init"; exit 1; }
+    mv "$TMP/vosk" "$PKGDIR/vosk"
     echo "VOZ: vosk listo"
   else
     echo "VOZ=FAIL motivo=vosk"; exit 1
@@ -71,8 +78,9 @@ if [ "${ORION_VOZ_FORZAR:-0}" != "1" ] && [ -f "$DAT/modelo/am/final.mdl" ]; the
 else
   if bajar "$MODELO_ZIP" "$TMP/modelo.zip" && por_tamano "$TMP/modelo.zip" 10000000; then
     rm -rf "$TMP/dm" "$DAT/modelo"
-    unzip -q -o "$TMP/modelo.zip" -d "$TMP/dm"
-    CANDIDATO="$(find "$TMP/dm" -maxdepth 2 -type d -name am | head -1)"
+    mkdir -p "$TMP/dm"
+    bsdtar -xf "$TMP/modelo.zip" -C "$TMP/dm" || { echo "VOZ=FAIL motivo=modelo_tar"; exit 1; }
+    CANDIDATO="$(find "$TMP/dm" -maxdepth 3 -type d -name am | head -1)"
     [ -n "$CANDIDATO" ] || { echo "VOZ=FAIL motivo=modelo_sin_am"; exit 1; }
     mv "$(dirname "$CANDIDATO")" "$DAT/modelo"
     echo "VOZ: modelo listo"

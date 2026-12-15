@@ -17,7 +17,7 @@ on:
       version:
         description: "Version a publicar (debe coincidir con el archivo VERSION)"
         required: true
-        default: "0.2.0"
+        default: "0.3.0"
       borrador:
         description: "Publicar como borrador (true/false)"
         required: false

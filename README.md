@@ -14,9 +14,18 @@ tag `legacy-pre-rebuild`; este repo arranca de cero por el camino probado.
 - [x] **F1** Esqueleto `archiso` (`orion-profile/`) con BIOS+UEFI, espanol y KDE.
 - [x] **F2** Identidad aplicada (tema, wallpapers, Inter) y **verificada en el live**:
       el escritorio se dibuja y se comprueba en CI con captura (`ESCRITORIO=OK`).
-- [ ] **F3** Asistente con voz + navegador preconfigurado.
-- [x] **F4** Instalador `archinstall` (lanzador `orion-instalar`) y **prueba BIOS y UEFI**
+- [x] **F3** Asistente con voz real offline (vosk + modelo es + Piper + 2 voces) y
+      navegador preconfigurado. Sin las piezas de voz el build se corta (`VOZ=FAIL`).
+- [x] **F4** Instalador `orion-instalar` (archinstall, TUI) y **prueba BIOS y UEFI**
       en CI: arranque por syslinux y por OVMF, los dos con `ESCRITORIO=OK`.
+- [x] **F5** Paridad con MoonOS (2026-12-15): 67 paquetes oficiales que faltaban
+      (escritorio KDE: kscreen/powerdevil/polkit-kde-agent/xdg-desktop-portal-kde/bluedevil;
+      snapshots: snapper/snap-pac/grub-btrfs; drivers: dkms/nvidia-open-dkms; ufw/flatpak/gaming),
+      `orion-instalar --auto` (instalacion desatendida, GPT BIOS+UEFI, pacstrap) con
+      verificador en QEMU, `orion-actualizar`, `orion-drivers`, `orion-firewall`,
+      `orion-copias`, release de la ISO partida (<2 GiB) y `/etc/orion/version`.
+- [ ] Pendiente: instalacion en disco todavia no corrida en CI (workflow manual
+      `.github/workflows/instalacion-vm-test.yml`); kernel `linux-zen` no adoptado.
 - [ ] Escritorio fino (queda al final): tarjeta del asistente duplicada en la captura
       y menu inline; ver `.jarvis/progress.md`.
 
@@ -34,7 +43,7 @@ Despues:
 bash orion-profile/build.sh
 ```
 
-Salida esperada: `BUILD=OK iso=out/orion-os-0.2.0-x86_64.iso bytes=...`.
+Salida esperada: `BUILD=OK iso=out/orion-os-0.3.0-x86_64.iso bytes=...`.
 
 Si el host no es Arch, el script falla temprano con `BUILD=FAIL este host no es
 Arch (falta pacman)`. No hay build desde Windows.
