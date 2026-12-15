@@ -47,7 +47,11 @@ kdialog --title "ORION OS" \
 • El orbe de la barra superior abre el menú ORION (aplicaciones, categorías, espacios de trabajo).
 • Los iconos de la izquierda son tus carpetas.
 • Para instalar ORION OS en el disco: «Instalar ORION OS» en el escritorio, o en una terminal: orion-instalar
-• Configuración completa: la app Configuración de KDE (menú ORION → Configuración)." \
+• Configuración de ORION: el panel «Configuración» de la barra (firewall, copias, controladores,
+  actualizaciones, fondo y energía) o, en una terminal: orion-actualizar --estado · orion-copias --listar ·
+  orion-firewall --estado
+• Copias de seguridad del sistema: orion-copias --crear (snapper + grub-btrfs)
+• Actualizar paquetes: orion-actualizar --aplicar" \
     2>/dev/null || { log "salteo msgbox_cancelado"; exit 0; }
 
 SEL=$(kdialog --title "ORION OS" --checklist \
