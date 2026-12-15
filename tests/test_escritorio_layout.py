@@ -69,6 +69,18 @@ class FondoYAsistenteTest(unittest.TestCase):
         self.assertIn("activityId=", cuerpo)
         self.assertNotIn("activityId=00000000-0000-0000-0000-000000000000", cuerpo)
 
+    def test_el_containment_del_escritorio_no_es_inmutable(self):
+        """Con immutability=1 Plasma descarta el bloque y crea otro.
+
+        Medido con el appletsrc real del guest (run 49441135799): Plasma borro
+        [Containments][1] y creo un [Containments][32] con el wallpaper; el
+        applet 2 (tarjeta del asistente) desaparecio del archivo.
+        """
+        cuerpo = seccion(self.texto, "[Containments][1]")
+        inmutable = re.search(r"(?m)^immutability=1\s*$", cuerpo)
+        self.assertIsNone(inmutable, "el containment del escritorio no puede ser inmutable")
+        self.assertIn("plugin=org.kde.plasma.folder", cuerpo)
+
     def test_el_wallpaper_declarado_existe_en_el_perfil(self):
         """Un file:/// a una ruta inexistente deja el escritorio en negro."""
         general = seccion(self.texto, "[Containments][1][Wallpaper][org.kde.image][General]")

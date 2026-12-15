@@ -1,7 +1,9 @@
 [Containments][1]
 activityId=
 formfactor=0
-immutability=1
+# SIN immutability=1: con el containment inmutable Plasma descarta el bloque y
+# crea otro (medido, run 49441135799: aparecio un [Containments][32] nuevo con el
+# wallpaper y se perdio la tarjeta del asistente que vivia en el applet 2).
 lastScreen=0
 location=0
 plugin=org.kde.plasma.folder
