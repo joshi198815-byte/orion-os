@@ -44,14 +44,15 @@ def test_descargador_baja_las_cuatro_piezas():
     assert "rhasspy/piper/releases/download" in txt
     assert "rhasspy/piper-voices" in txt
     # rutas que despues usa el asistente
-    for ruta in ("usr/lib/orion-voz", "usr/share/orion/voz/modelo", "usr/share/orion/voz/voces"):
+    for ruta in ('LIB="$ROOT/usr/share/orion/voz"', 'DAT="$ROOT/usr/share/orion/voz"',
+                 "$DAT/modelo", "$DAT/voces", '"$LIB/piper"'):
         assert ruta in txt, "falta %s en el descargador" % ruta
 
 
 def test_descargador_valida_el_veredicto_con_archivos_reales():
     txt = leer(DESCARGADOR)
     # las variables apuntan a las rutas reales de la ISO
-    assert 'LIB="$ROOT/usr/lib/orion-voz"' in txt
+    assert 'LIB="$ROOT/usr/share/orion/voz"' in txt
     assert 'PKGDIR="$LIB/python"' in txt
     assert 'DAT="$ROOT/usr/share/orion/voz"' in txt
     for archivo in ("vosk/libvosk.so", "modelo/am/final.mdl", "piper/piper", ".onnx"):
@@ -67,7 +68,7 @@ def test_preparar_llama_al_descargador_y_corta_el_build():
 
 def test_asistente_busca_las_piezas_de_la_iso():
     txt = leer(ASISTENTE)
-    assert 'os.environ.get("ORION_VOZ_DIR", "/usr/lib/orion-voz")' in txt
+    assert 'os.environ.get("ORION_VOZ_DIR", "/usr/share/orion/voz")' in txt
     assert 'ORION_PIPER_BIN = os.path.join(ORION_VOZ_DIR, "piper", "piper")' in txt
     assert 'ORION_VOCES_DIR = os.environ.get("ORION_VOCES_DIR", "/usr/share/orion/voz/voces")' in txt
     assert "es_AR-daniela-high.onnx" in txt
@@ -88,9 +89,9 @@ def test_dependencias_python_de_vosk_en_la_imagen():
 def test_sonda_comprueba_la_voz_real():
     txt = leer(SONDA)
     assert "CHK_ok=voz" in txt
-    assert "/usr/lib/orion-voz/python/vosk/libvosk.so" in txt
+    assert "/usr/share/orion/voz/python/vosk/libvosk.so" in txt
     assert "/usr/share/orion/voz/modelo/am/final.mdl" in txt
-    assert "/usr/lib/orion-voz/piper/piper" in txt
+    assert "/usr/share/orion/voz/piper/piper" in txt
     assert "CHK_ok=vosk_import" in txt
 
 
@@ -109,8 +110,26 @@ def test_build_verifica_la_voz_dentro_de_la_iso():
     assert "unsquashfs -ll" in txt, "no lista el contenido del sfs"
     assert "ISO_CONTENIDO=OK" in txt
     assert "ISO=FAIL motivo=contenido_incompleto" in txt
-    for pieza in ("usr/lib/orion-voz/python/vosk/libvosk.so",
+    for pieza in ("usr/share/orion/voz/python/vosk/libvosk.so",
                   "usr/share/orion/voz/modelo/am/final.mdl",
-                  "usr/lib/orion-voz/piper/piper",
-                  "etc/orion/version"):
+                  "usr/share/orion/voz/piper/piper",
+                  "usr/share/orion/instalar/paquetes-base.txt"):
         assert pieza in txt, "el build no verifica %s en la ISO" % pieza
+
+
+def test_perfil_de_python_para_import_vosk():
+    """El .pth en site-packages no se puede escribir en preparar (python todavia
+    no esta instalado): va por /etc/profile.d con PYTHONPATH."""
+    txt = (REPO / "tools" / "ci" / "descargar-voz.sh").read_text(encoding="utf-8")
+    assert "etc/profile.d/orion-voz.sh" in txt
+    assert "PYTHONPATH" in txt and "/usr/share/orion/voz/python" in txt
+    sonda = (REPO / "tools" / "ci" / "diagnosticar-arranque.py").read_text(encoding="utf-8")
+    assert "PYTHONPATH=/usr/share/orion/voz/python python3 -c" in sonda, \
+        "la sonda tiene que importar vosk con el mismo PYTHONPATH que el perfil.d"
+
+
+def test_el_build_vuelca_lo_que_hay_en_el_sfs():
+    """Sin el volcado ya se perdio una corrida adivinando (run 49622575682)."""
+    txt = (REPO / "tools" / "ci" / "construir-iso.sh").read_text(encoding="utf-8")
+    assert "ISO_TIENE=" in txt
+    assert "ISO_FALTA=" in txt

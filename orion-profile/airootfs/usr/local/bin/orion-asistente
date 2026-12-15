@@ -49,7 +49,7 @@ JARVIS_DIR = os.path.expanduser("~/jarvis")
 # tools/ci/descargar-voz.sh deja las piezas dentro de la ISO (vosk + modelo +
 # piper + voces es). Si estan, el asistente habla con voz real; si no, sigue
 # en texto. Se comprueban archivos reales, no promesas.
-ORION_VOZ_DIR = os.environ.get("ORION_VOZ_DIR", "/usr/lib/orion-voz")
+ORION_VOZ_DIR = os.environ.get("ORION_VOZ_DIR", "/usr/share/orion/voz")
 ORION_VOSK_PY = os.path.join(ORION_VOZ_DIR, "python")
 ORION_PIPER_BIN = os.path.join(ORION_VOZ_DIR, "piper", "piper")
 ORION_VOCES_DIR = os.environ.get("ORION_VOCES_DIR", "/usr/share/orion/voz/voces")

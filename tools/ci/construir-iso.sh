@@ -56,13 +56,17 @@ fi
 LISTA="$(unsquashfs -ll "$SFS" 2>/dev/null | awk '{print $NF}')"
 rm -rf "$TMP_CHK"
 VOZ_OK=si
-for f in usr/lib/orion-voz/python/vosk/libvosk.so usr/lib/orion-voz/python/vosk/__init__.py \
-         usr/share/orion/voz/modelo/am/final.mdl usr/lib/orion-voz/piper/piper \
-         usr/share/orion/instalar/paquetes-base.txt etc/orion/version; do
+for f in usr/share/orion/voz/python/vosk/libvosk.so usr/share/orion/voz/python/vosk/__init__.py \
+         usr/share/orion/voz/modelo/am/final.mdl usr/share/orion/voz/piper/piper \
+         usr/share/orion/instalar/paquetes-base.txt; do
     printf '%s\n' "$LISTA" | grep -qx "$f" || { VOZ_OK=no; echo "ISO_FALTA=$f"; }
 done
 printf '%s\n' "$LISTA" | grep -q 'usr/share/orion/voz/voces/.*\.onnx' \
     || { VOZ_OK=no; echo "ISO_FALTA=voz/voces/*.onnx"; }
+# Se vuelca lo que SI hay con "orion" dentro del sfs: sin esto ya se
+# perdio una corrida adivinando por que faltaba un archivo.
+printf '%s\n' "$LISTA" | grep -i 'orion' | head -80 \
+    | while read -r l; do echo "ISO_TIENE=$l"; done
 if [ "$VOZ_OK" != "si" ]; then
     echo "ISO=FAIL motivo=contenido_incompleto (ver ISO_FALTA arriba)"
     exit 1

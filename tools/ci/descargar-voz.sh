@@ -2,11 +2,12 @@
 # Descarga la voz offline de ORION OS dentro del airootfs antes de mkarchiso.
 #
 # Que baja (mismas piezas que usa MoonOS en moonos/luna-recursos.sh, medido):
-#   1. vosk (rueda oficial de PyPI): paquete python `vosk` + libvosk.so.
-#      -> $ROOT/usr/lib/orion-voz/python/vosk   (libvosk.so vive adentro)
-#   2. modelo chico de espanol de Vosk (~40 MB) -> $ROOT/usr/share/orion/voz/modelo
-#   3. Piper (texto -> voz) -> $ROOT/usr/lib/orion-voz/piper/piper
-#   4. voces es_AR/daniela y es_MX/claude -> $ROOT/usr/share/orion/voz/voces
+#   Todo va bajo $ROOT/usr/share/orion/voz (un solo arbol, el que la ISO
+#   demostro conservar; usr/lib/orion-voz no llegaba al airootfs.sfs):
+#   1. vosk (rueda oficial de PyPI) -> voz/python/vosk (libvosk.so adentro)
+#   2. modelo chico de espanol de Vosk -> voz/modelo
+#   3. Piper (texto -> voz) -> voz/piper/piper
+#   4. voces es_AR/daniela y es_MX/claude -> voz/voces
 #
 # Contrato de salida (se lee, no se asume):
 #   VOZ=OK libvosk=<si> modelo=<si> piper=<si> voces=<n>
@@ -16,7 +17,7 @@
 set -uo pipefail
 
 ROOT="${1:?falta la carpeta airootfs}"
-LIB="$ROOT/usr/lib/orion-voz"
+LIB="$ROOT/usr/share/orion/voz"
 PKGDIR="$LIB/python"
 DAT="$ROOT/usr/share/orion/voz"
 TMP="$(mktemp -d)"
@@ -119,15 +120,15 @@ for voz in "${VOCES[@]}"; do
   fi
 done
 
-# 4b) .pth en los site-packages del python de la imagen: asi `import vosk`
-#     funciona para CUALQUIER python3 (no solo dentro de orion-asistente, que
-#     agrega la ruta a mano). Sin esto la sonda in-guest fallaba vosk_import
-#     con el paquete presente (run 49616217378).
-for SP in "$ROOT"/usr/lib/python3*/site-packages; do
-  [ -d "$SP" ] || continue
-  echo "/usr/lib/orion-voz/python" > "$SP/orion-voz.pth"
-  echo "VOZ: .pth en ${SP#$ROOT}"
-done
+# 4b) PYTHONPATH para `import vosk` fuera del asistente. NO se puede escribir
+#     un .pth en preparar.sh: los site-packages de python todavia no existen
+#     (los instala mkarchiso despues de copiar el airootfs). Medido en el run
+#     49622575682: el .pth no se escribio en ningun lado.
+mkdir -p "$ROOT/etc/profile.d"
+cat > "$ROOT/etc/profile.d/orion-voz.sh" <<'PERFIL'
+export PYTHONPATH="/usr/share/orion/voz/python${PYTHONPATH:+:$PYTHONPATH}"
+PERFIL
+echo "VOZ: profile.d orion-voz.sh listo"
 
 # 5) veredicto: se comprueba el resultado, no la intencion
 VOCES_OK=$(ls "$DAT/voces"/*.onnx 2>/dev/null | wc -l)

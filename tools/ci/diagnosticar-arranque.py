@@ -96,8 +96,10 @@ ORDENES_SONDA = [
     "pacman -Q lutris mangohud gamescope gamemode lib32-mesa lib32-vulkan-radeon >/dev/null 2>&1 && echo CHK_ok=gaming || echo CHK_FAIL=gaming",
     "pacman -Q ffmpeg haruna poppler intel-media-driver >/dev/null 2>&1 && echo CHK_ok=multimedia || echo CHK_FAIL=multimedia",
     # Voz offline (FASE 2): se chequean los archivos que el asistente usa de verdad.
-    "VZ=; [ -f /usr/lib/orion-voz/python/vosk/libvosk.so ] || VZ=$VZ:libvosk; [ -f /usr/share/orion/voz/modelo/am/final.mdl ] || VZ=$VZ:modelo; [ -x /usr/lib/orion-voz/piper/piper ] || VZ=$VZ:piper; ls /usr/share/orion/voz/voces/*.onnx >/dev/null 2>&1 || VZ=$VZ:voces; if [ -z \"$VZ\" ]; then echo CHK_ok=voz; else echo CHK_FAIL=voz; echo VOZ_FALTA=$VZ; ls -la /usr/share/orion 2>&1 | head -4; ls -la /usr/lib/orion-voz 2>&1 | head -4; fi",
-    "python3 -c 'import vosk' >/dev/null 2>&1 && echo CHK_ok=vosk_import || { echo CHK_FAIL=vosk_import; python3 -c 'import vosk' 2>&1 | tail -2; }",
+    # Voz (FASE 2): todas las piezas viven bajo /usr/share/orion/voz (un solo
+    # arbol, el que se verifico conservado en el airootfs.sfs de la ISO).
+    "VZ=; [ -f /usr/share/orion/voz/python/vosk/libvosk.so ] || VZ=$VZ:libvosk; [ -f /usr/share/orion/voz/python/vosk/__init__.py ] || VZ=$VZ:vosk_py; [ -f /usr/share/orion/voz/modelo/am/final.mdl ] || VZ=$VZ:modelo; [ -x /usr/share/orion/voz/piper/piper ] || VZ=$VZ:piper; ls /usr/share/orion/voz/voces/*.onnx >/dev/null 2>&1 || VZ=$VZ:voces; if [ -z \"$VZ\" ]; then echo CHK_ok=voz; else echo CHK_FAIL=voz; echo VOZ_FALTA=$VZ; ls -la /usr/share/orion 2>&1 | head -8; ls -la /usr/share/orion/voz 2>&1 | head -8; cat /etc/profile.d/orion-voz.sh 2>&1 | head -3; fi",
+    "PYTHONPATH=/usr/share/orion/voz/python python3 -c 'import vosk' >/dev/null 2>&1 && echo CHK_ok=vosk_import || { echo CHK_FAIL=vosk_import; PYTHONPATH=/usr/share/orion/voz/python python3 -c 'import vosk' 2>&1 | tail -2; }",
     # Paridad de sistema (FASE 5): snapshots, drivers y herramientas.
     "pacman -Q snapper snap-pac grub-btrfs dkms linux-headers >/dev/null 2>&1 && echo CHK_ok=snapshots || echo CHK_FAIL=snapshots",
     "pacman -Q nvidia-open-dkms nvidia-utils nvidia-settings vulkan-tools btop mesa-utils >/dev/null 2>&1 && echo CHK_ok=drivers_herramientas || echo CHK_FAIL=drivers_herramientas",

@@ -153,8 +153,11 @@ if [ -z "$VERSION_REPO" ]; then
   echo "PREPARAR=FAIL VERSION vacio"
   exit 7
 fi
-mkdir -p "$PERFIL/airootfs/etc/orion"
+mkdir -p "$PERFIL/airootfs/etc/orion" "$PERFIL/airootfs/usr/share/orion/instalar"
 echo "$VERSION_REPO" > "$PERFIL/airootfs/etc/orion/version"
+# Copia en el arbol que la ISO demostro conservar (usr/share/orion):
+# el run 49622575682 perdio etc/orion/version en el airootfs.sfs.
+echo "$VERSION_REPO" > "$PERFIL/airootfs/usr/share/orion/instalar/version"
 echo "VERSION_ISO=OK $VERSION_REPO"
 
 echo "PREPARAR=OK enlaces + capa + locale + marca"
