@@ -60,9 +60,13 @@ y **mide la captura**; no basta que el job pase:
   los dos tienen que imprimir `ESCRITORIO=OK`.
 - **Sonda de identidad** dentro del live (`diagnosticar-arranque.py --sonda`):
   entra por consola serie y comprueba EN EL GUEST lo que los tests solo pueden
-  ver en el repo: `os-release` propio, binarios `orion-*`, teclado `latam`,
-  3+ plasmoids `org.orion`, icono de instalar y zona `America/Argentina`.
-  Tiene que imprimir `SONDA_IDENTIDAD=OK` (medido: `SONDA_OK=11`, run 49486413264).
+  ver en el repo: `os-release` propio, binarios `orion-*`, `archinstall`,
+  `orion-asistente`, `aplay` y `espeak-ng` (la voz), teclado `latam`, 3+
+  plasmoids `org.orion`, icono de instalar, zona `America/Argentina` y la marca
+  `ORION OS` en el menu de arranque del propio ISO montado.
+  Tiene que imprimir `SONDA_IDENTIDAD=OK` (medido: `SONDA_OK=16`, run 49555911538).
+  El umbral se deriva de la lista de chequeos (`chequeos_esperados() - 1`), no es
+  un numero fijo: con 16 chequeos, un `>= 9` dejaba aprobar la mitad sin correr.
 - **Tests de contrato** antes de construir: `unittest discover -s tests`.
 - Si falla, el diagnostico entra al guest por **consola serie** (`-serial
   unix:...,server,wait=on`) y trae el journal de plasmashell y el appletsrc final.
