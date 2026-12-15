@@ -1,0 +1,13 @@
+NAME="ORION OS"
+PRETTY_NAME="ORION OS 0.2.0"
+ID=orion
+ID_LIKE=arch
+VERSION="0.2.0 (Guided by Intelligence)"
+VERSION_ID=0.2.0
+VERSION_CODENAME=orion
+BUILD_ID=rolling
+ANSI_COLOR="38;2;56;189;248"
+HOME_URL="https://orion-os.local/"
+DOCUMENTATION_URL="https://github.com/joshi198815-byte/orion-os"
+BUG_REPORT_URL="https://github.com/joshi198815-byte/orion-os/issues"
+LOGO=orion-os

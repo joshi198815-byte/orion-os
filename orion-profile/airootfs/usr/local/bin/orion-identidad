@@ -73,6 +73,9 @@ IDENTIDAD=(
     "usr/share/color-schemes/ORION.colors"
     "usr/share/orion"
     "usr/share/sddm/themes/orion"
+    "etc/os-release"
+    "etc/issue"
+    "etc/machine-info"
     # apps propias (NO orion-live-setup: es del live)
     "usr/local/bin/orion-asistente"
     "usr/local/bin/orion-instalar"
