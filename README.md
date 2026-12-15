@@ -87,6 +87,21 @@ Evidencia archivada: `docs/evidence/escritorio-real/` y `docs/evidence/uefi/`.
   rompia el seat.
 - Arranque **BIOS y UEFI**, los dos probados en CI.
 
+## Que falta
+
+- **La identidad ORION no persiste en el sistema instalado.** `archinstall` instala
+  Arch desde los repos y usa el `/etc/skel` del paquete `filesystem`, no el
+  nuestro: el sistema recien instalado arranca con Plasma de fabrica (sin menu
+  ORION, sin asistente, sin wallpaper ni esquema, sin `orion-instalar`). El
+  sistema funciona, pero pierde la marca. Plan en
+  `docs/roadmap/PENDIENTE-IDENTIDAD-INSTALADO-2026-12-15.md`.
+- **Asistente con voz**: el codigo esta, pero Vosk y Piper son paquetes de AUR y
+  el perfil solo usa repos oficiales; sin ellos el asistente queda en modo texto
+  (no finge voz).
+- **Escritorio fino** (lo ultimo): en la captura la tarjeta del asistente sale
+  duplicada y el menu se dibuja inline. El medidor de CI pasa igual porque mira
+  colores y cobertura, no el layout; `.jarvis/progress.md` tiene el detalle.
+
 ## Que NO es
 
 - No es un SO con kernel propio.

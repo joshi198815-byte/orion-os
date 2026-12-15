@@ -155,6 +155,7 @@ class ExecsDelPerfilTest(unittest.TestCase):
     def _desktops(self):
         rutas = list((AIROOT / "usr" / "share" / "applications").glob("*.desktop"))
         rutas += list((AIROOT / "etc" / "skel" / "Desktop").glob("*.desktop"))
+        rutas += list((AIROOT / "etc" / "skel" / ".config" / "autostart").glob("*.desktop"))
         return rutas
 
     def _ejecutable(self, texto):
