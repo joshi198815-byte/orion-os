@@ -91,4 +91,27 @@ else
   exit 4
 fi
 
-echo "PREPARAR=OK enlaces + capa + locale"
+# 4. Branding del menu de arranque (isolinux/syslinux/grub/systemd-boot).
+#    El perfil NO versiona isolinux/ ni efiboot/: build.sh copia la base releng
+#    y esos archivos dicen "Arch Linux install medium". Se reescribe el TITULO
+#    en los .cfg/.conf de arranque (nunca los kernel params: no llevan esa
+#    frase). Si archiso cambia la redaccion se avisa y no se corta el build.
+CAMBIO=0
+for cfg in "$PERFIL"/isolinux/*.cfg \
+           "$PERFIL"/syslinux/*.cfg \
+           "$PERFIL"/grub/*.cfg \
+           "$PERFIL"/efiboot/loader/loader.conf \
+           "$PERFIL"/efiboot/loader/entries/*.conf; do
+  [ -f "$cfg" ] || continue
+  if grep -qi 'Arch Linux' "$cfg" 2>/dev/null; then
+    sed -i 's/Arch Linux install medium/ORION OS live/g; s/Arch Linux/ORION OS/g' "$cfg"
+    CAMBIO=$((CAMBIO + 1))
+  fi
+done
+if [ "$CAMBIO" -gt 0 ]; then
+  echo "ARRANQUE_MARCA=OK archivos=$CAMBIO"
+else
+  echo "ARRANQUE_MARCA=AVISO sin_cambios (revisar redaccion de la base archiso)"
+fi
+
+echo "PREPARAR=OK enlaces + capa + locale + marca"

@@ -73,5 +73,70 @@ class PerfilLimpioTest(unittest.TestCase):
         self.assertEqual(raros, [])
 
 
+PREPARAR = REPO / "orion-profile" / "preparar.sh"
+
+
+class MarcaDelArranqueTest(unittest.TestCase):
+    """El menu de arranque no puede decir "Arch Linux\".
+
+    El perfil NO versiona isolinux/ ni efiboot/: build.sh copia la base releng y
+    sus .cfg dicen "Arch Linux install medium". preparar.sh (que corre sobre el
+    perfil ya copiado, lo llaman build.sh y tools/ci/construir-iso.sh) reescribe
+    el TITULO en los .cfg/.conf de arranque.
+    """
+
+    def setUp(self):
+        self.texto = leer(PREPARAR)
+
+    def test_preparar_reescribe_la_marca_de_arch(self):
+        self.assertIn("Arch Linux", self.texto)
+        self.assertIn("ORION OS", self.texto)
+        self.assertRegex(self.texto, r"sed -i[^\n]*s/Arch Linux")
+
+    def test_toca_los_cuatro_caminos_de_arranque(self):
+        for camino in ("isolinux/*.cfg", "syslinux/*.cfg", "grub/*.cfg",
+                       "efiboot/loader/entries/*.conf"):
+            self.assertIn(camino, self.texto, f"no reescribe {camino}")
+
+    def test_avisa_si_no_hay_nada_que_cambiar_sin_romper_el_build(self):
+        """Si archiso cambia la redaccion: aviso, no exit != 0."""
+        self.assertIn("ARRANQUE_MARCA=AVISO", self.texto)
+        self.assertNotRegex(self.texto, r"ARRANQUE_MARCA=AVISO[^\n]*\nexit")
+
+    def test_dice_cuantos_archivos_cambio(self):
+        self.assertIn("ARRANQUE_MARCA=OK archivos=", self.texto)
+
+
+class FinesDeLineaTest(unittest.TestCase):
+    """Ningun .sh del perfil puede llevar CRLF: bash lo rechaza.
+
+    Medido en este turno: editar preparar.sh desde Windows con Path.write_text
+    (modo texto) le puso CRLF y `bash -n` fallo con
+    "syntax error near unexpected token `$'{\r''".
+    """
+
+    def test_los_scripts_del_perfil_son_lf(self):
+        malos = []
+        for p in sorted(AIROOT.rglob("*.sh")):
+            if b"\r\n" in p.read_bytes():
+                malos.append(str(p.relative_to(AIROOT)))
+        self.assertEqual(malos, [], "scripts con CRLF: %s" % malos)
+
+    def test_los_build_sh_del_repo_son_lf(self):
+        for p in (REPO / "orion-profile" / "build.sh",
+                  REPO / "orion-profile" / "preparar.sh",
+                  REPO / "tools" / "ci" / "construir-iso.sh"):
+            if p.is_file():
+                self.assertNotIn(b"\r\n", p.read_bytes(), str(p))
+
+    def test_los_binarios_de_orion_son_lf(self):
+        bin_dir = AIROOT / "usr" / "local" / "bin"
+        if not bin_dir.is_dir():
+            self.skipTest("sin usr/local/bin")
+        malos = [p.name for p in bin_dir.iterdir()
+                 if p.is_file() and b"\r\n" in p.read_bytes()]
+        self.assertEqual(malos, [], "binarios con CRLF: %s" % malos)
+
+
 if __name__ == "__main__":
     unittest.main()
