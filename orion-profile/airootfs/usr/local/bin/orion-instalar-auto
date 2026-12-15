@@ -105,8 +105,43 @@ mount "$P_ESP" "$MNT/boot/efi" || fallar mount_esp 9
 # (packages.x86_64 sin los paquetes que solo sirven dentro del ISO).
 mapfile -t PKGS < <(grep -v '^\s*#' "$PAQUETES" | grep -v '^\s*$')
 log "pacstrap ${#PKGS[@]} paquetes (tarda varios minutos)"
+
+# --- 2-bis. Red y sync antes de pacstrap ------------------------------------
+# Medido en el run 49661880666 (UEFI): `INSTALADO=FAIL motivo=pacstrap_fallo`
+# con UN solo renglon en el log ("==> ERROR: Failed to install packages to new
+# root"). El `tail -20` se comio el motivo real y no habia ningun chequeo
+# previo: sin default route pacman falla igual y el sintoma es identico.
+log "red: esperando default route (hasta 30 s)"
+for _ in $(seq 1 30); do
+    ip route show default 2>/dev/null | grep -q default && break
+    sleep 1
+done
+if ip route show default 2>/dev/null | grep -q default; then
+    log "red=si"
+else
+    log "red=no"
+    ip -o addr 2>&1 | while read -r l; do log "red_if: $l"; done
+    fallar sin_red 9
+fi
+# El sync de las bases va aparte: si falla aca, el motivo es del repositorio o
+# del DNS y no se confunde con un paquete que no existe.
+if ! pacman -Sy --noconfirm >/tmp/pacman-sync.log 2>&1; then
+    log "sync fallo ($(wc -l < /tmp/pacman-sync.log) lineas)"
+    while read -r l; do log "sync! $l"; done \
+        < <(grep -Ei 'error|failed|could not|resolve|no se pudo|unable' /tmp/pacman-sync.log | head -10)
+    fallar sync_fallo 9
+fi
+log "sync=OK"
+
 if ! pacstrap -K "$MNT" "${PKGS[@]}" >/tmp/pacstrap.log 2>&1; then
-    tail -20 /tmp/pacstrap.log | while read -r l; do log "pacstrap: $l"; done
+    # El motivo de pacman esta en las lineas con error, no en el final: con un
+    # fallo temprano el `tail -20` deja solo el renglon de pacstrap.
+    log "pacstrap fallo ($(wc -l < /tmp/pacstrap.log) lineas)"
+    while read -r l; do log "pacstrap! $l"; done \
+        < <(grep -Ei 'error|failed|could not|resolve|target not found|invalid|unknown|no se pudo' \
+              /tmp/pacstrap.log | head -25)
+    while read -r l; do log "pacstrap: $l"; done < <(head -10 /tmp/pacstrap.log)
+    while read -r l; do log "pacstrap: $l"; done < <(tail -5 /tmp/pacstrap.log)
     fallar pacstrap_fallo 10
 fi
 genfstab -U "$MNT" >> "$MNT/etc/fstab"

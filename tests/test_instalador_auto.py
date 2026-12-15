@@ -60,6 +60,26 @@ def test_auto_instala_con_pacstrap_y_configura_el_sistema():
     assert "/usr/share/orion/instalar/paquetes-base.txt" in txt
 
 
+def test_auto_diagnostica_pacstrap_antes_de_rendirse():
+    """Un pacstrap fallido tiene que decir POR QUE, no solo que fallo.
+
+    Run 49661880666 (UEFI): `INSTALADO=FAIL motivo=pacstrap_fallo` con un unico
+    renglon en el log ("==> ERROR: Failed to install packages to new root")
+    porque se volcaba solo `tail -20`. Ahora hay preflight de red y sync, y del
+    log de pacstrap se imprimen las lineas con error.
+    """
+    txt = leer(AUTO)
+    assert "ip route show default" in txt, "no chequea default route antes de pacstrap"
+    assert "fallar sin_red" in txt
+    assert "pacman -Sy --noconfirm" in txt, "no hace sync aparte del pacstrap"
+    assert "fallar sync_fallo" in txt
+    assert "pacstrap! " in txt, "no imprime las lineas con error del log de pacstrap"
+    assert "tail -20 /tmp/pacstrap.log" not in txt, "sigue volcando solo el final"
+    # el preflight va antes de pacstrap y el sync tambien
+    assert txt.index("ip route show default") < txt.index('pacstrap -K "$MNT"')
+    assert txt.index("pacman -Sy --noconfirm") < txt.index('pacstrap -K "$MNT"')
+
+
 def test_auto_aplica_identidad_y_verifica_antes_de_decir_ok():
     txt = leer(AUTO)
     assert "orion-identidad --destino" in txt
