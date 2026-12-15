@@ -84,6 +84,9 @@ jobs:
         # asi que pacman usa /var/cache/pacman/pkg: se monta ahi este directorio.
         # La clave depende SOLO de la lista de paquetes y del pacman.conf: un
         # cambio de configuracion del escritorio reusa todo lo descargado.
+        # Solo se restaura si hay que construir la ISO (si la ISO sale de cache
+        # no se usa: son 27 s y 2.57 GiB de descompresion al pedo).
+        if: steps.cache-iso.outputs.cache-hit != 'true'
         continue-on-error: true
         uses: actions/cache@v4
         with:
@@ -117,11 +120,11 @@ jobs:
           grep -q '^ESCRITORIO=OK' verificar.log || { echo "ESCRITORIO=FAIL"; exit 1; }
 
       - name: Diagnostico de arranque (serial del kernel)
-        # Corre SIEMPRE: el journal de plasmashell y el appletsrc final del guest
-        # son la unica forma de ver por que un plasmoid se repite o no dibuja
-        # (medido en el run 49438506509: job success y sin diagnostico, la
-        # captura tenia carteles repetidos sin poder saber la causa).
-        if: always()
+        # Solo cuando la verificacion FALLA: son 162 s por corrida (medido en
+        # 49456853877) y en verde no aporta nada — la captura ya es la prueba.
+        # En rojo si corre: el journal de plasmashell y el appletsrc final del
+        # guest son la unica forma de ver por que un plasmoid no dibuja.
+        if: failure()
         env:
           # Con -serial wait=on el script espera el prompt de login por su
           # cuenta; DIAG_ESPERA es solo el respiro antes de conectar.

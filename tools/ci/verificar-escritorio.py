@@ -100,6 +100,16 @@ def main():
         acel = ["-enable-kvm", "-cpu", "host"]
         print("ACELERACION=kvm")
     else:
+        # SIN KVM se corta aca: medido en el run 49458830512 (runner sin
+        # /dev/kvm), la ISO arranca por TCG y en 240 s no llega al escritorio:
+        # 4 min tirados y el run igual falla. Mejor fallar en 1 s con el motivo
+        # claro (es infra: se relanza) que esperar media hora para nada.
+        # Forzar TCG a proposito: ORION_PERMITIR_TCG=1.
+        if os.environ.get("ORION_PERMITIR_TCG") != "1":
+            print("ACELERACION=sin_kvm")
+            print("ESCRITORIO=FAIL motivo=sin_kvm (este runner no expuso /dev/kvm;"
+                  " relanzar. Para forzar TCG: ORION_PERMITIR_TCG=1)")
+            return 5
         acel = ["-accel", "tcg,thread=multi", "-cpu", "qemu64"]
         print("ACELERACION=tcg")
 
