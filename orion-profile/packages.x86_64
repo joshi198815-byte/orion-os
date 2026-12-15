@@ -134,3 +134,7 @@ papirus-icon-theme
 # estaba pero no abria nada (referencia muerta, medido con el contrato nuevo).
 discover
 vlc
+# alsa-utils: provee `aplay`, que es como orion-asistente reproduce el PCM de
+# piper. espeak-ng (que si esta) habla solo, pero el camino de piper sin aplay
+# se descartaba en silencio. Es repo oficial, no AUR.
+alsa-utils
