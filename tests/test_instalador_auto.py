@@ -75,9 +75,23 @@ def test_auto_diagnostica_pacstrap_antes_de_rendirse():
     assert "fallar sync_fallo" in txt
     assert "pacstrap! " in txt, "no imprime las lineas con error del log de pacstrap"
     assert "tail -20 /tmp/pacstrap.log" not in txt, "sigue volcando solo el final"
-    # el preflight va antes de pacstrap y el sync tambien
-    assert txt.index("ip route show default") < txt.index('pacstrap -K "$MNT"')
-    assert txt.index("pacman -Sy --noconfirm") < txt.index('pacstrap -K "$MNT"')
+    # el preflight va antes del pacstrap
+    assert txt.index("ip route show default") < txt.index('pacstrap "${PACSTRAP_OPTS[@]}" "$MNT"')
+    assert txt.index("pacman -Sy --noconfirm") < txt.index('pacstrap "${PACSTRAP_OPTS[@]}" "$MNT"')
+    # ... y ANTES de borrar el disco: un fallo de red no puede costar el disco
+    # (el literal del comando, no la mencion en el comentario)
+    assert txt.index("ip route show default") < txt.index('sgdisk --zap-all "$DISCO"')
+    assert txt.index("pacman -Sy --noconfirm") < txt.index('sgdisk --zap-all "$DISCO"')
+    # las barras de progreso de pacman usan \r: hay que normalizar antes de volcar
+    assert "tr '\\r' '\\n' < /tmp/pacstrap.log > /tmp/pacstrap.txt" in txt
+    assert "wc -l < /tmp/pacstrap.txt" in txt
+    # --sin-red tiene que hacer algo (antes era una opcion muerta)
+    assert "--sin-red) SIN_RED=1" in txt
+    assert 'PACSTRAP_OPTS+=(-c)' in txt
+    # ip/lsblk/partprobe se usan: tienen que estar en la guarda de herramientas
+    guarda = txt.split("for b in", 1)[1].split("; do", 1)[0]
+    for herramienta in ("ip", "lsblk", "partprobe"):
+        assert herramienta in guarda.split(), "falta %s en la guarda" % herramienta
 
 
 def test_auto_aplica_identidad_y_verifica_antes_de_decir_ok():

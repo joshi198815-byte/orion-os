@@ -28,6 +28,7 @@ ZONA="America/Argentina/Buenos_Aires"
 TECLADO="latam"
 CON_IDENTIDAD=1
 CON_SERIAL=0
+SIN_RED=0
 
 log() { echo "INSTALADOR| $*"; }
 
@@ -41,7 +42,7 @@ while [ $# -gt 0 ]; do
         --teclado) TECLADO="${2:-}"; shift 2 ;;
         --sin-identidad) CON_IDENTIDAD=0; shift ;;
         --serial) CON_SERIAL=1; shift ;;
-        --sin-red) shift ;;
+        --sin-red) SIN_RED=1; shift ;;
         -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
         *) log "AVISO opcion_ignorada=$1"; shift ;;
     esac
@@ -61,7 +62,7 @@ if [ "${ORION_FORZAR_INSTALADOR:-0}" != "1" ] \
     # con imagen (ORION_FORZAR_INSTALADOR=1) sin tocar el resto de la logica.
     fallar no_es_live 3
 fi
-for b in pacstrap genfstab arch-chroot sgdisk mkfs.vfat mkfs.ext4 blkid; do
+for b in pacstrap genfstab arch-chroot sgdisk mkfs.vfat mkfs.ext4 blkid lsblk ip partprobe; do
     command -v "$b" >/dev/null 2>&1 || fallar falta_herramienta_$b 5
 done
 PAQUETES="/usr/share/orion/instalar/paquetes-base.txt"
@@ -70,6 +71,41 @@ PAQUETES="/usr/share/orion/instalar/paquetes-base.txt"
 # El disco NO puede estar en uso (el live corre desde el ISO, no del disco).
 if [ -n "$(lsblk -no MOUNTPOINT "$DISCO" 2>/dev/null | grep -v '^$')" ]; then
     fallar disco_en_uso 6
+fi
+
+# --- 1-bis. Red y sync ANTES de tocar el disco ------------------------------
+# Medido en el run 49661880666 (UEFI): `INSTALADO=FAIL motivo=pacstrap_fallo`
+# con UN solo renglon en el log ("==> ERROR: Failed to install packages to new
+# root"). El `tail -20` se comio el motivo real y no habia ningun chequeo
+# previo: sin default route pacman falla igual y el sintoma es identico.
+#
+# Este bloque va ANTES de `sgdisk --zap-all`: si no hay red, el fallo no puede
+# costarle al usuario el disco ya borrado (el review lo marco y tenia razon).
+if [ "$SIN_RED" = "1" ]; then
+    log "red=omitida (--sin-red: se instala con la cache local del live)"
+else
+    log "red: esperando default route (hasta 30 s)"
+    for _ in $(seq 1 30); do
+        ip route show default 2>/dev/null | grep -q default && break
+        sleep 1
+    done
+    if ip route show default 2>/dev/null | grep -q default; then
+        log "red=si"
+    else
+        log "red=no"
+        ip -o addr 2>&1 | while read -r l; do log "red_if: $l"; done
+        fallar sin_red 9
+    fi
+    # El sync va aparte: si falla aca, el motivo es del repositorio o del DNS y
+    # no se confunde con un paquete que no existe.
+    if ! pacman -Sy --noconfirm >/tmp/pacman-sync.log 2>&1; then
+        tr '\r' '\n' < /tmp/pacman-sync.log > /tmp/pacman-sync.txt 2>/dev/null || cp /tmp/pacman-sync.log /tmp/pacman-sync.txt
+        log "sync fallo ($(wc -l < /tmp/pacman-sync.txt) lineas)"
+        while read -r l; do log "sync! $l"; done \
+            < <(grep -Ei 'error|failed|could not|resolve|no se pudo|unable' /tmp/pacman-sync.txt | head -10)
+        fallar sync_fallo 9
+    fi
+    log "sync=OK"
 fi
 
 # --- 2. Particionado (GPT: BIOS-BOOT + ESP + root) --------------------------
@@ -106,42 +142,27 @@ mount "$P_ESP" "$MNT/boot/efi" || fallar mount_esp 9
 mapfile -t PKGS < <(grep -v '^\s*#' "$PAQUETES" | grep -v '^\s*$')
 log "pacstrap ${#PKGS[@]} paquetes (tarda varios minutos)"
 
-# --- 2-bis. Red y sync antes de pacstrap ------------------------------------
-# Medido en el run 49661880666 (UEFI): `INSTALADO=FAIL motivo=pacstrap_fallo`
-# con UN solo renglon en el log ("==> ERROR: Failed to install packages to new
-# root"). El `tail -20` se comio el motivo real y no habia ningun chequeo
-# previo: sin default route pacman falla igual y el sintoma es identico.
-log "red: esperando default route (hasta 30 s)"
-for _ in $(seq 1 30); do
-    ip route show default 2>/dev/null | grep -q default && break
-    sleep 1
-done
-if ip route show default 2>/dev/null | grep -q default; then
-    log "red=si"
-else
-    log "red=no"
-    ip -o addr 2>&1 | while read -r l; do log "red_if: $l"; done
-    fallar sin_red 9
-fi
-# El sync de las bases va aparte: si falla aca, el motivo es del repositorio o
-# del DNS y no se confunde con un paquete que no existe.
-if ! pacman -Sy --noconfirm >/tmp/pacman-sync.log 2>&1; then
-    log "sync fallo ($(wc -l < /tmp/pacman-sync.log) lineas)"
-    while read -r l; do log "sync! $l"; done \
-        < <(grep -Ei 'error|failed|could not|resolve|no se pudo|unable' /tmp/pacman-sync.log | head -10)
-    fallar sync_fallo 9
-fi
-log "sync=OK"
+# La red y el sync ya se validaron en 1-bis, ANTES de tocar el disco.
+# Con --sin-red se instala con la cache del live: pacstrap -c la reutiliza.
+PACSTRAP_OPTS=(-K)
+[ "$SIN_RED" = "1" ] && PACSTRAP_OPTS+=(-c)
 
-if ! pacstrap -K "$MNT" "${PKGS[@]}" >/tmp/pacstrap.log 2>&1; then
+if ! pacstrap "${PACSTRAP_OPTS[@]}" "$MNT" "${PKGS[@]}" >/tmp/pacstrap.log 2>&1; then
     # El motivo de pacman esta en las lineas con error, no en el final: con un
     # fallo temprano el `tail -20` deja solo el renglon de pacstrap.
-    log "pacstrap fallo ($(wc -l < /tmp/pacstrap.log) lineas)"
+    #
+    # pacman dibuja las barras de progreso con `\r` sin `\n`: sin normalizar,
+    # `wc -l` puede dar 0 con el archivo lleno y `head`/`grep` volcarian una
+    # "linea" de cientos de KB al serial de la VM, enterrando el motivo igual
+    # que antes. Se normaliza a /tmp/pacstrap.txt y se recorta de ahi.
+    tr '\r' '\n' < /tmp/pacstrap.log > /tmp/pacstrap.txt 2>/dev/null \
+        || cp /tmp/pacstrap.log /tmp/pacstrap.txt
+    log "pacstrap fallo ($(wc -l < /tmp/pacstrap.txt) lineas)"
     while read -r l; do log "pacstrap! $l"; done \
         < <(grep -Ei 'error|failed|could not|resolve|target not found|invalid|unknown|no se pudo' \
-              /tmp/pacstrap.log | head -25)
-    while read -r l; do log "pacstrap: $l"; done < <(head -10 /tmp/pacstrap.log)
-    while read -r l; do log "pacstrap: $l"; done < <(tail -5 /tmp/pacstrap.log)
+              /tmp/pacstrap.txt | head -25)
+    while read -r l; do log "pacstrap: $l"; done < <(head -10 /tmp/pacstrap.txt)
+    while read -r l; do log "pacstrap: $l"; done < <(tail -5 /tmp/pacstrap.txt)
     fallar pacstrap_fallo 10
 fi
 genfstab -U "$MNT" >> "$MNT/etc/fstab"
