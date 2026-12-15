@@ -51,6 +51,20 @@ jobs:
           echo "KVM=$(ls -l /dev/kvm 2>&1)"
           qemu-system-x86_64 -accel help
 
+      - name: Clave de la ISO (hash del perfil)
+        id: clave-iso
+        run: |
+          # hashFiles() FALLA en el runner con este arbol ("Fail to hash files
+          # under directory", medido en el run 49454932694): la clave quedaba en
+          # y la cache nunca acertaba, asi que se recompilaba la ISO siempre.
+          # Se calcula a mano sobre los archivos regulares (sin seguir symlinks).
+          H=$(find orion-profile tools/ci/construir-iso.sh -type f -print0 \
+              | LC_ALL=C sort -z \
+              | xargs -0 sha256sum \
+              | sha256sum | cut -c1-40)
+          echo "clave=$H" >> "$GITHUB_OUTPUT"
+          echo "CLAVE_ISO=$H"
+
       - name: Cache de la ISO (evita recompilar si el perfil no cambio)
         id: cache-iso
         # Un fallo al GUARDAR la cache (ReserveCacheError por concurrencia) no
@@ -61,7 +75,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: out
-          key: iso-${{ hashFiles('orion-profile/**', 'tools/ci/construir-iso.sh') }}
+          key: iso-${{ steps.clave-iso.outputs.clave }}
 
       - name: Cache de paquetes pacman (mkarchiso baja 895 paquetes)
         # El build de la ISO son 12:31 de los 17 min del run (medido en
