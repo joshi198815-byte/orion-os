@@ -71,7 +71,10 @@ Evidencia archivada: `docs/evidence/escritorio-real/` y `docs/evidence/uefi/`.
 
 - Escritorio **KDE Plasma 6** con tema oscuro (`ORION Glass`), acento cian y
   tipografia Inter; iconos Papirus-Dark.
-- **Espanol** por defecto (`es_AR.UTF-8`, teclado `la-latin1`).
+- **Espanol** por defecto (`es_AR.UTF-8`), teclado **latinoamericano** en consola
+  (`la-latin1`) **y en la sesion grafica** (`00-keyboard.conf` + `kxkbrc`, layout
+  `latam`) y zona horaria `America/Argentina/Buenos_Aires` (el live lo fija en
+  `orion-live-setup`: archiso viene en UTC y el reloj de la barra daba otra hora).
 - **Firefox**, **VLC**, **Discover**, **Steam** + `gamemode`, drivers Mesa y Vulkan
   (AMD/Intel), NVIDIA via paquete aparte.
 - **Asistente** `orion-asistente` en `/usr/local/bin` (voz solo si estan Vosk+Piper;
@@ -86,6 +89,11 @@ Evidencia archivada: `docs/evidence/escritorio-real/` y `docs/evidence/uefi/`.
   clave) por `getty@tty1`; **sin SDDM** en el live, que levantaba su greeter X11 y
   rompia el seat.
 - Arranque **BIOS y UEFI**, los dos probados en CI.
+- **Identidad del sistema**: `etc/os-release` propio (`NAME="ORION OS"`, `ID=orion`,
+  `ID_LIKE=arch`), `etc/issue`, `hostname=orion` y `etc/machine-info`. Sin esto el
+  live se presentaba como «Arch Linux» (lo hereda del paquete `filesystem`).
+- **CI**: la suite de contrato (`unittest discover -s tests`) corre en el runner
+  ANTES del build; si un test falla no se gasta la ISO.
 
 ## Que falta
 
