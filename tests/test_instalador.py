@@ -137,5 +137,74 @@ class ReferenciasDeLanzadoresTest(unittest.TestCase):
         self.assertEqual(faltan, [], "lanzadores del dock sin respaldo en la imagen")
 
 
+class ExecsDelPerfilTest(unittest.TestCase):
+    """Cada Exec= de los .desktop del perfil tiene que apuntar a algo real.
+
+    Mismo criterio que las referencias del menu y del dock: si un lanzador abre
+    un binario que no existe, el usuario hace click y no pasa nada. Se mira:
+    - que el primer ejecutable (despues de opciones tipo `-e`) exista como
+      binario del perfil (airootfs/usr/local/bin o abstracto en PATH);
+    - que el comando de terminal estee en packages (konsole).
+    """
+
+    # comandos del sistema que se asumen presentes en cualquier Arch
+    DEL_SISTEMA = {"konsole", "bash", "sh", "env", "xdg-open", "gtk-launch"}
+    # paquete que provee cada comando de sistema
+    PAQUETE_DE = {"konsole": "konsole"}
+
+    def _desktops(self):
+        rutas = list((AIROOT / "usr" / "share" / "applications").glob("*.desktop"))
+        rutas += list((AIROOT / "etc" / "skel" / "Desktop").glob("*.desktop"))
+        return rutas
+
+    def _ejecutable(self, texto):
+        """Toma el ultimo token del Exec= (lo que sigue a -e / --hold)."""
+        m = re.search(r"(?m)^Exec=(.+)$", texto)
+        if not m:
+            return None
+        tokens = m.group(1).split()
+        tokens = [t for t in tokens if not t.startswith("-") and "%" not in t]
+        if not tokens:
+            return None
+        # si hay `-e cmd`, el ejecutable real es el que sigue a -e
+        partes = m.group(1).split()
+        if "-e" in partes:
+            i = partes.index("-e")
+            if i + 1 < len(partes):
+                return partes[i + 1]
+        return tokens[0]
+
+    def test_hay_lanzadores_en_el_perfil(self):
+        self.assertGreaterEqual(len(self._desktops()), 5)
+
+    def test_cada_exec_apunta_a_algo_real(self):
+        paq = paquetes()
+        problemas = []
+        for ruta in sorted(self._desktops()):
+            texto = leer(ruta)
+            cmd = self._ejecutable(texto)
+            if not cmd:
+                continue  # los Type=Link no tienen Exec
+            propio = AIROOT / "usr" / "local" / "bin" / cmd
+            if cmd.startswith("/"):
+                propio = AIROOT / cmd.lstrip("/")
+            if propio.is_file():
+                continue
+            if cmd in self.DEL_SISTEMA:
+                proveedor = self.PAQUETE_DE.get(cmd)
+                if proveedor and proveedor not in paq:
+                    problemas.append("%s usa %s y falta el paquete %s"
+                                     % (ruta.name, cmd, proveedor))
+                continue
+            problemas.append("%s: Exec=%s no existe en el perfil" % (ruta.name, cmd))
+        self.assertEqual(problemas, [], "; ".join(problemas))
+
+    def test_los_links_del_escritorio_no_llevan_exec(self):
+        for ruta in sorted((AIROOT / "etc" / "skel" / "Desktop").glob("*.desktop")):
+            texto = leer(ruta)
+            if "Type=Link" in texto:
+                self.assertNotRegex(texto, r"(?m)^Exec=", ruta.name)
+
+
 if __name__ == "__main__":
     unittest.main()
