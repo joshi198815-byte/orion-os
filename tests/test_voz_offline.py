@@ -117,6 +117,34 @@ def test_build_verifica_la_voz_dentro_de_la_iso():
         assert pieza in txt, "el build no verifica %s en la ISO" % pieza
 
 
+def test_binarios_de_voz_en_file_permissions():
+    """El registro que archiso aplica de verdad es profiledef.sh -> file_permissions.
+
+    Medido en el run 49641168232: `preparar.sh` imprimio `VOZ_BIN=OK piper modo=755`
+    y el guest igual dio `CHK_FAIL=voz` / `VOZ_FALTA=:piper`, con
+    `/usr/share/orion/voz/piper/espeak-ng` en `-rw-r--r--`. Los permisos del perfil
+    no viajan al airootfs; los de la lista `file_permissions` si (es lo que hace que
+    `orion-drivers`, `orion-firewall`, etc. pasen `CHK_ok=binarios_sistema`).
+    """
+    txt = leer(REPO / "orion-profile" / "profiledef.sh")
+    bloque = txt.split("file_permissions=(", 1)[1].split(")", 1)[0]
+    for ruta in ("/usr/share/orion/voz/piper/piper",
+                 "/usr/share/orion/voz/piper/espeak-ng"):
+        assert '["%s"]="0:0:755"' % ruta in bloque, \
+            "%s no esta en file_permissions: el live lo ve sin bit de ejecucion" % ruta
+
+
+def test_el_build_corta_si_piper_no_es_ejecutable():
+    """La comprobacion del modo dentro del sfs tiene que ser un FAIL, no un aviso, y
+    tiene que tolerar el prefijo `squashfs-root/` que imprime `unsquashfs -ll`
+    (con el ancla `$` sin normalizar el run 49641168232 imprimio
+    SFS_PIPER_MODO=ausente aunque el archivo estaba)."""
+    txt = leer(REPO / "tools" / "ci" / "construir-iso.sh")
+    assert "SFS_PIPER_MODO=" in txt
+    assert "ISO=FAIL motivo=piper_sin_bit_x" in txt
+    assert "(^|/)usr/share/orion/voz/piper/piper$" in txt
+
+
 def test_perfil_de_python_para_import_vosk():
     """El .pth en site-packages no se puede escribir en preparar (python todavia
     no esta instalado): va por /etc/profile.d con PYTHONPATH."""

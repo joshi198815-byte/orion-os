@@ -130,8 +130,11 @@ bash "$VOZ_SCRIPT" "$PERFIL/airootfs" || {
 }
 # Los binarios de voz tienen que quedar ejecutables en el perfil: el guest
 # exige `[ -x .../voz/piper/piper ]` (run 49633068349: CHK_FAIL=voz,
-# VOZ_FALTA=:piper; el archivo estaba y el bit no). Se reafirma aca, que es el
-# ultimo punto antes de que mkarchiso copie el airootfs.
+# VOZ_FALTA=:piper; el archivo estaba y el bit no). Se reafirma aca por si el
+# perfil se usa sin mkarchiso (el instalador copia el airootfs tal cual).
+# OJO: en la ISO este chmod NO alcanza — archiso rearma los modos del airootfs.
+# El registro que si se aplica es profiledef.sh -> file_permissions
+# (medido en el run 49641168232: aca dio VOZ_BIN=OK modo=755 y el guest vio 644).
 for bin_voz in "$PERFIL/airootfs/usr/share/orion/voz/piper/piper" \
                "$PERFIL/airootfs/usr/share/orion/voz/piper/espeak-ng"; do
   if [ -f "$bin_voz" ]; then

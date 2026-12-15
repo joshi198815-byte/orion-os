@@ -47,4 +47,10 @@ file_permissions=(
   ["/usr/local/bin/orion-drivers"]="0:0:755"
   ["/usr/local/bin/orion-firewall"]="0:0:755"
   ["/usr/local/bin/orion-copias"]="0:0:755"
+  # Voz: los permisos del perfil NO viajan al airootfs — archiso rearma los modos.
+  # Medido en el run 49641168232: el guest veia piper/espeak-ng 644 aunque
+  # preparar.sh imprimiera VOZ_BIN=OK modo=755 -> CHK_FAIL=voz VOZ_FALTA=:piper.
+  # Este registro es el que se aplica de verdad, igual que los orion-* de arriba.
+  ["/usr/share/orion/voz/piper/piper"]="0:0:755"
+  ["/usr/share/orion/voz/piper/espeak-ng"]="0:0:755"
 )

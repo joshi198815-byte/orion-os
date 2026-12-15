@@ -77,11 +77,13 @@ if [ "$VOZ_OK" != "si" ]; then
 fi
 # Modo real del binario de piper DENTRO del sfs: el guest exige `-x` y el run
 # 49633068349 dio CHK_FAIL=voz con VOZ_FALTA=:piper (el nombre estaba, no el bit).
-SFS_PIPER_MODO="$(unsquashfs -ll "$SFS" 2>/dev/null | grep -E 'usr/share/orion/voz/piper/piper$' | awk '{print $1}' | head -1)"
+SFS_PIPER_MODO="$(unsquashfs -ll "$SFS" 2>/dev/null \
+    | grep -E '(^|/)usr/share/orion/voz/piper/piper$' | awk '{print $1}' | head -1)"
 echo "SFS_PIPER_MODO=${SFS_PIPER_MODO:-ausente}"
 case "$SFS_PIPER_MODO" in
     *x*) : ;;
-    *) echo "ISO_AVISO=piper_sin_bit_x (el guest da CHK_FAIL=voz)" ;;
+    *) echo "ISO=FAIL motivo=piper_sin_bit_x (el guest da CHK_FAIL=voz; fijarlo en profiledef.sh file_permissions)"
+       exit 1 ;;
 esac
 echo "ISO_CONTENIDO=OK voz=si instalador=si version=si"
 
