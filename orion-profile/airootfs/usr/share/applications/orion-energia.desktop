@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Apagar / Reiniciar
+Comment=Apaga o reinicia el equipo (con confirmacion)
+Exec=/usr/local/bin/orion-energia
+Icon=system-shutdown
+Terminal=false
+Categories=System;
+NoDisplay=true
+StartupNotify=false

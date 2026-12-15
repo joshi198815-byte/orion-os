@@ -1,0 +1,58 @@
+#!/bin/bash
+# Apagar / reiniciar desde el menu ORION (boton "Apagar / Reiniciar").
+#
+# Por que existe: el boton del menu ORION llamaba a `Qt.openUrlExternally
+# ("applications:orion-energia.desktop")`, pero ese .desktop (y este script) no
+# existian: era un MouseArea vacio. Este script abre un kdialog (viene en
+# kde-cli-tools, ya presente en la ISO) con las tres opciones y ejecuta la que
+# el usuario elija. Nada de apagar directo: un click accidental no debe apagar.
+#
+# Sin display (SSH/consola) usa el argumento: orion-energia poweroff|reboot.
+set -u
+
+LOG="/tmp/orion-energia.log"
+log() { echo "ORION_ENERGIA $*" >> "$LOG"; }
+
+ACCION="${1:-}"
+SIN_DISPLAY=0
+[ -z "${WAYLAND_DISPLAY:-}" ] && [ -z "${DISPLAY:-}" ] && SIN_DISPLAY=1
+
+# --- 1. si se pasó la accion por argumento (o no hay display): directa ---
+if [ -n "$ACCION" ]; then
+    case "$ACCION" in
+        poweroff|apagar) log "por_argumento=poweroff"; systemctl poweroff ;;
+        reboot|reiniciar) log "por_argumento=reboot"; systemctl reboot ;;
+        *) echo "uso: orion-energia [poweroff|reboot]" >&2; echo "ORION_ENERGIA=FAIL accion_desconocida" >&2; exit 2 ;;
+    esac
+    exit $?
+fi
+
+if [ "$SIN_DISPLAY" = "1" ]; then
+    log "sin_display sin_accion"
+    echo "ORION_ENERGIA=AVISO sin_display (pasa poweroff o reboot)" >&2
+    exit 3
+fi
+
+if ! command -v kdialog >/dev/null 2>&1; then
+    log "sin_kdialog"
+    echo "ORION_ENERGIA=FAIL falta_kdialog" >&2
+    exit 4
+fi
+
+# --- 2. dialogo con las tres opciones -------------------------------------
+# --menu devuelve en stdout la etiqueta elegida; si se cancela, sale != 0.
+ELECCION="$(kdialog --title "ORION OS" \
+    --menu "¿Qué querés hacer?" \
+    apagar "Apagar el equipo" \
+    reiniciar "Reiniciar el equipo" \
+    cancelar "Cancelar" 2>/dev/null)" || {
+    log "cancelado_en_el_dialogo"
+    exit 0
+}
+
+case "$ELECCION" in
+    apagar) log "elegido=apagar"; systemctl poweroff ;;
+    reiniciar) log "elegido=reiniciar"; systemctl reboot ;;
+    *) log "elegido=$ELECCION (sin accion)" ;;
+esac
+exit 0

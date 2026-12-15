@@ -97,6 +97,7 @@ IDENTIDAD=(
     "etc/locale.gen"
     # apps propias (NO orion-live-setup: es del live)
     "usr/local/bin/orion-asistente"
+    "usr/local/bin/orion-energia"
     "usr/local/bin/orion-instalar"
     "usr/local/bin/orion-bienvenida"
     "usr/local/bin/orion-escritorio"
@@ -105,6 +106,7 @@ IDENTIDAD=(
     # entradas de menu y escritorio
     "usr/share/applications/orion-asistente.desktop"
     "usr/share/applications/orion-instalar.desktop"
+    "usr/share/applications/orion-energia.desktop"
     "usr/share/applications/orion-bienvenida.desktop"
     "etc/skel/Desktop"
     # config del escritorio del usuario nuevo

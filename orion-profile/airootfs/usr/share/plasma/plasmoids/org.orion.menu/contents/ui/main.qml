@@ -35,12 +35,12 @@ PlasmoidItem {
     ]
 
     readonly property var destacadas: [
-        { nombre: "Navegador ORIÓN", icono: "firefox", app: "firefox.desktop" },
-        { nombre: "Asistente ORIÓN", icono: "help-hint", app: "orion-asistente.desktop" },
-        { nombre: "Tienda ORIÓN", icono: "system-software-install", app: "org.kde.discover.desktop" },
-        { nombre: "Terminal", icono: "utilities-terminal", app: "org.kde.konsole.desktop" },
-        { nombre: "Archivos", icono: "system-file-manager", app: "org.kde.dolphin.desktop" },
-        { nombre: "Centro de Control", icono: "preferences-system", app: "systemsettings.desktop" }
+        { nombre: "Navegador ORIÓN", icono: "firefox", app: "firefox.desktop", categoria: "Internet" },
+        { nombre: "Asistente ORIÓN", icono: "help-hint", app: "orion-asistente.desktop", categoria: "Productividad" },
+        { nombre: "Tienda ORIÓN", icono: "system-software-install", app: "org.kde.discover.desktop", categoria: "Sistema" },
+        { nombre: "Terminal", icono: "utilities-terminal", app: "org.kde.konsole.desktop", categoria: "Sistema" },
+        { nombre: "Archivos", icono: "system-file-manager", app: "org.kde.dolphin.desktop", categoria: "Sistema" },
+        { nombre: "Centro de Control", icono: "preferences-system", app: "systemsettings.desktop", categoria: "Configuración" }
     ]
 
     readonly property var espacios: [
@@ -55,12 +55,41 @@ PlasmoidItem {
     readonly property color textoSuave: "#94A3B8"
     readonly property color fondo: "#CC070B18"
 
+    // Categoria elegida en el panel izquierdo. "Inicio" y "Aplicaciones"
+    // muestran todas; el resto filtra la grilla de destacadas.
+    property string categoriaActiva: "Inicio"
+
+    readonly property var filtradas: {
+        if (menu.categoriaActiva === "Inicio" || menu.categoriaActiva === "Aplicaciones") {
+            return menu.destacadas
+        }
+        return menu.destacadas.filter(function (d) {
+            return d.categoria === menu.categoriaActiva
+        })
+    }
+
     function lanzar(app) {
         if (!app) {
             return
         }
         // Plasma registra el esquema applications: e invoca el .desktop pedido.
         Qt.openUrlExternally("applications:" + app)
+        menu.expanded = false
+    }
+
+    // Cambia al escritorio virtual con ese nombre. `workspace` es el objeto
+    // global de Plasma: se consulta con typeof defensivo porque si la sesion no
+    // tiene escritorios (o el objeto no existe) el menu tiene que seguir abriendo.
+    function irAEspacio(nombre) {
+        if (typeof workspace === "undefined" || !workspace.desktops) {
+            return
+        }
+        for (var i = 0; i < workspace.desktops.length; i++) {
+            if (workspace.desktops[i].name === nombre) {
+                workspace.currentDesktop = workspace.desktops[i]
+                break
+            }
+        }
         menu.expanded = false
     }
 
@@ -185,8 +214,9 @@ PlasmoidItem {
                             Layout.fillWidth: true
                             Layout.preferredHeight: 30
                             radius: 15
-                            color: modelData.destacada ? "#CC2563EB" : "transparent"
-                            border.width: modelData.destacada ? 1 : 0
+                            readonly property bool activa: modelData.nombre === menu.categoriaActiva
+                            color: activa ? "#CC2563EB" : "transparent"
+                            border.width: activa ? 1 : 0
                             border.color: "#7DD3FC"
 
                             RowLayout {
@@ -196,13 +226,13 @@ PlasmoidItem {
                                 spacing: 8
                                 Text {
                                     text: "›"
-                                    color: modelData.destacada ? "#E0F2FE" : "#64748B"
+                                    color: activa ? "#E0F2FE" : "#64748B"
                                     font.pixelSize: 12
                                 }
                                 Text {
                                     Layout.fillWidth: true
                                     text: modelData.nombre
-                                    color: modelData.destacada ? "#FFFFFF" : "#CBD5E1"
+                                    color: activa ? "#FFFFFF" : "#CBD5E1"
                                     font.pixelSize: 12
                                     elide: Text.ElideRight
                                 }
@@ -211,6 +241,7 @@ PlasmoidItem {
                             MouseArea {
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
+                                onClicked: menu.categoriaActiva = modelData.nombre
                             }
                         }
                     }
@@ -234,6 +265,9 @@ PlasmoidItem {
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
+                            // el .desktop propio abre un kdialog con
+                            // Apagar / Reiniciar / Cancelar (orion-energia)
+                            onClicked: menu.lanzar("orion-energia.desktop")
                         }
                     }
                 }
@@ -310,7 +344,7 @@ PlasmoidItem {
                     rowSpacing: 10
 
                     Repeater {
-                        model: menu.destacadas
+                        model: menu.filtradas
                         delegate: Rectangle {
                             required property var modelData
                             Layout.fillWidth: true
@@ -397,6 +431,7 @@ PlasmoidItem {
                             MouseArea {
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
+                                onClicked: menu.irAEspacio(modelData.nombre)
                             }
                         }
                     }
