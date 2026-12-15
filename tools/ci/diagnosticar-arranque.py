@@ -74,6 +74,8 @@ ORDENES_SONDA = [
     # Marca del menu de arranque: los .cfg de la base releng se reescriben en
     # preparar.sh, pero el ISO montado es lo unico que lo prueba de verdad.
     "find /run/archiso/bootmnt -maxdepth 4 -type f \( -name '*.cfg' -o -name '*.conf' \) -print0 2>/dev/null | xargs -0 -r grep -lqE 'ORION OS' 2>/dev/null && echo CHK_ok=marca_arranque || echo CHK_FAIL=marca_arranque",
+    "[ -x /usr/local/bin/orion-lanzar ] && echo CHK_ok=lanzar || echo CHK_FAIL=lanzar",
+    "[ -x /usr/local/bin/orion-energia ] && echo CHK_ok=energia || echo CHK_FAIL=energia",
     "echo SONDA_FIN",
 ]
 
