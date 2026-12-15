@@ -329,6 +329,27 @@ class AccesosDelEscritorioTest(unittest.TestCase):
         self.assertIn("mis-archivos.desktop", texto)
 
 
+class ScreenMappingTest(unittest.TestCase):
+    """Un [ScreenMapping] mal escrito deja los paneles sin montar.
+
+    Medido en el run 49426977986: `screenMapping=0;0;0;1;0;10;0;20;0;30;` se
+    interpreta como pares pantalla;containment y quedaban todos en el 0, asi que
+    Plasma no montaba la barra (10), el dock (20) ni la esquina (30): wallpaper
+    por defecto, sin dock, sin asistente y sin iconos. Plasma regenera la tabla
+    solo si la seccion no esta, asi que no se escribe a mano.
+    """
+
+    def test_no_se_escribe_screenmapping_a_mano(self):
+        for ruta in (SKEL, ROOT):
+            self.assertNotIn("[ScreenMapping]", leer(ruta),
+                             "el screenMapping lo regenera Plasma")
+
+    def test_los_cuatro_containments_siguen_en_el_archivo(self):
+        texto = leer(SKEL)
+        for c in (1, 10, 20, 30):
+            self.assertIn("[Containments][%d]" % c, texto)
+
+
 class PerfilCoherenteTest(unittest.TestCase):
     def test_skel_y_root_no_divergen(self):
         self.assertEqual(leer(SKEL), leer(ROOT),
