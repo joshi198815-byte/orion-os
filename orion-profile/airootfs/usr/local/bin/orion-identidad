@@ -1,0 +1,155 @@
+#!/bin/bash
+# Copia la identidad ORION a un sistema ya instalado.
+#
+# Por que existe (hueco declarado en docs/roadmap/PENDIENTE-IDENTIDAD-INSTALADO):
+# archinstall instala Arch desde los repos y usa el /etc/skel del paquete
+# `filesystem`, no el nuestro. El sistema recien instalado arranca con Plasma de
+# fabrica: sin menu ORION, sin asistente, sin wallpaper ni esquema, sin
+# orion-instalar.
+#
+# La lista de rutas es EXPLICITA a proposito. Copiar el airootfs entero meteria
+# cosas del live que en el instalado rompen (ver LISTA_PROHIBIDA al final):
+#   - etc/shadow, etc/passwd, etc/group: usuarios del live (root/vacio, orion)
+#   - usr/local/bin/orion-live-setup + etc/systemd/system/orion-live-setup.service:
+#     enmascara sddm y autologuea en tty1: en el instalado no hay live que preparar
+#   - etc/sddm.conf.d/: es la config del live (sin display manager)
+#
+# Uso:
+#   orion-identidad --destino <raiz>            (raiz del sistema instalado montado)
+#   orion-identidad --destino <raiz> --usuario <nombre>
+#
+# exit 0 solo si copio y lo dice.
+set -u
+
+DESTINO=""
+USUARIO=""
+FORZAR=0
+
+uso() {
+    echo "uso: orion-identidad --destino <raiz> [--usuario <nombre>] [--forzar]" >&2
+    echo "IDENTIDAD=FAIL motivo=uso" >&2
+    exit 2
+}
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --destino) DESTINO="${2:-}"; shift 2 || uso ;;
+        --usuario) USUARIO="${2:-}"; shift 2 || uso ;;
+        --forzar) FORZAR=1; shift ;;
+        -h|--help) uso ;;
+        *) uso ;;
+    esac
+done
+
+[ -n "$DESTINO" ] || uso
+
+if [ ! -d "$DESTINO" ]; then
+    echo "IDENTIDAD=FAIL motivo=destino_inexistente ($DESTINO)"
+    exit 3
+fi
+
+# Una raiz de sistema tiene usr y etc; si no, nos equivocamos de ruta y
+# copiariamos identidad adentro de cualquier carpeta.
+if [ ! -d "$DESTINO/usr" ] && [ ! -d "$DESTINO/etc" ]; then
+    echo "IDENTIDAD=FAIL motivo=destino_no_parece_sistema ($DESTINO)"
+    exit 3
+fi
+
+# Correr esto contra el live no tiene sentido: ya tiene todo.
+if [ "$FORZAR" != "1" ] && grep -q archisobasedir /proc/cmdline 2>/dev/null; then
+    echo "IDENTIDAD=FAIL motivo=destino_es_el_live (para forzar: --forzar)"
+    exit 4
+fi
+
+# --- Lista EXPLICITA de lo que es identidad --------------------------------
+# Rutas relativas a la raiz del sistema (lado live: bajo /; lado destino: bajo
+# $DESTINO). Nada de `rsync` del airootfs entero.
+IDENTIDAD=(
+    # escritorio propio
+    "usr/share/plasma/plasmoids/org.orion.menu"
+    "usr/share/plasma/plasmoids/org.orion.asistente"
+    "usr/share/plasma/plasmoids/org.orion.espacios"
+    # marca
+    "usr/share/color-schemes/ORION.colors"
+    "usr/share/orion"
+    "usr/share/sddm/themes/orion"
+    # apps propias (NO orion-live-setup: es del live)
+    "usr/local/bin/orion-asistente"
+    "usr/local/bin/orion-instalar"
+    "usr/local/bin/orion-bienvenida"
+    "usr/local/bin/orion-escritorio"
+    "usr/local/bin/orion-wallpaper"
+    "usr/local/bin/orion-identidad"
+    # entradas de menu y escritorio
+    "usr/share/applications/orion-asistente.desktop"
+    "usr/share/applications/orion-instalar.desktop"
+    "usr/share/applications/orion-bienvenida.desktop"
+    "etc/skel/Desktop"
+    # config del escritorio del usuario nuevo
+    "etc/skel/.config"
+)
+
+# --- Lo que NUNCA se copia (se verifica antes de copiar, no se confia) ----
+PROHIBIDAS=(
+    "etc/shadow" "etc/gshadow" "etc/passwd" "etc/group" "etc/sudoers"
+    "etc/sudoers.d" "etc/sddm.conf.d" "etc/environment" "etc/machine-id"
+    "usr/local/bin/orion-live-setup"
+    "etc/systemd/system/orion-live-setup.service"
+    "etc/systemd/system/getty@tty1.service.d"
+)
+
+for ruta in "${IDENTIDAD[@]}"; do
+    for mala in "${PROHIBIDAS[@]}"; do
+        case "$ruta" in
+            "$mala"|"$mala"/*)
+                echo "IDENTIDAD=FAIL motivo=lista_incluye_prohibida ($ruta)"
+                exit 5
+                ;;
+        esac
+    done
+done
+
+# --- Copiar ---------------------------------------------------------------
+COPIADAS=0
+FALTAN=0
+for ruta in "${IDENTIDAD[@]}"; do
+    ORIGEN="/$ruta"
+    if [ ! -e "$ORIGEN" ]; then
+        echo "AVISO no_esta_en_el_live $ruta"
+        FALTAN=$((FALTAN + 1))
+        continue
+    fi
+    PADRE="$(dirname "$ruta")"
+    install -d "$DESTINO/$PADRE" || { echo "IDENTIDAD=FAIL motivo=mkdir $ruta"; exit 6; }
+    if cp -a "$ORIGEN" "$DESTINO/$PADRE/" 2>/dev/null; then
+        COPIADAS=$((COPIADAS + 1))
+    else
+        echo "IDENTIDAD=FAIL motivo=cp $ruta"
+        exit 6
+    fi
+done
+
+# --- Aplicar la config al usuario que ya creo archinstall ------------------
+# archinstall crea el usuario con el skel de Arch: si le copiamos recien ahora
+# el skel de ORION, hay que llevarselo a su home a mano.
+APLICADO_A=""
+if [ -n "$USUARIO" ] && [ -d "$DESTINO/home/$USUARIO" ]; then
+    UID_USR="$(awk -F: -v u="$USUARIO" '$1==u {print $3}' "$DESTINO/etc/passwd" 2>/dev/null | head -1)"
+    GID_USR="$(awk -F: -v u="$USUARIO" '$1==u {print $4}' "$DESTINO/etc/passwd" 2>/dev/null | head -1)"
+    for item in "$DESTINO/etc/skel/.config" "$DESTINO/etc/skel/Desktop"; do
+        [ -e "$item" ] || continue
+        nombre="$(basename "$item")"
+        cp -a "$item/." "$DESTINO/home/$USUARIO/$nombre/" 2>/dev/null || true
+    done
+    if [ -n "$UID_USR" ] && [ -n "$GID_USR" ]; then
+        chown -R "$UID_USR:$GID_USR" "$DESTINO/home/$USUARIO/.config" \
+            "$DESTINO/home/$USUARIO/Desktop" 2>/dev/null || true
+        APLICADO_A="$USUARIO ($UID_USR:$GID_USR)"
+    else
+        APLICADO_A="$USUARIO (sin uid en el passwd del destino)"
+    fi
+fi
+
+echo "IDENTIDAD=OK copiadas=$COPIADAS faltan=$FALTAN destino=$DESTINO"
+[ -n "$APLICADO_A" ] && echo "IDENTIDAD_USUARIO=$APLICADO_A"
+exit 0

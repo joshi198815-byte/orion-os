@@ -1,0 +1,118 @@
+"""Contrato de la identidad ORION en el sistema instalado.
+
+Hueco declarado (docs/roadmap/PENDIENTE-IDENTIDAD-INSTALADO-2026-12-15.md):
+archinstall instala Arch desde los repos y usa el /etc/skel del paquete
+`filesystem`, no el nuestro. El sistema recien instalado arranca con Plasma de
+fabrica: sin menu ORION, sin asistente, sin wallpaper ni esquema.
+
+`orion-identidad` cierra eso con una lista EXPLICITA de rutas. Estos tests fijan
+esa lista: que lo que dice copiar exista, y que NUNCA copie lo que es del live
+(etc/shadow, etc/passwd, orion-live-setup, etc/sddm.conf.d).
+"""
+
+import re
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+AIROOT = REPO / "orion-profile" / "airootfs"
+SCRIPT = AIROOT / "usr" / "local" / "bin" / "orion-identidad"
+INSTALAR = AIROOT / "usr" / "local" / "bin" / "orion-instalar"
+
+PROHIBIDAS = (
+    "etc/shadow", "etc/gshadow", "etc/passwd", "etc/group", "etc/sudoers",
+    "etc/sddm.conf.d", "usr/local/bin/orion-live-setup",
+    "etc/systemd/system/orion-live-setup.service",
+)
+
+
+def leer(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
+
+
+def lista(texto: str, nombre: str) -> list:
+    """Extrae un array bash `NOMBRE=( "a" "b" )`."""
+    m = re.search(r"(?ms)^%s=\(\n(.*?)^\)" % nombre, texto)
+    if not m:
+        return []
+    return re.findall(r'"([^"]+)"', m.group(1))
+
+
+class IdentidadInstaladoTest(unittest.TestCase):
+    def setUp(self):
+        self.texto = leer(SCRIPT)
+        self.identidad = lista(self.texto, "IDENTIDAD")
+        self.prohibidas = lista(self.texto, "PROHIBIDAS")
+
+    def test_el_script_existe_y_es_ejecutable(self):
+        self.assertTrue(SCRIPT.is_file(), "falta /usr/local/bin/orion-identidad")
+        profiledef = leer(REPO / "orion-profile" / "profiledef.sh")
+        self.assertIn('["/usr/local/bin/orion-identidad"]="0:0:755"', profiledef)
+
+    def test_la_lista_no_esta_vacia(self):
+        self.assertGreaterEqual(len(self.identidad), 10,
+                                "la lista de identidad es demasiado corta")
+
+    def test_todo_lo_que_dice_copiar_existe_en_el_perfil(self):
+        faltan = [r for r in self.identidad if not (AIROOT / r).exists()]
+        self.assertEqual(faltan, [], f"la lista nombra rutas que no existen: {faltan}")
+
+    def test_la_identidad_es_la_que_es(self):
+        """Las piezas que hoy existen y que el instalado se comeria sin esto."""
+        for esperado in (
+            "usr/share/plasma/plasmoids/org.orion.menu",
+            "usr/share/plasma/plasmoids/org.orion.asistente",
+            "usr/share/color-schemes/ORION.colors",
+            "usr/share/orion",
+            "usr/local/bin/orion-instalar",
+            "usr/local/bin/orion-bienvenida",
+            "etc/skel/.config",
+        ):
+            self.assertIn(esperado, self.identidad)
+
+    def test_la_lista_de_prohibidas_no_esta_vacia(self):
+        self.assertGreaterEqual(len(self.prohibidas), 5)
+
+    def test_la_identidad_no_incluye_nada_del_live(self):
+        """Copiar etc/shadow o el live-setup rompe o ensucia el instalado."""
+        for ruta in self.identidad:
+            for mala in PROHIBIDAS:
+                self.assertNotEqual(ruta, mala, f"{ruta} es del live y no se copia")
+                self.assertFalse(ruta.startswith(mala + "/"),
+                                 f"{ruta} cuelga de {mala}, que es del live")
+
+    def test_el_script_verifica_la_lista_antes_de_copiar(self):
+        """No confia en que la lista este bien: la contrasta en runtime."""
+        self.assertIn("lista_incluye_prohibida", self.texto)
+
+    def test_exige_destino(self):
+        self.assertIn("--destino", self.texto)
+        self.assertIn("motivo=uso", self.texto)
+
+    def test_verifica_que_el_destino_sea_un_sistema(self):
+        self.assertIn("destino_inexistente", self.texto)
+        self.assertIn("destino_no_parece_sistema", self.texto)
+
+    def test_se_niega_contra_el_live(self):
+        self.assertIn("archisobasedir", self.texto)
+        self.assertIn("destino_es_el_live", self.texto)
+
+    def test_puede_aplicar_la_config_al_usuario_ya_creado(self):
+        """archinstall crea el usuario con el skel de Arch: hay que llevarle el
+        nuestro a su home o arranca con Plasma de fabrica."""
+        self.assertIn("--usuario", self.texto)
+        self.assertIn("IDENTIDAD_USUARIO", self.texto)
+        self.assertIn("etc/passwd", self.texto)
+
+    def test_dice_que_copio(self):
+        self.assertRegex(self.texto, r'IDENTIDAD=OK copiadas=')
+
+    def test_el_instalador_avisa_como_conservar_la_identidad(self):
+        """Terminar archinstall y no decir nada deja el hueco a la vista."""
+        texto = leer(INSTALAR)
+        self.assertIn("orion-identidad", texto)
+        self.assertIn("--destino", texto)
+
+
+if __name__ == "__main__":
+    unittest.main()

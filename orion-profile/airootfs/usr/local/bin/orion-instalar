@@ -43,4 +43,19 @@ fi
 
 log "OK archinstall=$(archinstall --version 2>/dev/null | head -1)"
 # archinstall sin argumentos abre su TUI guiada (disco, particiones, usuario).
-exec archinstall "$@"
+archinstall "$@"
+RC=$?
+
+# Aviso honesto: archinstall instala Arch desde los repos y usa el /etc/skel del
+# paquete filesystem, no el nuestro. Si el usuario no corre orion-identidad antes
+# de reiniciar, el sistema instalado arranca con Plasma de fabrica (sin menu
+# ORION, sin asistente, sin wallpaper). No se automatiza aca porque archinstall
+# puede desmontar el destino al terminar: el montaje se elige en el instalador.
+if [ "$RC" -eq 0 ]; then
+    echo
+    echo "Instalacion terminada."
+    echo "Para conservar la identidad ORION en el sistema instalado, antes de reiniciar:"
+    echo "    sudo orion-identidad --destino /mnt --usuario <tu-usuario>"
+    echo "(ajusta /mnt si instalaste en otro punto de montaje)."
+fi
+exit $RC

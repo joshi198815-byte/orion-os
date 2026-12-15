@@ -59,8 +59,11 @@ class InstaladorTest(unittest.TestCase):
         self.assertIn('["/usr/local/bin/orion-instalar"]="0:0:755"', profiledef)
 
     def test_lanza_archinstall(self):
-        self.assertIn("archinstall", self.texto)
-        self.assertRegex(self.texto, r"(?m)^exec archinstall")
+        # Ya NO es `exec archinstall`: se corre y se captura el RC para poder
+        # avisar despues de como conservar la identidad ORION en el instalado
+        # (ver tests/test_identidad_instalado.py).
+        self.assertRegex(self.texto, r"(?m)^archinstall \"\$@\"$")
+        self.assertIn("orion-identidad", self.texto)
 
     def test_no_falla_si_archinstall_no_esta(self):
         """Sin el paquete tiene que decir el motivo, no romper el escritorio."""

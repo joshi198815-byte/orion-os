@@ -39,4 +39,5 @@ file_permissions=(
   ["/usr/local/bin/orion-escritorio"]="0:0:755"
   ["/usr/local/bin/orion-instalar"]="0:0:755"
   ["/usr/local/bin/orion-bienvenida"]="0:0:755"
+  ["/usr/local/bin/orion-identidad"]="0:0:755"
 )
