@@ -136,7 +136,7 @@ jobs:
         # org.orion, icono de instalar en el escritorio y zona horaria.
         # Mismo camino probado que el diagnostico: consola serie (SSH no entra).
         env:
-          DIAG_ESPERA: '8'
+          DIAG_ESPERA: '20'
         run: |
           ISO=$(ls -t out/*.iso | head -1)
           python3 tools/ci/diagnosticar-arranque.py --sonda "$ISO" ./sonda | tee sonda.log

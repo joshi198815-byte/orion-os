@@ -99,3 +99,18 @@ def test_ningun_url_muerta_ni_http_plano():
     urls = re.findall(r"https?://[^\s\"']+", txt)
     assert urls, "el descargador no tiene URLs"
     assert all(u.startswith("https://") for u in urls), [u for u in urls if not u.startswith("https://")]
+
+
+def test_build_verifica_la_voz_dentro_de_la_iso():
+    """El perfil de trabajo puede tener la voz y la ISO no (run 49616217378).
+    El build tiene que mirar DENTRO del airootfs.sfs y cortar si falta."""
+    txt = (REPO / "tools" / "ci" / "construir-iso.sh").read_text(encoding="utf-8")
+    assert "airootfs.sfs" in txt
+    assert "unsquashfs -ll" in txt, "no lista el contenido del sfs"
+    assert "ISO_CONTENIDO=OK" in txt
+    assert "ISO=FAIL motivo=contenido_incompleto" in txt
+    for pieza in ("usr/lib/orion-voz/python/vosk/libvosk.so",
+                  "usr/share/orion/voz/modelo/am/final.mdl",
+                  "usr/lib/orion-voz/piper/piper",
+                  "etc/orion/version"):
+        assert pieza in txt, "el build no verifica %s en la ISO" % pieza

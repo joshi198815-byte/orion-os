@@ -84,7 +84,10 @@ ORDENES_SONDA = [
     "{ command -v qdbus6 >/dev/null 2>&1 || command -v dbus-send >/dev/null 2>&1; } && echo CHK_ok=dbus_cli || echo CHK_FAIL=dbus_cli",
     "[ -f /usr/share/orion/escritorio/layout.js ] && echo CHK_ok=layout || echo CHK_FAIL=layout",
     "grep -q ORION_LAYOUT=OK /usr/share/orion/escritorio/layout.js && echo CHK_ok=layout_marca || echo CHK_FAIL=layout_marca",
-    "grep -q LAYOUT=aplicado /tmp/orion-escritorio.log 2>/dev/null && echo CHK_ok=layout_converge || echo CHK_FAIL=layout_converge",
+    # Hasta 100 s de espera: la sonda corre ANTES de que el escritorio
+    # aplique el layout (run 49616217378 fallo por timing, ver diagnostico.log
+    # donde ORION_ESCRITORIO LAYOUT=aplicado aparece despues).
+    "for i in $(seq 1 25); do grep -q LAYOUT=aplicado /tmp/orion-escritorio.log 2>/dev/null && break; sleep 4; done; grep -q LAYOUT=aplicado /tmp/orion-escritorio.log 2>/dev/null && echo CHK_ok=layout_converge || echo CHK_FAIL=layout_converge",
     # Paridad de escritorio (auditoria 2026-12-15): estos paquetes se agregaron
     # a packages.x86_64 y la sonda confirma que de verdad quedaron en la ISO.
     "pacman -Q kscreen powerdevil polkit-kde-agent xdg-desktop-portal-kde bluedevil bluez kwallet-pam kdeplasma-addons breeze kde-gtk-config >/dev/null 2>&1 && echo CHK_ok=kde_escritorio || echo CHK_FAIL=kde_escritorio",
@@ -93,8 +96,8 @@ ORDENES_SONDA = [
     "pacman -Q lutris mangohud gamescope gamemode lib32-mesa lib32-vulkan-radeon >/dev/null 2>&1 && echo CHK_ok=gaming || echo CHK_FAIL=gaming",
     "pacman -Q ffmpeg haruna poppler intel-media-driver >/dev/null 2>&1 && echo CHK_ok=multimedia || echo CHK_FAIL=multimedia",
     # Voz offline (FASE 2): se chequean los archivos que el asistente usa de verdad.
-    "([ -f /usr/lib/orion-voz/python/vosk/libvosk.so ] && [ -f /usr/share/orion/voz/modelo/am/final.mdl ] && [ -x /usr/lib/orion-voz/piper/piper ] && ls /usr/share/orion/voz/voces/*.onnx >/dev/null 2>&1) && echo CHK_ok=voz || echo CHK_FAIL=voz",
-    "python3 -c 'import vosk' >/dev/null 2>&1 && echo CHK_ok=vosk_import || echo CHK_FAIL=vosk_import",
+    "VZ=; [ -f /usr/lib/orion-voz/python/vosk/libvosk.so ] || VZ=$VZ:libvosk; [ -f /usr/share/orion/voz/modelo/am/final.mdl ] || VZ=$VZ:modelo; [ -x /usr/lib/orion-voz/piper/piper ] || VZ=$VZ:piper; ls /usr/share/orion/voz/voces/*.onnx >/dev/null 2>&1 || VZ=$VZ:voces; if [ -z \"$VZ\" ]; then echo CHK_ok=voz; else echo CHK_FAIL=voz; echo VOZ_FALTA=$VZ; ls -la /usr/share/orion 2>&1 | head -4; ls -la /usr/lib/orion-voz 2>&1 | head -4; fi",
+    "python3 -c 'import vosk' >/dev/null 2>&1 && echo CHK_ok=vosk_import || { echo CHK_FAIL=vosk_import; python3 -c 'import vosk' 2>&1 | tail -2; }",
     # Paridad de sistema (FASE 5): snapshots, drivers y herramientas.
     "pacman -Q snapper snap-pac grub-btrfs dkms linux-headers >/dev/null 2>&1 && echo CHK_ok=snapshots || echo CHK_FAIL=snapshots",
     "pacman -Q nvidia-open-dkms nvidia-utils nvidia-settings vulkan-tools btop mesa-utils >/dev/null 2>&1 && echo CHK_ok=drivers_herramientas || echo CHK_FAIL=drivers_herramientas",

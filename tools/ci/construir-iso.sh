@@ -37,5 +37,37 @@ grep -q '^BUILD=OK' /tmp/build-sh.log || {
 
 ISO="$(ls -t "$OUT"/*.iso 2>/dev/null | head -1)"
 [ -n "$ISO" ] || { echo "ISO=FAIL motivo=sin_iso_en_out"; exit 1; }
+# --- Contenido real de la ISO ---------------------------------------------
+# El build puede decir VOZ=OK sobre el perfil de trabajo y la ISO salir sin la
+# voz (paso real: run 49616217378 en el guest dio CHK_FAIL=voz y vosk_import).
+# Se mira DENTRO del airootfs.sfs, no se confia en el log del build.
+TMP_CHK="$(mktemp -d)"
+if bsdtar -xf "$ISO" -C "$TMP_CHK" 'arch/x86_64/airootfs.sfs' 2>/dev/null \
+   || bsdtar -xf "$ISO" -C "$TMP_CHK" '*/airootfs.sfs' 2>/dev/null; then
+    SFS="$(find "$TMP_CHK" -name 'airootfs.sfs' -print -quit)"
+else
+    SFS=""
+fi
+if [ -z "${SFS:-}" ] || [ ! -s "$SFS" ]; then
+    rm -rf "$TMP_CHK"
+    echo "ISO=FAIL motivo=no_se_pudo_leer_airootfs_sfs_de_la_iso"
+    exit 1
+fi
+LISTA="$(unsquashfs -ll "$SFS" 2>/dev/null | awk '{print $NF}')"
+rm -rf "$TMP_CHK"
+VOZ_OK=si
+for f in usr/lib/orion-voz/python/vosk/libvosk.so usr/lib/orion-voz/python/vosk/__init__.py \
+         usr/share/orion/voz/modelo/am/final.mdl usr/lib/orion-voz/piper/piper \
+         usr/share/orion/instalar/paquetes-base.txt etc/orion/version; do
+    printf '%s\n' "$LISTA" | grep -qx "$f" || { VOZ_OK=no; echo "ISO_FALTA=$f"; }
+done
+printf '%s\n' "$LISTA" | grep -q 'usr/share/orion/voz/voces/.*\.onnx' \
+    || { VOZ_OK=no; echo "ISO_FALTA=voz/voces/*.onnx"; }
+if [ "$VOZ_OK" != "si" ]; then
+    echo "ISO=FAIL motivo=contenido_incompleto (ver ISO_FALTA arriba)"
+    exit 1
+fi
+echo "ISO_CONTENIDO=OK voz=si instalador=si version=si"
+
 echo "ISO=OK ruta=$ISO bytes=$(stat -c %s "$ISO")"
 exit 0

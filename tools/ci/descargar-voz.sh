@@ -119,6 +119,16 @@ for voz in "${VOCES[@]}"; do
   fi
 done
 
+# 4b) .pth en los site-packages del python de la imagen: asi `import vosk`
+#     funciona para CUALQUIER python3 (no solo dentro de orion-asistente, que
+#     agrega la ruta a mano). Sin esto la sonda in-guest fallaba vosk_import
+#     con el paquete presente (run 49616217378).
+for SP in "$ROOT"/usr/lib/python3*/site-packages; do
+  [ -d "$SP" ] || continue
+  echo "/usr/lib/orion-voz/python" > "$SP/orion-voz.pth"
+  echo "VOZ: .pth en ${SP#$ROOT}"
+done
+
 # 5) veredicto: se comprueba el resultado, no la intencion
 VOCES_OK=$(ls "$DAT/voces"/*.onnx 2>/dev/null | wc -l)
 if [ -f "$PKGDIR/vosk/__init__.py" ] && [ -f "$PKGDIR/vosk/libvosk.so" ] \
