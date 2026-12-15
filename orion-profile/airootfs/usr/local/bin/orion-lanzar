@@ -1,0 +1,56 @@
+#!/bin/bash
+# Lanza una aplicacion por su .desktop desde el menu ORION.
+#
+# Por que existe: el menu llamaba Qt.openUrlExternally("applications:<app>.desktop")
+# y el esquema `applications:` lo usa Kicker como identificador de actividad
+# (KActivities), no como lanzador garantizado (ver kicker/appentry.cpp:
+# notifyAccessed(QUrl("applications:" + storageId))). Para no depender de eso,
+# el menu lanza este script y este resuelve el .desktop y ejecuta su Exec=.
+#
+# Sin KIO ni gtk-launch: se lee el Exec= del .desktop, se limpian los codigos de
+# campo (%U %F %i %c %k) y se corre en segundo plano desacoplado (setsid), asi
+# la app no muere cuando el menu se cierra.
+#
+# ORION_APPS_DIR permite apuntar a otra carpeta de .desktop (pruebas).
+set -u
+
+APP="${1:-}"
+[ -n "$APP" ] || { echo "ORION_LANZAR=FAIL motivo=falta_app" >&2; exit 2; }
+
+DIRS="${ORION_APPS_DIR:-/usr/share/applications:/usr/local/share/applications:$HOME/.local/share/applications}"
+
+ARCHIVO=""
+IFS=':' read -ra PARTES <<< "$DIRS"
+for d in "${PARTES[@]}"; do
+    [ -n "$d" ] || continue
+    if [ -f "$d/$APP" ]; then
+        ARCHIVO="$d/$APP"
+        break
+    fi
+done
+
+if [ -z "$ARCHIVO" ]; then
+    echo "ORION_LANZAR=FAIL motivo=no_existe $APP" >&2
+    exit 3
+fi
+
+# Solo aplicaciones: un Type=Link no se "lanza".
+if grep -q '^Type=Link' "$ARCHIVO" 2>/dev/null; then
+    echo "ORION_LANZAR=FAIL motivo=es_link $APP" >&2
+    exit 4
+fi
+
+EXEC="$(grep -m1 '^Exec=' "$ARCHIVO" 2>/dev/null | cut -d= -f2-)"
+if [ -z "$EXEC" ]; then
+    echo "ORION_LANZAR=FAIL motivo=sin_exec $APP" >&2
+    exit 5
+fi
+
+# Limpiar codigos de campo de freedesktop (%f %F %u %U %i %c %k %d %D %n %N %v %m).
+CMD="$(printf '%s' "$EXEC" | sed -E 's/[[:space:]]*%[fFuUidDnkNcmv]//g')"
+[ -n "$CMD" ] || { echo "ORION_LANZAR=FAIL motivo=exec_vacio $APP" >&2; exit 5; }
+
+# setsid: la app queda en su propia sesion y sobrevive al cierre del menu.
+setsid sh -c "$CMD" >/dev/null 2>&1 &
+echo "ORION_LANZAR=OK app=$APP cmd=$CMD"
+exit 0

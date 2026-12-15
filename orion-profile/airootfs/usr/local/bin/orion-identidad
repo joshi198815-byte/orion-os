@@ -97,6 +97,7 @@ IDENTIDAD=(
     "etc/locale.gen"
     # apps propias (NO orion-live-setup: es del live)
     "usr/local/bin/orion-asistente"
+    "usr/local/bin/orion-lanzar"
     "usr/local/bin/orion-energia"
     "usr/local/bin/orion-instalar"
     "usr/local/bin/orion-bienvenida"

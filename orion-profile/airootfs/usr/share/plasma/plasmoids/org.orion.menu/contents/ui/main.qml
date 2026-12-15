@@ -68,12 +68,25 @@ PlasmoidItem {
         })
     }
 
+    // DataSource "executable" (lo provee plasma5support): QML no puede ejecutar
+    // comandos directo, asi que se corre orion-lanzar, que resuelve el .desktop
+    // y ejecuta su Exec= en segundo plano.
+    PlasmaCore.DataSource {
+        id: lanzador
+        engine: "executable"
+        connectedSources: []
+    }
+
     function lanzar(app) {
         if (!app) {
             return
         }
-        // Plasma registra el esquema applications: e invoca el .desktop pedido.
-        Qt.openUrlExternally("applications:" + app)
+        try {
+            lanzador.connectSource("/usr/local/bin/orion-lanzar " + app)
+        } catch (e) {
+            // respaldo: si el dataengine no esta disponible, el esquema de KDE
+            Qt.openUrlExternally("applications:" + app)
+        }
         menu.expanded = false
     }
 
