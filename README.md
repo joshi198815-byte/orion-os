@@ -115,10 +115,16 @@ Evidencia archivada: `docs/evidence/escritorio-real/` y `docs/evidence/uefi/`.
 
 - **La identidad ORION en el sistema instalado**: `orion-instalar` la aplica sola
   al terminar (`orion-identidad` detecta el destino montado y el usuario que creo
-  archinstall), **pero no esta probado de punta a punta**: falta instalar de
-  verdad en la VM del CI y capturar el escritorio del disco instalado. Si
-  archinstall desmonta el destino antes, se imprime el comando manual
-  (`orion-identidad --destino /mnt --usuario <tu-usuario>`). Detalle en
+  archinstall) y copia lo que hace a ORION: plasmoids, `ORION.colors`, wallpapers
+  (incluida `usr/share/wallpapers/orion`, que es la que usa el tema de login),
+  binarios `orion-*`, tema SDDM activado (`10-orion-theme.conf`), teclado latam,
+  locale es_AR + `locale-gen`, zona horaria, `os-release` propio, marca del
+  bootloader y el workaround de DRM para VirtualBox/VMware. **No esta probado de
+  punta a punta**: falta instalar de verdad en la VM del CI y capturar el
+  escritorio del disco instalado. Si archinstall desmonta el destino antes, se
+  imprime el comando manual (`orion-identidad --destino /mnt --usuario <tu-usuario>`).
+  `tests/test_identidad_cobertura.py` falla si aparece una pieza de marca nueva
+  que `orion-identidad` no copie. Detalle en
   `docs/roadmap/PENDIENTE-IDENTIDAD-INSTALADO-2026-12-15.md`.
 - **Asistente con voz**: el codigo esta, pero Vosk y Piper son paquetes de AUR y
   el perfil solo usa repos oficiales; sin ellos el asistente queda en modo texto

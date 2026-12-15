@@ -8,6 +8,33 @@ passwd del destino, corre `orion-identidad --destino <dest> --usuario <usr>`;
 `ORION_AUTO_IDENTIDAD=0` lo desactiva). Falta la prueba instalando de verdad en la
 VM del CI y capturando el escritorio del disco instalado.
 
+## Que copia hoy orion-identidad (cerrado en codigo)
+
+Lista explicita (`IDENTIDAD=(...)` en el script), verificada en runtime contra
+`PROHIBIDAS`:
+
+- escritorio propio: `org.orion.menu`, `org.orion.asistente`, `org.orion.espacios`;
+- marca: `ORION.colors`, `usr/share/orion`, `usr/share/wallpapers/orion` (los
+  referencia el tema SDDM: sin ellos el login del instalado queda negro), tema
+  `usr/share/sddm/themes/orion` **activado** con `etc/sddm.conf.d/10-orion-theme.conf`;
+- sistema: `etc/os-release`, `etc/issue`, `etc/machine-info`;
+- idioma y teclado: `etc/locale.conf`, `etc/vconsole.conf`, `etc/locale.gen`
+  (+ `chroot <destino> locale-gen`), `etc/X11/xorg.conf.d/00-keyboard.conf`;
+- DRM en VM: `etc/xdg/plasma-workspace/env/orion-vm.sh`;
+- apps: `orion-asistente`, `orion-instalar`, `orion-bienvenida`,
+  `orion-escritorio`, `orion-wallpaper`, `orion-identidad` + sus `.desktop`;
+- config del usuario nuevo: `etc/skel/Desktop`, `etc/skel/.config`;
+- bootloader del destino: titulo `Arch Linux` → `ORION OS` (systemd-boot y grub).
+
+NO se copia a proposito: `etc/hostname` y `etc/machine-id` (los elige
+archinstall), y nada del live (`orion-live-setup`, su unit, el preset,
+`etc/sddm.conf.d` del live, autostart de root).
+
+Contratos: `tests/test_identidad_instalado.py` (estructura),
+`tests/test_identidad_funcional.py` (ejecuta el script con `--origen/--destino`
+en /tmp y mira el efecto) y `tests/test_identidad_cobertura.py` (ninguna pieza de
+marca del perfil puede quedar sin copiar).
+
 ## Lo que ya hay
 
 `orion-identidad --destino <raiz> [--usuario <nombre>]` copia SOLO la lista
