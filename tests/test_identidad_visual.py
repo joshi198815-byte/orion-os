@@ -61,23 +61,26 @@ class FondoPorDefectoTest(unittest.TestCase):
         AIROOT / "root" / ".config" / "plasma-org.kde.plasma.desktop-appletsrc",
     )
 
-    def test_cada_perfil_declara_el_wallpaper(self):
-        for path in self.APPSRCS:
-            self.assertTrue(path.is_file(), f"falta {path}")
-            contenido = leer(path)
-            self.assertIn(RUTA_ESCRITORIO, contenido, f"{path.name} sin el wallpaper de ORION")
-            # El fondo NO puede ser la maqueta: trae la UI pintada.
-            self.assertNotIn("ORION_OS_Wallpaper_Interfaz.jpg", contenido)
+    def test_el_wallpaper_de_orion_es_el_espacial(self):
+        script = AIROOT / "usr" / "local" / "bin" / "orion-escritorio"
+        texto = leer(script) if script.is_file() else ""
+        self.assertIn("escritorio-futurista-orion-os-espacial.png", texto)
+        self.assertNotIn("ORION_OS_Wallpaper_Interfaz.jpg", texto)
 
     def test_usa_el_plugin_de_imagen_de_plasma(self):
         # Sin `wallpaperplugin=org.kde.image` Plasma ignora la seccion Image.
         for path in self.APPSRCS:
             self.assertIn("wallpaperplugin=org.kde.image", leer(path))
 
-    def test_recorta_en_vez_de_deformar(self):
-        # FillMode=2 (PreserveAspectCrop) en 16:9 y 4:3.
-        for path in self.APPSRCS:
-            self.assertRegex(leer(path), r"(?m)^FillMode=2$")
+    def test_el_fondo_lo_aplica_el_script_de_escritorio(self):
+        """El FillMode del appletsrc ya no aplica: Plasma descarta ese bloque.
+        El fondo lo aplica orion-escritorio con plasma-apply-wallpaperimage
+        (que recorta en vez de deformar)."""
+        script = AIROOT / "usr" / "local" / "bin" / "orion-escritorio"
+        self.assertTrue(script.is_file(), "falta orion-escritorio")
+        texto = leer(script)
+        self.assertIn("plasma-apply-wallpaperimage", texto)
+        self.assertIn("escritorio-futurista-orion-os-espacial.png", texto)
 
 
 class EsquemaDeColoresTest(unittest.TestCase):

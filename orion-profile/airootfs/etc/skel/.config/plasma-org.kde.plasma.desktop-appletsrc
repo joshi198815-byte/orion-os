@@ -1,30 +1,9 @@
-[Containments][1]
-activityId=
-formfactor=0
-# SIN immutability=1: con el containment inmutable Plasma descarta el bloque y
-# crea otro (medido, run 49441135799: aparecio un [Containments][32] nuevo con el
-# wallpaper y se perdio la tarjeta del asistente que vivia en el applet 2).
-lastScreen=0
-location=0
-plugin=org.kde.plasma.folder
-wallpaperplugin=org.kde.image
-
-[Containments][1][Applets][2]
-immutability=1
-plugin=org.orion.asistente
-
-[Containments][1][Applets][2][Configuration]
-PreloadWeight=100
-
-[Containments][1][General]
-AppletOrder=2
-
-[Containments][1][Wallpaper][org.kde.image][General]
-# El archivo tiene que existir: un file:/// a una ruta inexistente deja el
-# escritorio en negro (hay test que verifica que el archivo este en el perfil).
-Image=file:///usr/share/orion/wallpapers/escritorio-futurista-orion-os-espacial.png
-PreviewImage=file:///usr/share/orion/wallpapers/escritorio-futurista-orion-os-espacial.png
-FillMode=2
+# NOTA: no hay [Containments][1] (escritorio) a proposito.
+# Plasma descarta ese bloque al arrancar y crea el suyo (medido en el guest,
+# run 49446937269: aparecio un containment nuevo con plugin=org.kde.plasma.folder
+# y solo el wallpaper). El fondo y la tarjeta del asistente se arman en la
+# sesion con /usr/local/bin/orion-escritorio (API de scripting de Plasma).
+# Los paneles 10 (barra), 20 (dock) y 30 (esquina) SI se respetan.
 
 [Containments][10]
 activityId=

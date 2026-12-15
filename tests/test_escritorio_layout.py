@@ -54,50 +54,61 @@ def plugin_de(texto: str, containmente: int, applet: int) -> str:
     return m.group(1) if m else ""
 
 
-class FondoYAsistenteTest(unittest.TestCase):
+class EscritorioPorScriptingTest(unittest.TestCase):
+    """El escritorio se arma en la sesion, no por archivo.
+
+    Medido en el guest (run 49446937227): Plasma BORRA el [Containments][1] del
+    perfil, crea su propio containment de escritorio (solo wallpaper) y
+    reescribe [ScreenMapping] con su formato (desktop:/x.desktop,0,<uuid>).
+    Los paneles 10/20/30 si sobreviven. Por eso el fondo y la tarjeta del
+    asistente los pone /usr/local/bin/orion-escritorio con la API oficial de
+    scripting de Plasma (qdbus6 ... evaluateScript).
+    """
+
+    SCRIPT = AIROOT / "usr" / "local" / "bin" / "orion-escritorio"
+    AUTOSTART = AIROOT / "etc" / "skel" / ".config" / "autostart" / "orion-escritorio.desktop"
+
     def setUp(self):
         self.texto = leer(SKEL)
 
-    def test_el_escritorio_es_un_containment_folder_con_wallpaper(self):
-        """plugin=org.kde.plasma.folder con activityId vacio es lo que MONTA
-        los paneles en el live (run 49429821085). El intento con
-        plugin=org.kde.desktop y activityId en ceros dejo el escritorio sin
-        ningun panel (run 49432922542) y se revirtio."""
-        cuerpo = seccion(self.texto, "[Containments][1]")
-        self.assertIn("plugin=org.kde.plasma.folder", cuerpo)
-        self.assertIn("wallpaperplugin=org.kde.image", cuerpo)
-        self.assertIn("activityId=", cuerpo)
-        self.assertNotIn("activityId=00000000-0000-0000-0000-000000000000", cuerpo)
+    def test_no_se_declara_el_containment_del_escritorio(self):
+        """Declararlo es letra muerta: Plasma lo descarta y crea el suyo."""
+        cabeceras = re.findall(r"(?m)^\[Containments\]\[(\d+)\]$", self.texto)
+        self.assertNotIn("1", cabeceras, "el containment del escritorio lo crea Plasma")
+        self.assertEqual(sorted(cabeceras), ["10", "20", "30"])
 
-    def test_el_containment_del_escritorio_no_es_inmutable(self):
-        """Con immutability=1 Plasma descarta el bloque y crea otro.
-
-        Medido con el appletsrc real del guest (run 49441135799): Plasma borro
-        [Containments][1] y creo un [Containments][32] con el wallpaper; el
-        applet 2 (tarjeta del asistente) desaparecio del archivo.
-        """
-        cuerpo = seccion(self.texto, "[Containments][1]")
-        inmutable = re.search(r"(?m)^immutability=1\s*$", cuerpo)
-        self.assertIsNone(inmutable, "el containment del escritorio no puede ser inmutable")
-        self.assertIn("plugin=org.kde.plasma.folder", cuerpo)
-
-    def test_el_wallpaper_declarado_existe_en_el_perfil(self):
-        """Un file:/// a una ruta inexistente deja el escritorio en negro."""
-        general = seccion(self.texto, "[Containments][1][Wallpaper][org.kde.image][General]")
-        m = re.search(r"(?m)^Image=file:///usr/share/orion/wallpapers/(\S+)$", general)
-        self.assertIsNotNone(m, "el wallpaper no apunta a /usr/share/orion/wallpapers/")
-        archivo = WALLPAPERS / m.group(1)
-        self.assertTrue(archivo.is_file(), f"falta el wallpaper {archivo.name} en el perfil")
-        self.assertIn("FillMode=2", general)
-
-    def test_la_tarjeta_del_asistente_vive_en_el_escritorio(self):
-        self.assertEqual(plugin_de(self.texto, 1, 2), "org.orion.asistente")
-
-    def test_el_asistente_no_lo_dibuja_ningun_panel(self):
-        """El asistente es una tarjeta del escritorio, no un applet de panel."""
+    def test_el_asistente_no_vive_en_ningun_panel(self):
+        """La tarjeta es un widget LIBRE del escritorio, no un applet de panel."""
         for c in (10, 20, 30):
             for a in re.findall(r"\[Containments\]\[%d\]\[Applets\]\[(\d+)\]" % c, self.texto):
                 self.assertNotEqual(plugin_de(self.texto, c, int(a)), "org.orion.asistente")
+
+    def test_el_script_usa_la_api_de_scripting_de_plasma(self):
+        self.assertTrue(self.SCRIPT.is_file(), "falta /usr/local/bin/orion-escritorio")
+        texto = leer(self.SCRIPT)
+        self.assertIn("org.kde.PlasmaShell.evaluateScript", texto)
+        self.assertIn("addWidget", texto)
+        self.assertIn("org.orion.asistente", texto)
+
+    def test_el_script_fija_tambien_el_fondo(self):
+        texto = leer(self.SCRIPT)
+        self.assertIn("plasma-apply-wallpaperimage", texto)
+        self.assertIn("escritorio-futurista-orion-os-espacial.png", texto)
+
+    def test_hay_autostart_que_lanza_el_script(self):
+        self.assertTrue(self.AUTOSTART.is_file(), "falta el autostart de orion-escritorio")
+        texto = leer(self.AUTOSTART)
+        self.assertIn("Exec=/usr/local/bin/orion-escritorio", texto)
+        self.assertIn("Type=Application", texto)
+
+    def test_el_live_copia_los_autostart_de_orion(self):
+        texto = leer(LIVE_SETUP)
+        self.assertIn(".config/autostart", texto)
+        self.assertIn("orion-*.desktop", texto)
+
+    def test_profiledef_le_da_permiso_de_ejecucion(self):
+        texto = leer(REPO / "orion-profile" / "profiledef.sh")
+        self.assertIn('["/usr/local/bin/orion-escritorio"]="0:0:755"', texto)
 
 
 class BarraSuperiorTest(unittest.TestCase):
@@ -419,10 +430,11 @@ class FondoPorAutostartTest(unittest.TestCase):
         self.assertIn("plasma-apply-wallpaperimage", texto)
         self.assertIn("escritorio-futurista-orion-os-espacial.png", texto)
 
-    def test_el_live_copia_el_autostart_al_home_del_usuario(self):
+    def test_el_live_copia_los_autostart_de_orion(self):
+        """El live copia TODOS los orion-*.desktop de skel (fondo y escritorio)."""
         texto = leer(LIVE_SETUP)
         self.assertIn(".config/autostart", texto)
-        self.assertIn("orion-wallpaper.desktop", texto)
+        self.assertIn("orion-*.desktop", texto)
 
     def test_profiledef_le_da_permiso_de_ejecucion(self):
         texto = leer(REPO / "orion-profile" / "profiledef.sh")

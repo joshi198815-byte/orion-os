@@ -277,37 +277,48 @@ class CoherenciaDeColorTest(unittest.TestCase):
 
 
 class WallpaperTest(unittest.TestCase):
-    def test_cada_perfil_declara_el_wallpaper(self):
-        for perfil in PERFILES:
-            appsrc = perfil / "plasma-org.kde.plasma.desktop-appletsrc"
-            self.assertTrue(appsrc.is_file(), f"falta {appsrc}")
-            # El fondo es el derivado de la foto de referencia (chrome tapado),
-            # NO la maqueta del kit: la maqueta trae la UI pintada y Plasma
-            # dibuja su panel encima, asi que se veria dos veces.
-            self.assertIn(RUTA_ESCRITORIO, leer(appsrc))
-            self.assertNotIn("ORION_OS_Wallpaper_Interfaz.jpg", leer(appsrc))
+    def test_el_wallpaper_de_orion_lo_aplica_el_script(self):
+        """El fondo NO se declara en el appletsrc: Plasma descarta el
+        [Containments][1] del perfil (medido, run 49446937227) y crea el suyo.
+        Lo aplica /usr/local/bin/orion-escritorio con plasma-apply-wallpaperimage."""
+        scripts = [AIROOT / "usr" / "local" / "bin" / "orion-escritorio",
+                   AIROOT / "usr" / "local" / "bin" / "orion-wallpaper"]
+        textos = [leer(s) for s in scripts if s.is_file()]
+        self.assertTrue(textos, "faltan los scripts que aplican el fondo")
+        junto = "\n".join(textos)
+        self.assertIn("escritorio-futurista-orion-os-espacial.png", junto)
+        self.assertIn("plasma-apply-wallpaperimage", junto)
+        # El fondo NO puede ser la maqueta del kit: trae la UI pintada.
+        self.assertNotIn("ORION_OS_Wallpaper_Interfaz.jpg", junto)
 
     def test_las_rutas_de_wallpaper_apuntan_a_archivos_presentes(self):
         # Un file:/// a una ruta inexistente deja el escritorio en negro.
-        for perfil in PERFILES:
-            appsrc = perfil / "plasma-org.kde.plasma.desktop-appletsrc"
-            rutas = rutas_de_wallpaper(leer(appsrc))
-            self.assertGreaterEqual(len(rutas), 1, f"{appsrc} sin Image=")
-            for valor in rutas:
-                self.assertTrue(valor.startswith("file:///"), valor)
-                relativa = valor[len("file:///"):]
-                self.assertTrue((AIROOT / relativa).is_file(),
-                                f"el wallpaper declarado no existe: {relativa}")
+        # Ahora las rutas viven en los scripts que aplican el fondo.
+        scripts = [AIROOT / "usr" / "local" / "bin" / "orion-escritorio",
+                   AIROOT / "usr" / "local" / "bin" / "orion-wallpaper"]
+        rutas = []
+        for s in scripts:
+            if s.is_file():
+                rutas += re.findall(r"/usr/share/orion/wallpapers/[\w.\-]+",
+                                    leer(s))
+        self.assertGreaterEqual(len(rutas), 1, "ningun script declara el fondo")
+        for relativa in rutas:
+            self.assertTrue((AIROOT / relativa.lstrip("/")).is_file(),
+                            f"el wallpaper declarado no existe: {relativa}")
 
     def test_el_tema_de_login_usa_el_mismo_arte(self):
         rutas = rutas_de_wallpaper(leer(TEMA_SDDM / "theme.conf").replace(
             "background=", "Image="))
         self.assertGreaterEqual(len(rutas), 1)
 
-    def test_plasma_recorta_en_vez_de_deformar(self):
+    def test_el_fondo_no_se_declara_en_el_appletsrc(self):
+        """Plasma descarta el [Containments][1] del perfil (run 49446937227):
+        si alguien vuelve a escribir el wallpaper ahi, es letra muerta."""
         for perfil in PERFILES:
-            self.assertRegex(leer(perfil / "plasma-org.kde.plasma.desktop-appletsrc"),
-                             r"(?m)^FillMode=2$")
+            appsrc = perfil / "plasma-org.kde.plasma.desktop-appletsrc"
+            # Se busca la CABECERA real, no la mencion en el comentario.
+            cabeceras = re.findall(r"(?m)^\[Containments\]\[(\d+)\]$", leer(appsrc))
+            self.assertNotIn("1", cabeceras)
 
 
 class AntiVacuidadTest(unittest.TestCase):

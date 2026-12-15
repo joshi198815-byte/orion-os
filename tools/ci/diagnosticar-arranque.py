@@ -45,6 +45,8 @@ ORDENES_GUEST = [
     # Que quedo realmente en el appletsrc del usuario vivo tras arrancar Plasma.
     "grep -nE '^\\[(Containments|ScreenMapping)' /home/orion/.config/plasma-org.kde.plasma.desktop-appletsrc | head -40",
     "grep -nE '^(screenMapping|plugin|AppletOrder|floating|thickness|alignment)' /home/orion/.config/plasma-org.kde.plasma.desktop-appletsrc | head -60",
+    "cat /tmp/orion-escritorio.log 2>&1 | tail -20",
+    "ls -l /home/orion/.config/autostart 2>&1 | tail -8",
     "ls -l /home/orion/Desktop 2>&1 | tail -8",
     "fuser -v /dev/dri/card0 2>&1 | tail -3",
 ]

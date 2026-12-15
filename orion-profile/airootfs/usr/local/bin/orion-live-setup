@@ -48,9 +48,13 @@ chown "$LIVE_USER:$LIVE_USER" "/home/$LIVE_USER/.config/kscreenlockerrc"
 # orion-wallpaper usa `plasma-apply-wallpaperimage` sobre la sesion ya iniciada
 # (el [Wallpaper] del appletsrc no se aplico en el live: run 49429821085).
 install -dm755 -o "$LIVE_USER" -g "$LIVE_USER" "/home/$LIVE_USER/.config/autostart"
-cp /etc/skel/.config/autostart/orion-wallpaper.desktop \
-   "/home/$LIVE_USER/.config/autostart/orion-wallpaper.desktop"
-chown "$LIVE_USER:$LIVE_USER" "/home/$LIVE_USER/.config/autostart/orion-wallpaper.desktop"
+# Se copian TODOS los autostart de skel: orion-wallpaper (fondo) y
+# orion-escritorio (tarjeta del asistente por la API de scripting).
+for unidad in /etc/skel/.config/autostart/orion-*.desktop; do
+    [ -f "$unidad" ] || continue
+    cp "$unidad" "/home/$LIVE_USER/.config/autostart/$(basename "$unidad")"
+    chown "$LIVE_USER:$LIVE_USER" "/home/$LIVE_USER/.config/autostart/$(basename "$unidad")"
+done
 
 # --- sudo sin contraseña --------------------------------------------------
 install -dm750 /etc/sudoers.d
