@@ -96,6 +96,15 @@ def main():
         print("ESCRITORIO=FAIL motivo=iso_inexistente")
         return 2
 
+    # /dev/kvm puede existir sin permiso de escritura (root:kvm 660 y el usuario
+    # fuera del grupo kvm; medido en el run 49461597247). Se intenta abrir antes
+    # de darlo por ausente: es la diferencia entre 3 min y 20 min de corrida.
+    if os.path.exists("/dev/kvm") and not os.access("/dev/kvm", os.W_OK):
+        try:
+            subprocess.run(["sudo", "-n", "chmod", "666", "/dev/kvm"],
+                           capture_output=True, timeout=20)
+        except Exception:
+            pass
     if os.path.exists("/dev/kvm") and os.access("/dev/kvm", os.W_OK):
         acel = ["-enable-kvm", "-cpu", "host"]
         print("ACELERACION=kvm")

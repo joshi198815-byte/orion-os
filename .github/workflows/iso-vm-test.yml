@@ -65,6 +65,12 @@ jobs:
           done
           echo "KVM=$(ls -l /dev/kvm 2>&1)"
           qemu-system-x86_64 -accel help
+          # /dev/kvm existe pero es root:kvm 660 y el usuario del runner no esta
+          # en el grupo kvm: sin esto os.access(W_OK) da False y QEMU cae a TCG
+          # (medido en el run 49461597247: KVM=crw-rw---- 1 root kvm ..., pero
+          # ESCRITORIO=FAIL motivo=sin_kvm). Se abre el permiso para el runner.
+          sudo chmod 666 /dev/kvm 2>/dev/null || true
+          if [ -w /dev/kvm ]; then echo "KVM_ESCRIBIBLE=si"; else echo "KVM_ESCRIBIBLE=no"; fi
 
       - name: Liberar disco del runner
         # Solo se libera disco si hay que CONSTRUIR la ISO: son 83 s
