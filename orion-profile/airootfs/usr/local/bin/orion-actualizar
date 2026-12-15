@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# Actualiza ORION OS (FASE 4).
+#
+# Hasta ahora no habia forma de actualizar: el sistema se instalaba y quedaba
+# congelado en la version de la ISO con la que se instalo. Este script hace dos
+# cosas distintas y las informa por separado:
+#
+#   --estado     : muestra la version instalada y si hay una ISO nueva publicada.
+#                  No toca nada. Es lo que usa `orion-bienvenida`.
+#   --aplicar    : `pacman -Syu` sobre los repos oficiales (paquetes del sistema).
+#                  No reinstala la ISO: eso lo decide la persona.
+#
+# Uso: orion-actualizar [--estado|--aplicar] [--repo usuario/repo]
+#
+# Contrato de salida (se lee, no se asume):
+#   ACTUALIZAR_ESTADO=OK version=<instalada> ultima=<publicada|desconocida> hay_nueva=si|no
+#   ACTUALIZAR=OK paquetes=<n>
+#   ACTUALIZAR=FAIL motivo=<cual>
+# exit 0 solo si el veredicto es OK (o si --estado no encontro nada roto).
+set -uo pipefail
+
+REPO_GH="${ORION_GH_REPO:-joshi198815-byte/orion-os}"
+ARCHIVO_VERSION="${ORION_VERSION_FILE:-/etc/orion/version}"
+MODO="${1:---estado}"
+
+version_instalada() {
+    if [ -r "$ARCHIVO_VERSION" ]; then
+        tr -d ' \n\r' < "$ARCHIVO_VERSION"
+    elif [ -r /etc/os-release ]; then
+        sed -n 's/^VERSION_ID="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' /etc/os-release | head -1
+    else
+        echo "desconocida"
+    fi
+}
+
+# La ultima version publicada sale de la API de GitHub (el repo es privado: sin
+# token se responde 404 y NO se inventa un numero; se informa "desconocida").
+ultima_publicada() {
+    local json
+    json=$(curl -fsS --max-time 15 \
+        -H 'Accept: application/vnd.github+json' \
+        ${GH_TOKEN:+-H "Authorization: Bearer $GH_TOKEN"} \
+        "https://api.github.com/repos/$REPO_GH/releases/latest" 2>/dev/null) || {
+        echo "desconocida"; return 0; }
+    local tag
+    tag=$(printf '%s' "$json" | jq -r '.tag_name // empty' 2>/dev/null)
+    [ -n "$tag" ] || { echo "desconocida"; return 0; }
+    echo "${tag#v}"
+}
+
+comparar() {  # comparar <a> <b> -> 1 si a<b, 2 si a>b, 0 si igual
+    [ "$1" = "$2" ] && return 0
+    [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -1)" = "$1" ] && return 1
+    return 2
+}
+
+case "$MODO" in
+    --estado|-e)
+        INST="$(version_instalada)"
+        ULT="$(ultima_publicada)"
+        HAY="no"
+        if [ "$ULT" != "desconocida" ]; then
+            comparar "$INST" "$ULT"; [ $? -eq 1 ] && HAY="si"
+        fi
+        echo "ACTUALIZAR_ESTADO=OK version=$INST ultima=$ULT hay_nueva=$HAY"
+        exit 0
+        ;;
+    --aplicar|-a)
+        command -v pacman >/dev/null 2>&1 || { echo "ACTUALIZAR=FAIL motivo=no_es_arch"; exit 2; }
+        if [ "$(id -u)" != "0" ]; then
+            command -v sudo >/dev/null 2>&1 || { echo "ACTUALIZAR=FAIL motivo=necesita_root"; exit 3; }
+            LOG=$(sudo pacman -Syu --noconfirm 2>&1) || {
+                printf '%s\n' "$LOG" | tail -5; echo "ACTUALIZAR=FAIL motivo=pacman"; exit 4; }
+        else
+            LOG=$(pacman -Syu --noconfirm 2>&1) || {
+                printf '%s\n' "$LOG" | tail -5; echo "ACTUALIZAR=FAIL motivo=pacman"; exit 4; }
+        fi
+        # Que se actualizo de verdad: se cuenta, no se supone.
+        N=$(printf '%s\n' "$LOG" | grep -c '^upgrading ' || true)
+        echo "ACTUALIZAR=OK paquetes=$N"
+        exit 0
+        ;;
+    -h|--help)
+        sed -n '2,20p' "$0"; exit 0 ;;
+    *)
+        echo "ACTUALIZAR=FAIL motivo=modo_desconocido=$MODO"
+        exit 2 ;;
+esac

@@ -145,4 +145,16 @@ if [ "$PKGS_BASE" -lt 100 ]; then
 fi
 echo "LISTA_INSTALADO=OK paquetes=$PKGS_BASE"
 
+# 7. Version de la ISO dentro del airootfs (FASE 4): `orion-actualizar --estado`
+#    lee /etc/orion/version para decir que version esta instalada. Se toma del
+#    archivo VERSION de la raiz del repo: una sola fuente de verdad.
+VERSION_REPO="$(tr -d ' \n\r' < "$(dirname "${BASH_SOURCE[0]}")/../VERSION")"
+if [ -z "$VERSION_REPO" ]; then
+  echo "PREPARAR=FAIL VERSION vacio"
+  exit 7
+fi
+mkdir -p "$PERFIL/airootfs/etc/orion"
+echo "$VERSION_REPO" > "$PERFIL/airootfs/etc/orion/version"
+echo "VERSION_ISO=OK $VERSION_REPO"
+
 echo "PREPARAR=OK enlaces + capa + locale + marca"

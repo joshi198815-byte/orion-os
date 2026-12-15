@@ -165,6 +165,14 @@ fi
 arch-chroot "$MNT" grub-mkconfig -o /boot/grub/grub.cfg >>/tmp/grub.log 2>&1 || { tail -20 /tmp/grub.log; fallar grub_mkconfig 13; }
 
 # --- 6. Identidad ORION en el sistema instalado -----------------------------
+# La version de la ISO queda en el instalado: `orion-actualizar --estado` la
+# lee desde /etc/orion/version (sin esto no sabe que tiene instalado).
+if [ -s /etc/orion/version ]; then
+    mkdir -p "$MNT/etc/orion"
+    cp /etc/orion/version "$MNT/etc/orion/version"
+    log "version_instalada=$(cat "$MNT/etc/orion/version")"
+fi
+
 if [ "$CON_IDENTIDAD" = "1" ] && command -v orion-identidad >/dev/null 2>&1; then
     log "aplicando identidad ORION en $MNT"
     if orion-identidad --destino "$MNT" --usuario "$USUARIO" >>/tmp/identidad.log 2>&1; then

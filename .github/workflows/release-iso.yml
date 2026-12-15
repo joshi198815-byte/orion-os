@@ -1,0 +1,149 @@
+name: "Release de la ISO (publicar ORION OS)"
+
+# FASE 4: hasta ahora `gh release list` estaba vacio: el CI construia la ISO y
+# la dejaba en un artifact que solo ve el duenio del repo. Este workflow la
+# publica como release versionada, partida en trozos < 2 GiB (limite de asset
+# de GitHub) con SHA256SUMS y unir-ORION.bat/.sh.
+#
+# Se dispara a mano con una version o al pushear un tag v*.
+# No corre en cada push: publicar es una decision, no un efecto colateral.
+#
+# Contrato: imprime `RELEASE=OK version=<v> tag=<t> assets=<n>` y el release
+# queda con los assets. Cualquier falla imprime `RELEASE=FAIL motivo=...`.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version a publicar (debe coincidir con el archivo VERSION)"
+        required: true
+        default: "0.2.0"
+      borrador:
+        description: "Publicar como borrador (true/false)"
+        required: false
+        default: "false"
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-iso-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolver version y verificar contra VERSION
+        id: v
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            V="${{ github.event.inputs.version }}"
+          else
+            V="${GITHUB_REF_NAME#v}"
+          fi
+          EN_ARCHIVO="$(tr -d ' \n\r' < VERSION)"
+          echo "version=$V version_archivo=$EN_ARCHIVO"
+          if [ "$V" != "$EN_ARCHIVO" ]; then
+            echo "RELEASE=FAIL motivo=version_no_coincide input=$V archivo=$EN_ARCHIVO"
+            exit 1
+          fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "tag=v$V" >> "$GITHUB_OUTPUT"
+
+      - name: Herramientas
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libarchive-tools xorriso
+          command -v split sha256sum bsdtar || { echo "FALTA_HERRAMIENTA"; exit 1; }
+
+      - name: Clave de la ISO (hash del perfil)
+        id: clave-iso
+        run: |
+          H=$(find orion-profile tools/ci/construir-iso.sh -type f -print0 \
+              | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -c1-40)
+          echo "clave=$H" >> "$GITHUB_OUTPUT"
+          echo "CLAVE_ISO=$H"
+
+      - name: Recuperar la ISO ya construida (mismo hash de perfil)
+        id: cache-iso
+        continue-on-error: true
+        uses: actions/cache@v4
+        with:
+          path: out
+          key: iso-${{ steps.clave-iso.outputs.clave }}
+
+      - name: Cache de paquetes pacman
+        if: steps.cache-iso.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache@v4
+        with:
+          path: .paccache
+          key: paccache-${{ hashFiles('orion-profile/packages.x86_64', 'orion-profile/pacman.conf') }}
+          restore-keys: paccache-
+
+      - name: Construir la ISO (solo si no estaba en cache)
+        if: steps.cache-iso.outputs.cache-hit != 'true'
+        run: |
+          set -o pipefail
+          mkdir -p out .paccache
+          docker run --rm --privileged \
+            -v "$PWD":/work -w /work \
+            -v "$PWD/.paccache":/var/cache/pacman/pkg \
+            -e REPO=/work -e WORK=/tmp/orion-build -e OUT=/work/out \
+            archlinux:latest \
+            bash -c 'pacman -Sy --noconfirm --needed archiso >/dev/null && bash /work/tools/ci/construir-iso.sh' \
+            | tee build.log
+          grep -q '^ISO=OK' build.log || { echo "RELEASE=FAIL motivo=build_iso"; exit 1; }
+
+      - name: Preparar assets (partir, sha256, Unir-ORION)
+        run: |
+          set -o pipefail
+          ISO=$(ls -t out/*.iso | head -1)
+          bash tools/ci/publicar-iso.sh "$ISO" "${{ steps.v.outputs.version }}" dist-assets | tee assets.log
+          grep -q '^RELEASE_ARCHIVOS=OK' assets.log || { echo "RELEASE=FAIL motivo=assets"; exit 1; }
+          ls -la dist-assets
+
+      - name: Crear o actualizar el release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -o pipefail
+          TAG="${{ steps.v.outputs.tag }}"
+          BORRADOR="${{ github.event.inputs.borrador }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release delete-asset "$TAG" --yes $(ls dist-assets) 2>/dev/null || true
+            gh release upload "$TAG" dist-assets/* --clobber
+          else
+            if [ "$BORRADOR" = "true" ]; then
+              gh release create "$TAG" dist-assets/* \
+                --title "ORION OS ${{ steps.v.outputs.version }}" \
+                --notes "ISO de ORION OS ${{ steps.v.outputs.version }}. Partes: unir con Unir-ORION.bat (Windows) o Unir-ORION.sh (Linux) y verificar con SHA256SUMS." \
+                --draft
+            else
+              gh release create "$TAG" dist-assets/* \
+                --title "ORION OS ${{ steps.v.outputs.version }}" \
+                --notes "ISO de ORION OS ${{ steps.v.outputs.version }}. Partes: unir con Unir-ORION.bat (Windows) o Unir-ORION.sh (Linux) y verificar con SHA256SUMS."
+            fi
+          fi
+          N=$(gh release view "$TAG" --json assets --jq '.assets | length')
+          echo "RELEASE=OK version=${{ steps.v.outputs.version }} tag=$TAG assets=$N"
+          [ "$N" -ge 3 ] || { echo "RELEASE=FAIL motivo=menos_assets_de_lo_esperado=$N"; exit 1; }
+
+      - name: Evidencia de la publicacion
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-assets-lista
+          path: |
+            assets.log
+            dist-assets/SHA256SUMS
+            dist-assets/Unir-ORION.bat
+            dist-assets/Unir-ORION.sh
+          if-no-files-found: warn

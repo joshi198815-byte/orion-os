@@ -104,6 +104,7 @@ IDENTIDAD=(
     "usr/local/bin/orion-escritorio"
     "usr/local/bin/orion-wallpaper"
     "usr/local/bin/orion-identidad"
+"usr/local/bin/orion-actualizar"
     # entradas de menu y escritorio
     "usr/share/applications/orion-asistente.desktop"
     "usr/share/applications/orion-instalar.desktop"
