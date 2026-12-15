@@ -89,8 +89,12 @@ Evidencia archivada: `docs/evidence/escritorio-real/` y `docs/evidence/uefi/`.
   (AMD/Intel), NVIDIA via paquete aparte.
 - **Asistente** `orion-asistente` en `/usr/local/bin` (voz solo si estan Vosk+Piper;
   si no, modo texto sin fingir), y su tarjeta `org.orion.asistente` en el escritorio.
-- **Menu ORION** (`org.orion.menu`): categorias, aplicaciones destacadas y espacios
-  de trabajo; **Espacios de Trabajo** (`org.orion.espacios`) en la barra superior.
+- **Menu ORION** (`org.orion.menu`): categorias que **filtran** la grilla, 6 apps
+  destacadas que **lanzan** (via `orion-lanzar`: resuelve el `.desktop`, limpia
+  `%U`/`%f` y ejecuta su `Exec=` con `setsid`), tarjetas de **Espacios de Trabajo**
+  que **cambian de escritorio** (`workspace.currentDesktop`) y boton
+  **Apagar / Reiniciar** con confirmacion (`orion-energia` → kdialog). Ademas
+  **Espacios de Trabajo** (`org.orion.espacios`) en la barra superior.
 - **Instalador**: `archinstall` + lanzador `orion-instalar` (se eleva con sudo en el
   live y se niega fuera del live; avisa si falta red) e icono «Instalar ORION OS».
 - **Bienvenida** `orion-bienvenida`: se muestra una sola vez y aplica ajustes
