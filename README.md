@@ -119,8 +119,14 @@ Evidencia archivada: `docs/evidence/escritorio-real/` y `docs/evidence/uefi/`.
   isolinux/syslinux/grub/systemd-boot de la base releng (`Arch Linux install medium`
   → `ORION OS live`); el disco instalado lo hace `orion-identidad` en el bootloader
   del destino. La sonda del CI imprime `SONDA_IDENTIDAD=OK`.
-- **Voz**: `alsa-utils` (`aplay`) y `espeak-ng` estan en la imagen para que el
-  asistente reproduzca audio; Vosk/Piper siguen siendo AUR (sin ellos, texto).
+- **Voz offline**: `tools/ci/descargar-voz.sh` baja Vosk (lib + modelo es) y Piper + 2
+  voces es a `usr/share/orion/voz/` durante `preparar.sh`; el asistente los usa con
+  `--texto` o por voz si estan (si faltan, sigue en modo texto y lo dice).
+- **Panel Configuracion** (`org.orion.configuracion`): 6 filas que leen y aplican con
+  los binarios reales del sistema — firewall (`orion-firewall --estado|--activar`),
+  copias (`orion-copias --listar|--crear`), controladores (`orion-drivers`),
+  actualizaciones (`orion-actualizar --estado|--aplicar`), fondo (`orion-wallpaper
+  --estado`) y energia (`orion-energia --estado|reiniciar`).
 - **CI**: la suite de contrato (`unittest discover -s tests`) corre en el runner
   ANTES del build; si un test falla no se gasta la ISO.
 
@@ -139,9 +145,12 @@ Evidencia archivada: `docs/evidence/escritorio-real/` y `docs/evidence/uefi/`.
   `tests/test_identidad_cobertura.py` falla si aparece una pieza de marca nueva
   que `orion-identidad` no copie. Detalle en
   `docs/roadmap/PENDIENTE-IDENTIDAD-INSTALADO-2026-12-15.md`.
-- **Asistente con voz**: el codigo esta, pero Vosk y Piper son paquetes de AUR y
-  el perfil solo usa repos oficiales; sin ellos el asistente queda en modo texto
-  (no finge voz).
+- **Voz**: las piezas estan en la ISO (Vosk, modelo es, Piper, voces) pero el
+  asistente de voz todavia no tiene captura in-guest que lo pruebe; el contrato
+  mira que los binarios sean ejecutables (`CHK_ok=voz`) y que el asistente importe
+  Vosk. Detalle en `docs/roadmap/CIERRE-F6-2026-12-15.md`.
+- **Panel Configuracion sin captura**: su contrato es de texto (cada flag citado
+  existe en el script que invoca); falta verlo dibujarse en el live.
 - **Escritorio fino** (lo ultimo): en la captura la tarjeta del asistente sale
   duplicada y el menu se dibuja inline. El medidor de CI pasa igual porque mira
   colores y cobertura, no el layout; `.jarvis/progress.md` tiene el detalle.
