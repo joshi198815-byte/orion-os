@@ -114,4 +114,19 @@ else
   echo "ARRANQUE_MARCA=AVISO sin_cambios (revisar redaccion de la base archiso)"
 fi
 
+# 5. Voz offline (FASE 2): vosk + modelo es + piper + voces es dentro del
+#    airootfs. Sin esto `orion-asistente` cae a texto y la promesa de voz no
+#    existe. El script es idempotente y publica su propio veredicto (VOZ=OK):
+#    si no baja algo, el build se corta aca y no se publica una ISO sin voz.
+VOZ_SCRIPT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/tools/ci/descargar-voz.sh"
+if [ ! -f "$VOZ_SCRIPT" ]; then
+  echo "VOZ=FAIL motivo=falta_$VOZ_SCRIPT"
+  exit 5
+fi
+bash "$VOZ_SCRIPT" "$PERFIL/airootfs" || {
+  CODIGO_VOZ=$?
+  echo "PREPARAR=FAIL voz salio $CODIGO_VOZ"
+  exit 5
+}
+
 echo "PREPARAR=OK enlaces + capa + locale + marca"

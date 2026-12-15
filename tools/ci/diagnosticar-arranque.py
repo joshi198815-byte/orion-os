@@ -92,6 +92,9 @@ ORDENES_SONDA = [
     "pacman -Q curl wget htop fastfetch inxi pciutils usbutils playerctl power-profiles-daemon >/dev/null 2>&1 && echo CHK_ok=utilidades || echo CHK_FAIL=utilidades",
     "pacman -Q lutris mangohud gamescope gamemode lib32-mesa lib32-vulkan-radeon >/dev/null 2>&1 && echo CHK_ok=gaming || echo CHK_FAIL=gaming",
     "pacman -Q ffmpeg haruna poppler intel-media-driver >/dev/null 2>&1 && echo CHK_ok=multimedia || echo CHK_FAIL=multimedia",
+    # Voz offline (FASE 2): se chequean los archivos que el asistente usa de verdad.
+    "([ -f /usr/lib/orion-voz/python/vosk/libvosk.so ] && [ -f /usr/share/orion/voz/modelo/am/final.mdl ] && [ -x /usr/lib/orion-voz/piper/piper ] && ls /usr/share/orion/voz/voces/*.onnx >/dev/null 2>&1) && echo CHK_ok=voz || echo CHK_FAIL=voz",
+    "python3 -c 'import vosk' >/dev/null 2>&1 && echo CHK_ok=vosk_import || echo CHK_FAIL=vosk_import",
     "echo SONDA_FIN",
 ]
 

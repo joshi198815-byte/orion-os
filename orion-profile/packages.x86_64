@@ -220,3 +220,11 @@ ffmpeg
 haruna
 poppler
 
+# --- Dependencias del paquete python `vosk` (voz offline, FASE 2) ----------
+# El __init__.py de vosk importa requests/tqdm/srt y vosk_cffi usa cffi:
+# sin estos cuatro, `import vosk` falla y el asistente queda en texto.
+python-requests
+python-tqdm
+python-srt
+python-cffi
+

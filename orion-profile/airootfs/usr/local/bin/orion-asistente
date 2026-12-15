@@ -45,10 +45,47 @@ APPS = {
 JARVIS_DIR = os.path.expanduser("~/jarvis")
 
 
+# --- Voz offline empaquetada (FASE 2) -------------------------------------
+# tools/ci/descargar-voz.sh deja las piezas dentro de la ISO (vosk + modelo +
+# piper + voces es). Si estan, el asistente habla con voz real; si no, sigue
+# en texto. Se comprueban archivos reales, no promesas.
+ORION_VOZ_DIR = os.environ.get("ORION_VOZ_DIR", "/usr/lib/orion-voz")
+ORION_VOSK_PY = os.path.join(ORION_VOZ_DIR, "python")
+ORION_PIPER_BIN = os.path.join(ORION_VOZ_DIR, "piper", "piper")
+ORION_VOCES_DIR = os.environ.get("ORION_VOCES_DIR", "/usr/share/orion/voz/voces")
+
+if os.path.isdir(ORION_VOSK_PY) and ORION_VOSK_PY not in sys.path:
+    sys.path.insert(0, ORION_VOSK_PY)
+
+
+def _piper_binario() -> str:
+    """Binario de piper: el empaquetado en la ISO si esta; si no, `piper` del PATH.
+
+    Devolver `piper` (no la ruta de which) mantiene el contrato con las pruebas
+    que fijan argv[0] y deja que el sistema resuelva el PATH en tiempo de ejecucion.
+    """
+    if os.environ.get("ORION_PIPER_BIN"):
+        return os.environ["ORION_PIPER_BIN"]
+    if os.path.isfile(ORION_PIPER_BIN) and os.access(ORION_PIPER_BIN, os.X_OK):
+        return ORION_PIPER_BIN
+    return "piper"
+
+
+def _resolver_piper_modelo() -> str:
+    """Primer modelo .onnx que exista: voces de la ISO primero, luego usuario."""
+    if os.environ.get("ORION_PIPER_MODEL"):
+        return os.environ["ORION_PIPER_MODEL"]
+    for cand in (os.path.join(ORION_VOCES_DIR, "es_AR-daniela-high.onnx"),
+                 os.path.join(ORION_VOCES_DIR, "es_MX-claude-high.onnx"),
+                 os.path.expanduser("~/.local/share/piper/es_AR.onnx")):
+        if os.path.isfile(cand):
+            return cand
+    return os.path.expanduser("~/.local/share/piper/es_AR.onnx")
+
+
 # Modelo de voz de Piper. Sin `.onnx` piper no sintetiza: se verifica el archivo,
 # no solo el binario, para no declarar "voz" cuando no puede hablar.
-PIPER_MODELO = os.environ.get(
-    "ORION_PIPER_MODEL", os.path.expanduser("~/.local/share/piper/es_AR.onnx"))
+PIPER_MODELO = _resolver_piper_modelo()
 
 
 def _tiene_vosk() -> bool:
@@ -60,7 +97,7 @@ def _tiene_vosk() -> bool:
 
 
 def _tiene_piper() -> bool:
-    return shutil.which("piper") is not None
+    return shutil.which("piper") is not None or os.path.isfile(ORION_PIPER_BIN)
 
 
 def _piper_listo() -> bool:
@@ -121,7 +158,7 @@ def hablar(texto: str) -> None:
     if _piper_listo():
         try:
             sintesis = subprocess.run(
-                ["piper", "--model", PIPER_MODELO, "--output-raw"],
+                [_piper_binario(), "--model", PIPER_MODELO, "--output-raw"],
                 input=texto.encode(), stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL, timeout=20)
             if sintesis.returncode == 0 and sintesis.stdout and shutil.which("aplay"):
