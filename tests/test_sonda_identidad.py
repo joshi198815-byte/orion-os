@@ -67,6 +67,18 @@ class SondaIdentidadTest(unittest.TestCase):
         self.assertIn("diagnosticar-arranque.py --sonda", self.wf)
         self.assertIn("SONDA_IDENTIDAD=OK", self.wf)
 
+    def test_los_flags_no_se_confunden_con_la_ruta_del_iso(self):
+        """`iso = sys.argv[1]` tomaba `--sonda` como ruta (run 49480490727:
+        DIAG=FAIL motivo=no_se_pudo_extraer_kernel_o_initramfs). La ruta tiene
+        que salir del primer argumento que NO empieza con "--"."""
+        self.assertNotIn("    iso = sys.argv[1]\n", self.texto)
+        self.assertIn('args = [a for a in sys.argv[1:] if not a.startswith("--")]',
+                      self.texto)
+        self.assertIn("    iso = args[0]", self.texto)
+
+    def test_sin_iso_falla_con_motivo_claro(self):
+        self.assertIn("DIAG=FAIL motivo=falta_iso", self.texto)
+
     def test_la_sonda_corre_antes_de_arrancar_y_su_log_se_sube(self):
         self.assertLess(self.wf.index("Sonda de identidad"), 
                         self.wf.index("Arrancar la ISO y medir el escritorio"))

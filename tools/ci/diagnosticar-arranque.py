@@ -180,12 +180,16 @@ def guion(consola, ordenes=None):
 
 
 def main():
-    if len(sys.argv) < 2:
-        print("DIAG=FAIL motivo=falta_iso")
-        return 2
-    iso = sys.argv[1]
+    # Los flags (--sonda) van en cualquier posicion: la ruta del ISO es el primer
+    # argumento que NO empieza con "--". Antes `sys.argv[1]` se comia el flag y
+    # el script intentaba extraer el kernel de "--sonda" (run 49480490727:
+    # DIAG=FAIL motivo=no_se_pudo_extraer_kernel_o_initramfs).
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     sonda = "--sonda" in sys.argv or os.environ.get("ORION_SONDA") == "1"
+    if not args:
+        print("DIAG=FAIL motivo=falta_iso")
+        return 2
+    iso = args[0]
     outdir = Path(args[1] if len(args) > 1 else "./diagnostico")
     outdir.mkdir(parents=True, exist_ok=True)
     espera = int(os.environ.get("DIAG_ESPERA", "20"))
