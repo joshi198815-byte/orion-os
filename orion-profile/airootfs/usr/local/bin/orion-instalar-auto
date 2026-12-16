@@ -144,7 +144,22 @@ log "pacstrap ${#PKGS[@]} paquetes (tarda varios minutos)"
 
 # La red y el sync ya se validaron en 1-bis, ANTES de tocar el disco.
 # Con --sin-red se instala con la cache del live: pacstrap -c la reutiliza.
-PACSTRAP_OPTS=(-K)
+#
+# [multilib]: el pacman.conf del LIVE (archiso) no lo habilita; el del perfil
+# (orion-profile/pacman.conf) si, y por eso la ISO lo tiene instalado. Sin
+# [multilib] en el pacman.conf que usa pacstrap, muere con
+# "error: no se ha encontrado el paquete: lib32-mesa" (medido, run 49713151762:
+# lib32-mesa, lib32-vulkan-radeon, lib32-vulkan-intel, lib32-nvidia-utils).
+# Se usa una copia del pacman.conf del live con [multilib] agregado y se le
+# pasa a pacstrap con -C.
+CFG_PACMAN=/etc/pacman.conf
+if ! grep -q '^\[multilib\]' "$CFG_PACMAN"; then
+    CFG_PACMAN=/tmp/orion-pacman.conf
+    cp /etc/pacman.conf "$CFG_PACMAN"
+    printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' >> "$CFG_PACMAN"
+    log "multilib agregado al pacman.conf del instalador"
+fi
+PACSTRAP_OPTS=(-K -C "$CFG_PACMAN")
 [ "$SIN_RED" = "1" ] && PACSTRAP_OPTS+=(-c)
 
 if ! pacstrap "${PACSTRAP_OPTS[@]}" "$MNT" "${PKGS[@]}" >/tmp/pacstrap.log 2>&1; then
