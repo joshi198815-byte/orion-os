@@ -114,6 +114,16 @@ def test_preparar_copia_la_lista_al_airootfs():
         assert solo_live in filtro[0], "%s no se filtra de la lista del instalado" % solo_live
 
 
+def test_verificador_detecta_el_prompt_aunque_el_kernel_escriba_encima():
+    """Run 49880513569: el shell de root existia pero los mensajes de audit
+    se intercalaron en la linea y `'#' not in buf[-200:]` dio sin_shell_root."""
+    txt = leer(VERIF)
+    assert '"#" not in buf[-200:]' not in txt
+    assert "def hay_prompt" in txt
+    assert "sin_shell_root" in txt
+    assert "orion|root)[^\\n]{0,3}[#$]" in txt
+
+
 def test_verificador_hace_las_dos_fases():
     txt = leer(VERIF)
     assert "def fase_a" in txt and "def fase_b" in txt

@@ -324,11 +324,22 @@ def fase_a(iso: Path, disco: Path, outdir: Path, firmware: str) -> tuple:
             return False, "sin_prompt_login", 0
         ser.enviar("root")
         buf = ""
-        fin = time.time() + 90
-        while time.time() < fin and "#" not in buf[-200:]:
+        fin = time.time() + 120
+
+        def hay_prompt(texto: str) -> bool:
+            # El prompt llega con secuencias ANSI y los mensajes de audit del
+            # kernel se intercalan en la misma linea: buscar '#' solo en los
+            # ultimos 200 bytes daba sin_shell_root aunque el shell ya estaba
+            # (run 49880513569). Se limpia ANSI y se busca el prompt real.
+            limpio = re.sub(r"\x1b\][^\x07]*(?:\x07|\x1b\\)", "", texto)
+            limpio = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", limpio)
+            return bool(re.search(r"(?:orion|root)[^\n]{0,3}[#$]|(?m:^)[^\n]{0,40}[#$]\s*$",
+                                  limpio))
+
+        while time.time() < fin and not hay_prompt(buf[-4000:]):
             buf += ser.leer(2)
         volcar(buf)
-        if "#" not in buf[-200:]:
+        if not hay_prompt(buf[-4000:]):
             return False, "sin_shell_root", 0
 
         # Primer plano: lo que imprime el instalador va directo a la consola
