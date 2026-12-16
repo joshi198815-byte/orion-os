@@ -205,11 +205,21 @@ def fase_a(iso: Path, disco: Path, outdir: Path, firmware: str) -> tuple:
         ser.leer(2)
 
         limite = time.time() + int(os.environ.get("INSTALACION_TIMEOUT_S", "2400"))
+        inicio = time.time()
         vistos = ""
         while time.time() < limite:
             time.sleep(20)
             ser.enviar("tail -2 /root/instalacion.log 2>/dev/null | tr -d '\\r'")
-            vistos += ser.leer(4)
+            cola = ser.leer(4)
+            vistos += cola
+            # Progreso en vivo al log del job: si el runner muere a mitad de
+            # camino (run 49714608296: 76 min, paso sin cerrar, log 404) sin
+            # esto no queda ni una linea de donde quedo la instalacion.
+            print("PROGRESO t=%ds" % int(time.time() - inicio), flush=True)
+            for lin in cola.replace("\r", "\n").splitlines():
+                lin = lin.strip()
+                if lin and "tail -2" not in lin and not lin.startswith("$"):
+                    print("GUEST %s" % lin, flush=True)
             if re.search(r"^INSTALADO=FAIL motivo=(\S+)", vistos, re.M):
                 motivo = re.search(r"^INSTALADO=FAIL motivo=(\S+)", vistos, re.M).group(1)
                 # El `tail -2` del bucle solo trae el renglon final. El detalle real

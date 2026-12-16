@@ -106,13 +106,27 @@ jobs:
           INSTALACION_TIMEOUT_S: "2700"
           INTENTOS: "30"
           ESPERA: "15"
+          # Sin esto python bufferiza por bloque al ir a `tee` y, si el runner
+          # muere, el log del job queda vacio (run 49714608296: log 404).
+          PYTHONUNBUFFERED: "1"
         run: |
           set -o pipefail
           ISO=$(ls -t out/*.iso | head -1)
           echo "ISO=$ISO bytes=$(stat -c %s "$ISO")"
-          python3 tools/ci/verificar-instalacion.py "$ISO" disco.qcow2 \
+          df -h / /mnt 2>/dev/null || df -h /
+          # El disco de 24G crece durante pacstrap: si el volumen grande (/mnt,
+          # ~70G en los runners ubuntu) tiene sitio, la imagen va ahi y no en /.
+          VOL=/mnt
+          [ -d "$VOL" ] && [ -w "$VOL" ] || VOL="$PWD"
+          LIBRE=$(df -Pk "$VOL" | awk 'NR==2{print int($4/1024/1024)}')
+          if [ "$VOL" != "$PWD" ] && [ "$LIBRE" -lt 30 ]; then VOL="$PWD"; fi
+          LIBRE=$(df -Pk "$VOL" | awk 'NR==2{print int($4/1024/1024)}')
+          echo "DISCO_VOLUMEN=$VOL libre_gb=$LIBRE"
+          [ "$LIBRE" -ge 25 ] || echo "DISCO_AVISO=poco_espacio ($LIBRE GB)"
+          python3 tools/ci/verificar-instalacion.py "$ISO" "$VOL/disco.qcow2" \
             "./evidencia-instalacion-${{ matrix.firmware }}" | tee instalar.log
           grep -q '^INSTALACION=OK' instalar.log || { echo "INSTALACION_${{ matrix.firmware }}=FAIL"; exit 1; }
+          df -h "$VOL" || true
 
       - name: Evidencia
         if: always()
