@@ -151,7 +151,12 @@ def firmware_args(firmware: str, outdir: Path):
             return None
         copia = outdir / "OVMF_VARS.fd"
         if vars_:
-            shutil.copyfile(vars_, copia)
+            # No se pisa si ya existe: fase A y fase B comparten el MISMO
+            # NVRAM (como un reinicio real). grub-install registra la entrada
+            # EFI en fase A y fase B la encuentra al arrancar del disco; con un
+            # NVRAM limpio en fase B, OVMF no sabia que disco arrancar.
+            if not copia.exists():
+                shutil.copyfile(vars_, copia)
             return ["-drive", "if=pflash,format=raw,readonly=on,file=%s" % code,
                     "-drive", "if=pflash,format=raw,file=%s" % copia]
         return ["-bios", code]
@@ -180,8 +185,15 @@ def fase_a(iso: Path, disco: Path, outdir: Path, firmware: str) -> tuple:
     tmp = Path(tempfile.mkdtemp(prefix="orion-inst-"))
     qmp_sock, ser_sock = tmp / "qmp.sock", tmp / "ser.sock"
     acel, _ = aceleracion()
+    # El live se arranca con el firmware pedido. Antes fase A ignoraba
+    # `firmware` y siempre caia en BIOS: el instalador veia /sys/firmware/efi
+    # ausente, instalaba grub i386-pc y fase B (UEFI) no podia arrancar el
+    # disco. Con --firmware uefi el live ve UEFI e instala grub x86_64-efi.
+    fw = firmware_args(firmware, outdir)
+    if fw is None:
+        return False, "sin_ovmf", 0
     orden = [
-        "qemu-system-x86_64", "-m", "4096", "-smp", "4", *acel,
+        "qemu-system-x86_64", "-m", "4096", "-smp", "4", *acel, *fw,
         "-kernel", str(kernel), "-initrd", str(initrd), "-append", APPEND_LIVE,
         "-cdrom", str(iso),
         "-drive", "file=%s,if=virtio,format=qcow2" % disco,
@@ -296,7 +308,9 @@ def fase_b(disco: Path, outdir: Path, firmware: str) -> tuple:
     tmp = Path(tempfile.mkdtemp(prefix="orion-instb-"))
     qmp_sock = tmp / "qmp.sock"
     acel, _ = aceleracion()
-    fw = firmware_args(firmware, tmp)
+    # Mismo OVMF_VARS que fase A: conserva la entrada EFI que dejo
+    # grub-install (ver comentario en firmware_args).
+    fw = firmware_args(firmware, outdir)
     if fw is None:
         return False, "sin_ovmf", 0
 
@@ -355,6 +369,9 @@ def main() -> int:
     outdir = Path(args[2] if len(args) > 2 else "./evidencia-instalacion")
     firmware = os.environ.get("ORION_FIRMWARE", "bios").lower()
     outdir.mkdir(parents=True, exist_ok=True)
+    # NVRAM limpio al inicio de cada corrida: fase A lo crea desde la
+    # plantilla de OVMF y fase B reutiliza el mismo archivo.
+    (outdir / "OVMF_VARS.fd").unlink(missing_ok=True)
     disco_tam = os.environ.get("DISCO_GB", "24")
 
     # El disco se recrea siempre: instalar sobre restos de otra corrida
