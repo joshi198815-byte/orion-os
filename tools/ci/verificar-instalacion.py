@@ -192,11 +192,23 @@ def fase_a(iso: Path, disco: Path, outdir: Path, firmware: str) -> tuple:
     fw = firmware_args(firmware, outdir)
     if fw is None:
         return False, "sin_ovmf", 0
+    # Con OVMF + -kernel, QEMU no expone el CD-ROM IDE al invitado (medido en
+    # local con QEMU 10.2: con pflash el kernel no ve sr0 y archiso muere con
+    # "archisolabel=ORION_OS device did not show up", run 49775006381). En UEFI
+    # la ISO se adjunta como segundo disco virtio (vdb, despues del destino
+    # vda) y archiso la monta por etiqueta igual que el CD.
+    if firmware == "uefi":
+        cdrom = []
+        medio = ["-drive", "file=%s,if=virtio,format=raw,readonly=on" % iso]
+    else:
+        cdrom = ["-cdrom", str(iso)]
+        medio = []
     orden = [
         "qemu-system-x86_64", "-m", "4096", "-smp", "4", *acel, *fw,
         "-kernel", str(kernel), "-initrd", str(initrd), "-append", APPEND_LIVE,
-        "-cdrom", str(iso),
+        *cdrom,
         "-drive", "file=%s,if=virtio,format=qcow2" % disco,
+        *medio,
         "-nic", "user,model=virtio-net-pci",
         "-device", "virtio-vga", "-display", "none",
         "-qmp", "unix:%s,server,nowait" % qmp_sock,
