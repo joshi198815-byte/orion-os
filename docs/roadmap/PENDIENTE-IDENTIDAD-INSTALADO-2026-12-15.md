@@ -30,6 +30,14 @@ NO se copia a proposito: `etc/hostname` y `etc/machine-id` (los elige
 archinstall), y nada del live (`orion-live-setup`, su unit, el preset,
 `etc/sddm.conf.d` del live, autostart de root).
 
+El autologin del instalado se GENERA en el destino (no se copia del live):
+`orion-identidad --usuario <usr>` enmascara `sddm.service`, borra
+`display-manager.service`, crea `etc/systemd/system/getty@tty1.service.d/autologin.conf`
+y agrega a `~/.bash_profile` el `exec startplasma-wayland` de la consola 1. Es
+el mismo mecanismo medido en el live (sddm + greeter X11 se queda con el seat en
+KVM) y es lo que permite que el disco instalado llegue al escritorio sin login
+para que el CI lo mida (`IDENTIDAD_AUTOLOGIN=OK usuario=<usr>`).
+
 Contratos: `tests/test_identidad_instalado.py` (estructura),
 `tests/test_identidad_funcional.py` (ejecuta el script con `--origen/--destino`
 en /tmp y mira el efecto) y `tests/test_identidad_cobertura.py` (ninguna pieza de

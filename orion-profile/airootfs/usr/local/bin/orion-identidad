@@ -238,6 +238,42 @@ if [ -n "$USUARIO" ] && [ -d "$DESTINO/home/$USUARIO" ]; then
     else
         APLICADO_A="$USUARIO (sin uid en el passwd del destino)"
     fi
+
+    # --- Autologin propio del instalado (GENERADO, no copiado del live) -----
+    # Mismo mecanismo medido en el live (orion-live-setup): sddm fuera del
+    # medio, getty@tty1 autologuea al usuario y su .bash_profile lanza Plasma
+    # Wayland en la consola 1. Con sddm el greeter X11 se queda con el seat en
+    # KVM y la sesion no arranca (journal del live 0.2.0, run 49380489923).
+    # En el instalado no se copia nada del live (getty@tty1.service.d sigue en
+    # PROHIBIDAS): se generan los archivos en el destino. Sin esto el disco
+    # instalado se queda en el login y el CI no mide escritorio
+    # (run 49780680967: fase_b_sin_escritorio_instalado).
+    rm -f "$DESTINO/etc/systemd/system/display-manager.service" \
+          "$DESTINO/etc/systemd/system/multi-user.target.wants/sddm.service"
+    install -d "$DESTINO/etc/systemd/system"
+    ln -sfn /dev/null "$DESTINO/etc/systemd/system/sddm.service"
+    install -d "$DESTINO/etc/systemd/system/getty@tty1.service.d"
+    cat > "$DESTINO/etc/systemd/system/getty@tty1.service.d/autologin.conf" <<CONF
+# ORION OS instalado: autologin en la consola 1 sin display manager.
+[Service]
+ExecStart=
+ExecStart=-/usr/bin/agetty --autologin $USUARIO --noclear %I \$TERM
+Type=idle
+CONF
+    PERFIL="$DESTINO/home/$USUARIO/.bash_profile"
+    if ! grep -q 'startplasma-wayland' "$PERFIL" 2>/dev/null; then
+        cat >> "$PERFIL" <<'CONF'
+# ORION OS: la consola 1 (VT 1) arranca Plasma Wayland sin display manager.
+# Mismo mecanismo medido en el live: no envolver en dbus-run-session.
+if [ -z "${WAYLAND_DISPLAY:-}" ] && [ "${XDG_VTNR:-0}" = "1" ] && [ "$(id -u)" != "0" ]; then
+    exec startplasma-wayland
+fi
+CONF
+    fi
+    if [ -n "$UID_USR" ] && [ -n "$GID_USR" ]; then
+        chown "$UID_USR:$GID_USR" "$PERFIL" 2>/dev/null || true
+    fi
+    echo "IDENTIDAD_AUTOLOGIN=OK usuario=$USUARIO"
 fi
 
 echo "IDENTIDAD=OK copiadas=$COPIADAS faltan=$FALTAN destino=$DESTINO"

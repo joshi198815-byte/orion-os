@@ -77,7 +77,9 @@ class CoberturaDeIdentidadTest(unittest.TestCase):
             "estos archivos de marca no llegan al sistema instalado: %s" % sin_cubrir)
 
     def test_lo_del_live_no_esta_en_la_lista(self):
-        """Si se copiara, el instalado se enmascararia sddm y autologuearia."""
+        """No se copia lo del live; el autologin del instalado se GENERA aparte
+        (sddm enmascarado + getty@tty1 + .bash_profile, ver
+        test_identidad_instalado/test_identidad_funcional)."""
         for rel in SOLO_LIVE:
             self.assertNotIn(rel, self.lista, "no se copia al instalado: " + rel)
 

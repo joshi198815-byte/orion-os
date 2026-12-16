@@ -138,6 +138,20 @@ class IdentidadInstaladoTest(unittest.TestCase):
         self.assertIn("IDENTIDAD_TEMA", self.texto)
         self.assertIn("sddm/themes/", self.texto)
 
+    def test_configura_el_autologin_del_instalado_sin_copiar_el_del_live(self):
+        """El disco instalado arranca directo al escritorio: sddm queda fuera
+        (enmascarado y sin display-manager.service), getty@tty1 autologuea al
+        usuario y su .bash_profile lanza Plasma Wayland en la consola 1 (mismo
+        mecanismo medido en el live). Se GENERA en el destino; el
+        getty@tty1.service.d del live sigue en PROHIBIDAS."""
+        self.assertIn("IDENTIDAD_AUTOLOGIN=OK", self.texto)
+        self.assertIn("getty@tty1.service.d", self.texto)
+        self.assertIn("--autologin $USUARIO", self.texto)
+        self.assertIn("startplasma-wayland", self.texto)
+        self.assertIn("display-manager.service", self.texto)
+        self.assertIn("/dev/null", self.texto)
+        self.assertIn('"etc/systemd/system/getty@tty1.service.d"', self.texto)
+
     def test_copia_idioma_y_teclado_de_consola(self):
         """Sin locale.conf/vconsole.conf el instalado arranca en ingles y con la
         consola en `us` (archinstall los deja por defecto)."""

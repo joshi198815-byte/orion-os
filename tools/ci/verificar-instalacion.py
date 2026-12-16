@@ -60,6 +60,10 @@ class Qmp:
                 time.sleep(1)
         self.f = self.s.makefile("rw")
         self.f.readline()
+        # QMP exige negociar capacidades antes de cualquier comando; sin esto
+        # QEMU responde error a `quit` y `screendump` (run 49777697219:
+        # TimeoutExpired al apagar; run 49780680967: cero frames capturados).
+        self.cmd("qmp_capabilities")
 
     def cmd(self, ejec, args=None):
         payload = {"execute": ejec}
@@ -76,7 +80,8 @@ class Qmp:
                 return dato
 
     def screendump(self, destino):
-        self.cmd("screendump", {"filename": str(destino), "format": "png"})
+        r = self.cmd("screendump", {"filename": str(destino)})
+        return bool(r and "return" in r)
 
 
 class Serie:
@@ -353,10 +358,14 @@ def fase_b(disco: Path, outdir: Path, firmware: str) -> tuple:
             time.sleep(espera)
             frame = outdir / ("frame-instalado-%02d.png" % i)
             try:
-                qmp.screendump(frame)
-            except Exception:
+                if not qmp.screendump(frame):
+                    print("INTENTO=%d screendump=fallo" % i, flush=True)
+                    continue
+            except Exception as exc:
+                print("INTENTO=%d screendump_error=%s" % (i, exc), flush=True)
                 continue
             if not frame.is_file():
+                print("INTENTO=%d sin_frame" % i, flush=True)
                 continue
             datos = frame.read_bytes()
             try:
@@ -367,9 +376,9 @@ def fase_b(disco: Path, outdir: Path, firmware: str) -> tuple:
                     rc = medidor.medir(datos)
                 salida = buf.getvalue().strip().replace("\n", " ")
             except Exception as exc:
-                print("INTENTO=%d medicion_error=%s" % (i, exc))
+                print("INTENTO=%d medicion_error=%s" % (i, exc), flush=True)
                 continue
-            print("INTENTO=%d rc=%s %s" % (i, rc, salida))
+            print("INTENTO=%d rc=%s %s" % (i, rc, salida), flush=True)
             if rc == 0:
                 m = re.search(r"COBERTURA=([0-9.]+)%", salida)
                 return True, "", (m.group(1) if m else "?")

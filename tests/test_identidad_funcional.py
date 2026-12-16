@@ -145,6 +145,31 @@ class IdentidadFuncionalTest(unittest.TestCase):
         self.assertTrue(
             (self.destino / "home" / "orion" / ".config" / "archivo-de-prueba.txt").is_file())
 
+    def test_configura_autologin_del_instalado(self):
+        r = self._correr("--usuario", "orion")
+        self.assertIn("IDENTIDAD_AUTOLOGIN=OK usuario=orion", r.stdout,
+                      r.stdout + r.stderr)
+        raiz = self.destino / "etc" / "systemd" / "system"
+        dropin = raiz / "getty@tty1.service.d" / "autologin.conf"
+        self.assertTrue(dropin.is_file(), r.stdout + r.stderr)
+        texto = dropin.read_text()
+        self.assertIn("--autologin orion", texto)
+        self.assertIn("--noclear %I $TERM", texto)
+        sddm = raiz / "sddm.service"
+        self.assertTrue(sddm.is_symlink(), "sddm.service debe quedar enmascarado")
+        self.assertEqual(os.readlink(sddm), "/dev/null")
+        self.assertFalse((raiz / "display-manager.service").exists())
+        perfil = (self.destino / "home" / "orion" / ".bash_profile").read_text()
+        self.assertIn("startplasma-wayland", perfil)
+        self.assertIn("XDG_VTNR", perfil)
+
+    def test_sin_usuario_no_configura_autologin(self):
+        r = self._correr()
+        self.assertNotIn("IDENTIDAD_AUTOLOGIN=", r.stdout)
+        self.assertFalse(
+            (self.destino / "etc" / "systemd" / "system" /
+             "getty@tty1.service.d" / "autologin.conf").exists())
+
     def test_sin_usuario_no_toca_homes(self):
         r = self._correr()
         self.assertNotIn("IDENTIDAD_USUARIO=", r.stdout)
