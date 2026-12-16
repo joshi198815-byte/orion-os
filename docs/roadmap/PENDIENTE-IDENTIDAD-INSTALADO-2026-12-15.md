@@ -1,12 +1,18 @@
-# Pendiente: la identidad ORION no persiste en el sistema instalado
+# Cerrado: la identidad ORION persiste en el sistema instalado
 
-Fecha: 2026-12-15. Estado: **cerrado el codigo, falta la prueba real** — existe la
-herramienta (`/usr/local/bin/orion-identidad`, commit `d4da22a`) y `orion-instalar`
-la aplica sola tras un RC=0 de archinstall (commit `4e8191d`: detecta el destino
-montado en /mnt/archinstall, /mnt o /target y el primer usuario uid>=1000 del
-passwd del destino, corre `orion-identidad --destino <dest> --usuario <usr>`;
-`ORION_AUTO_IDENTIDAD=0` lo desactiva). Falta la prueba instalando de verdad en la
-VM del CI y capturando el escritorio del disco instalado.
+Fecha: 2026-12-15. Estado: **cerrado y medido en CI (2026-12-16)** - run
+**49791341622** (HEAD `95711f9`, UEFI/OVMF): `INSTALADO=OK disco=/dev/vda
+usuario=orion efi=si paquetes=154`, OVMF arranca `Boot0002 "ORION"` desde el disco
+instalado y la captura del sistema instalado da `INTENTO=2 rc=0 DIM=1280x800
+COLORES=4479 COBERTURA=93.18% VEREDICTO=IMAGEN_CON_CONTENIDO` ->
+`INSTALACION=OK firmware=uefi paquetes=154 cobertura=93.18`. Evidencia en
+`docs/evidence/instalado/` y `docs/roadmap/CIERRE-F7-1.0.0-2026-12-16.md`.
+Existe la herramienta (`/usr/local/bin/orion-identidad`, commit `d4da22a`) y
+`orion-instalar` la aplica sola (`orion-instalar-auto` la llama con
+`--destino $MNT --usuario $USUARIO` tras instalar y configurar el disco; el
+`orion-instalar` clasico detecta el destino montado y el primer usuario
+uid>=1000 del passwd del destino; `ORION_AUTO_IDENTIDAD=0` lo desactiva).
+La prueba real es la de arriba.
 
 ## Que copia hoy orion-identidad (cerrado en codigo)
 

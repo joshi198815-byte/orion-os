@@ -5,7 +5,7 @@ con asistente incluido. No es un kernel propio ni un escritorio escrito desde
 cero: es una capa de producto sobre `archiso`, el mismo camino que usa cualquier
 distro derivada de Arch.
 
-## Estado real (2026-12-15)
+## Estado real (2026-12-16)
 
 Rebuild limpio. Lo anterior (shell QML propio sobre Debian) quedo archivado en el
 tag `legacy-pre-rebuild`; este repo arranca de cero por el camino probado.
@@ -24,10 +24,16 @@ tag `legacy-pre-rebuild`; este repo arranca de cero por el camino probado.
       `orion-instalar --auto` (instalacion desatendida, GPT BIOS+UEFI, pacstrap) con
       verificador en QEMU, `orion-actualizar`, `orion-drivers`, `orion-firewall`,
       `orion-copias`, release de la ISO partida (<2 GiB) y `/etc/orion/version`.
-- [ ] Pendiente: instalacion en disco todavia no corrida en CI (workflow manual
-      `.github/workflows/instalacion-vm-test.yml`); kernel `linux-zen` no adoptado.
+- [x] **F6** Panel de Configuracion (`org.orion.configuracion`, 6 filas sobre los
+      binarios reales del sistema) y fix del bit `+x` de piper en el `airootfs.sfs`.
+- [x] **F7** Instalacion a disco verificada en CI (UEFI/OVMF): `orion-instalar --auto`
+      instala con `pacstrap`, GRUB y la identidad ORION; el disco instalado arranca solo
+      hasta el escritorio (`INSTALACION=OK firmware=uefi paquetes=154 cobertura=93.18%`,
+      run 49791341622, evidencia en `docs/evidence/instalado/`). Version `1.0.0` y
+      release `v1.0.0`.
 - [ ] Escritorio fino (queda al final): tarjeta del asistente duplicada en la captura
       y menu inline; ver `.jarvis/progress.md`.
+- [ ] Kernel `linux-zen` no adoptado: el live y el instalado usan `linux`.
 
 ## Construir la ISO
 
@@ -43,7 +49,7 @@ Despues:
 bash orion-profile/build.sh
 ```
 
-Salida esperada: `BUILD=OK iso=out/orion-os-0.3.0-x86_64.iso bytes=...`.
+Salida esperada: `BUILD=OK iso=out/orion-os-1.0.0-x86_64.iso bytes=...`.
 
 Si el host no es Arch, el script falla temprano con `BUILD=FAIL este host no es
 Arch (falta pacman)`. No hay build desde Windows.
@@ -106,6 +112,12 @@ Evidencia archivada: `docs/evidence/escritorio-real/` y `docs/evidence/uefi/`.
   **Espacios de Trabajo** (`org.orion.espacios`) en la barra superior.
 - **Instalador**: `archinstall` + lanzador `orion-instalar` (se eleva con sudo en el
   live y se niega fuera del live; avisa si falta red) e icono «Instalar ORION OS».
+  Instalacion desatendida: `orion-instalar --auto --disco /dev/vda` (`pacstrap` de los
+  mismos paquetes del live, GPT BIOS+UEFI, GRUB en los dos modos, fstab, usuario con
+  sudo), aplica `orion-identidad` al destino y deja el disco instalado arrancando solo
+  hasta el escritorio (mismo mecanismo que el live: SDDM enmascarado, `getty@tty1` con
+  autologin y Plasma Wayland en la consola 1). Verificado en CI con QEMU/OVMF
+  (`INSTALACION=OK firmware=uefi paquetes=154 cobertura=93.18%`, run 49791341622).
 - **Bienvenida** `orion-bienvenida`: se muestra una sola vez y aplica ajustes
   rapidos con `kwriteconfig` (animaciones, botones de ventana, iconos).
 - Live: entra solo al escritorio como usuario `orion` (sin contrasena, sudo sin
@@ -132,19 +144,9 @@ Evidencia archivada: `docs/evidence/escritorio-real/` y `docs/evidence/uefi/`.
 
 ## Que falta
 
-- **La identidad ORION en el sistema instalado**: `orion-instalar` la aplica sola
-  al terminar (`orion-identidad` detecta el destino montado y el usuario que creo
-  archinstall) y copia lo que hace a ORION: plasmoids, `ORION.colors`, wallpapers
-  (incluida `usr/share/wallpapers/orion`, que es la que usa el tema de login),
-  binarios `orion-*`, tema SDDM activado (`10-orion-theme.conf`), teclado latam,
-  locale es_AR + `locale-gen`, zona horaria, `os-release` propio, marca del
-  bootloader y el workaround de DRM para VirtualBox/VMware. **No esta probado de
-  punta a punta**: falta instalar de verdad en la VM del CI y capturar el
-  escritorio del disco instalado. Si archinstall desmonta el destino antes, se
-  imprime el comando manual (`orion-identidad --destino /mnt --usuario <tu-usuario>`).
-  `tests/test_identidad_cobertura.py` falla si aparece una pieza de marca nueva
-  que `orion-identidad` no copie. Detalle en
-  `docs/roadmap/PENDIENTE-IDENTIDAD-INSTALADO-2026-12-15.md`.
+- **Instalacion por BIOS en CI**: el workflow `instalacion-vm-test.yml` soporta
+  `firmware=bios` y `firmware=uefi`; la corrida medida de punta a punta es UEFI/OVMF
+  (el arranque BIOS del live si esta medido en `iso-vm-test.yml`).
 - **Voz**: las piezas estan en la ISO (Vosk, modelo es, Piper, voces) pero el
   asistente de voz todavia no tiene captura in-guest que lo pruebe; el contrato
   mira que los binarios sean ejecutables (`CHK_ok=voz`) y que el asistente importe
