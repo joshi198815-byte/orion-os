@@ -61,10 +61,16 @@ if [ ! -d "$DESTINO/usr" ] && [ ! -d "$DESTINO/etc" ]; then
     exit 3
 fi
 
-# Correr esto contra el live no tiene sentido: ya tiene todo.
+# Correr esto contra el live no tiene sentido: ya tiene todo. Pero negarse solo
+# porque el PROCESO corre en el live rompia el instalador, que corre en el live
+# y apunta a /mnt (run 49765924136: destino_es_el_live con DESTINO=/mnt). Se
+# niega solo si el DESTINO es de verdad la raiz del live (mismo dispositivo e
+# inodo que /); un /mnt montado es otro dispositivo.
 if [ "$FORZAR" != "1" ] && grep -q archisobasedir /proc/cmdline 2>/dev/null; then
-    echo "IDENTIDAD=FAIL motivo=destino_es_el_live (para forzar: --forzar)"
-    exit 4
+    if [ "$(stat -c '%d:%i' "$DESTINO" 2>/dev/null)" = "$(stat -c '%d:%i' / 2>/dev/null)" ]; then
+        echo "IDENTIDAD=FAIL motivo=destino_es_el_live (para forzar: --forzar)"
+        exit 4
+    fi
 fi
 
 # --- Lista EXPLICITA de lo que es identidad --------------------------------
