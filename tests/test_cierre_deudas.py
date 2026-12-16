@@ -52,6 +52,13 @@ class VolumenesCiTest(unittest.TestCase):
         construir = leer(CI / "construir-iso.sh")
         self.assertIn('bash "$BUILD" "$OUT"', construir)
 
+    def test_build_limpia_work_sin_borrar_el_punto_de_montaje(self):
+        """En CI WORK_DIR es un bind-mount: `rm -rf` del directorio falla con
+        'Device or resource busy' (run 49871868691)."""
+        build = leer(REPO / "orion-profile" / "build.sh")
+        self.assertNotIn('rm -rf "$WORK_DIR"\n', build)
+        self.assertIn('find "$WORK_DIR" -mindepth 1 -maxdepth 1 -exec rm -rf', build)
+
     def test_los_workflows_usan_el_volumen_grande_y_montan_los_tres(self):
         for nombre in ("iso-vm-test.yml", "instalacion-vm-test.yml", "release-iso.yml"):
             txt = leer(WF / nombre)

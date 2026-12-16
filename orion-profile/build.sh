@@ -23,8 +23,12 @@ command -v mkarchiso >/dev/null 2>&1 || { echo "BUILD=FAIL falta archiso: sudo p
 [ -d "$PROFILE_DIR/airootfs" ] || { echo "BUILD=FAIL falta orion-profile/airootfs"; exit 2; }
 
 # --- Perfil de trabajo: releng + capa ORION -------------------------------
-rm -rf "$WORK_DIR"
-mkdir -p "$WORK_DIR/profile" "$OUT_DIR"
+# No se borra WORK_DIR en si: en CI es un bind-mount (/tmp/orion-build) y
+# `rm -rf` del punto de montaje falla con "Device or resource busy" (run
+# 49871868691). Se limpia solo su contenido.
+mkdir -p "$WORK_DIR" "$OUT_DIR"
+find "$WORK_DIR" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
+mkdir -p "$WORK_DIR/profile"
 
 cp -a "$RELENG/." "$WORK_DIR/profile/"
 cp -a "$PROFILE_DIR/profiledef.sh" "$PROFILE_DIR/packages.x86_64" "$PROFILE_DIR/pacman.conf" "$WORK_DIR/profile/"
