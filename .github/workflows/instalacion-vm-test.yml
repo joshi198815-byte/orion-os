@@ -74,6 +74,18 @@ jobs:
           set -o pipefail
           python3 -m unittest discover -s tests -t . 2>&1 | tee tests.log | tail -20
 
+      - name: Liberar disco del runner (mkarchiso necesita ~12 GB)
+        # Medido en el run 49714080735: sin esto el build muere en
+        # "error: failed to commit transaction (not enough free disk space)"
+        # y el fallo se lee como "no se pudo construir la ISO", no como disco.
+        if: steps.cache-iso.outputs.cache-hit != 'true'
+        run: |
+          ( sudo rm -rf /usr/share/dotnet 2>/dev/null || true ) &
+          ( sudo rm -rf /usr/local/lib/android 2>/dev/null || true ) &
+          ( sudo rm -rf /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost 2>/dev/null || true ) &
+          wait
+          df -h /
+
       - name: Construir la ISO (solo si no hay cache)
         if: steps.cache-iso.outputs.cache-hit != 'true'
         run: |

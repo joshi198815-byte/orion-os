@@ -88,6 +88,17 @@ jobs:
           key: paccache-${{ hashFiles('orion-profile/packages.x86_64', 'orion-profile/pacman.conf') }}
           restore-keys: paccache-
 
+      - name: Liberar disco del runner (mkarchiso necesita ~12 GB)
+        # Mismo motivo que en instalacion-vm-test.yml (run 49714080735):
+        # sin liberar, mkarchiso muere con "not enough free disk space".
+        if: steps.cache-iso.outputs.cache-hit != 'true'
+        run: |
+          ( sudo rm -rf /usr/share/dotnet 2>/dev/null || true ) &
+          ( sudo rm -rf /usr/local/lib/android 2>/dev/null || true ) &
+          ( sudo rm -rf /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost 2>/dev/null || true ) &
+          wait
+          df -h /
+
       - name: Construir la ISO (solo si no estaba en cache)
         if: steps.cache-iso.outputs.cache-hit != 'true'
         run: |
