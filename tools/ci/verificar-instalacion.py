@@ -288,8 +288,16 @@ def fase_a(iso: Path, disco: Path, outdir: Path, firmware: str) -> tuple:
             m = re.search(r"^INSTALADO=OK .*paquetes=(\d+)", vistos, re.M)
             if m:
                 volcar(ser.leer(2))
-                qmp.cmd("quit")
-                qemu.wait(timeout=60)
+                # Apagar la VM no debe invalidar una instalacion que ya dijo OK
+                # (run 49777697219: `quit` no termino en 60 s y el
+                # TimeoutExpired tumbo fase A con INSTALADO=OK ya impreso; el
+                # instalador ya habia hecho sync + umount). Se fuerza kill.
+                try:
+                    qmp.cmd("quit")
+                    qemu.wait(timeout=60)
+                except subprocess.TimeoutExpired:
+                    qemu.kill()
+                    qemu.wait(timeout=10)
                 return True, "", int(m.group(1))
 
         # Timeout: cortar el instalador y dejar el estado del invitado en el
