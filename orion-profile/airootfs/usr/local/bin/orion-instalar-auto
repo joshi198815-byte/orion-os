@@ -185,10 +185,18 @@ grep -q 'ORION_ROOT\| / ' "$MNT/etc/fstab" || fallar fstab_vacio 11
 
 # --- 4. Configuracion del sistema dentro del chroot ------------------------
 log "configurando sistema (locale, teclado, usuario, systemd)"
+# /tmp puede no existir todavia en un root recien instalado (lo crea
+# systemd-tmpfiles al arrancar), y un script sin shebang depende de la
+# heuristica ENOEXEC->/bin/sh de execvp: en el chroot eso se ve como
+# "No existe el fichero o el directorio" (run 49749591745). Se crea, se le pone
+# shebang y se invoca con /bin/bash explicito.
+mkdir -p "$MNT/tmp"
+chmod 1777 "$MNT/tmp" 2>/dev/null || true
 cat > "$MNT/tmp/orion-config.sh" <<CONFIG
+#!/bin/bash
 set -e
 ln -sf /usr/share/zoneinfo/$ZONA /etc/localtime
-hwclock --systohc
+hwclock --systohc || true
 sed -i 's/^#\\(es_AR.UTF-8 UTF-8\\)/\\1/' /etc/locale.gen
 sed -i 's/^#\\(es_MX.UTF-8 UTF-8\\)/\\1/' /etc/locale.gen
 locale-gen
@@ -216,7 +224,8 @@ grep -q 'console=ttyS0' /etc/default/grub || \
 SER
 fi
 chmod +x "$MNT/tmp/orion-config.sh"
-if ! arch-chroot "$MNT" /tmp/orion-config.sh > /tmp/chroot.log 2>&1; then
+log "config_script=$(ls -l "$MNT/tmp/orion-config.sh" 2>&1)"
+if ! arch-chroot "$MNT" /bin/bash /tmp/orion-config.sh > /tmp/chroot.log 2>&1; then
     tail -20 /tmp/chroot.log | while read -r l; do log "chroot: $l"; done
     fallar chroot_fallo 12
 fi
