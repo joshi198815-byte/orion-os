@@ -148,21 +148,27 @@ def test_workflow_manual_con_matrix_de_firmware():
     assert "upload-artifact" in txt
 
 
-def test_verificador_vuelca_el_detalle_del_fallo():
-    """El bucle de la consola serie pide `tail -2` (no satura el buffer), pero al
-    ver `INSTALADO=FAIL` tiene que pedir el final LARGO del log del guest.
+def test_verificador_corre_el_instalador_en_primer_plano_y_deja_evidencia():
+    """Run 49743181384: el shell del guest dejo de responder a los `tail -2`
+    cada 20 s y el proceso murio a los ~32 min sin una linea de motivo (el log
+    del job da 404). El contrato nuevo evita ese punto unico de fallo:
 
-    Medido en el run 49711334923: la sonda solo trajo `pacstrap: ==> ERROR:
-    Failed to install packages to new root` y el motivo real (las lineas
-    `pacstrap: target not found: ...` que escribe orion-instalar-auto) quedo
-    dentro de la VM y costo una corrida entera de 45 min."""
+    - el instalador corre en PRIMER PLANO por la consola serie (no se le manda
+      `tail` a un shell que puede quedar esperando una linea corrupta);
+    - TODO lo leido se vuelca a `instalacion-serial.log`, que es artefacto;
+    - un QEMU que termina y una excepcion de Python tienen motivo propio;
+    - el timeout deja `df`, `lsblk`, `pacstrap.log` y `dmesg` en el artefacto.
+    """
     txt = leer(VERIF)
     assert "INSTALADO=FAIL motivo=" in txt
-    assert "INICIO_DETALLE" in txt and "FIN_DETALLE" in txt
-    assert "tail -60 /root/instalacion.log" in txt
-    # el shell del guest es zsh: `echo =X=` se expande como ruta de comando
-    # (run 49712657261: "zsh: =INICIO_DETALLE== not found" y el detalle se perdio)
-    assert "echo ==INICIO_DETALLE==" not in txt
-    assert "echo INICIO_DETALLE;" in txt
-    # el sondeo periodico sigue siendo corto
-    assert "tail -2 /root/instalacion.log" in txt
+    assert "instalacion-serial.log" in txt
+    # primer plano y con stderr (la version rota terminaba en `2>&1 &`)
+    assert "orion-instalar --auto --disco /dev/vda%s 2>&1" in txt
+    assert '2>&1 &"' not in txt
+    # salud del proceso y de la excepcion, con motivo propio
+    assert "qemu.poll()" in txt
+    assert "qemu_termino_rc_" in txt
+    assert "excepcion_" in txt
+    # progreso y diagnostico de timeout quedan en el log del job / artefacto
+    assert "PROGRESO t=%ds bytes=%d" in txt
+    assert "__DIAG_INSTALADOR__" in txt

@@ -159,7 +159,19 @@ def firmware_args(firmware: str, outdir: Path):
 
 
 def fase_a(iso: Path, disco: Path, outdir: Path, firmware: str) -> tuple:
-    """Instala el disco desde el live. Devuelve (ok, motivo, paquetes)."""
+    """Instala el disco desde el live. Devuelve (ok, motivo, paquetes).
+
+    El instalador corre en PRIMER PLANO sobre la consola serie y este script lee
+    esa consola en vivo, volcando TODO a `instalacion-serial.log` (artefacto).
+
+    Antes se mandaba `tail -2` cada 20 s contra el shell: si una linea se
+    corrompia (mensajes del kernel intercalados) el shell quedaba esperando y no
+    volvia a responder, y el unico sintoma era silencio. Peor: si la imagen de
+    disco llenaba el volumen del runner, el invitado se colgaba y el proceso
+    moria sin dejar ni el motivo (run 49743181384: 32 min, log del job 404).
+    Ahora un invitado mudo, un QEMU que termina o una excepcion tienen motivo
+    propio y evidencia en el artefacto.
+    """
     r = extraer(iso, outdir / "boot")
     if not r:
         return False, "no_se_pudo_extraer_kernel_o_initramfs", 0
@@ -180,6 +192,27 @@ def fase_a(iso: Path, disco: Path, outdir: Path, firmware: str) -> tuple:
     ]
     log = open(outdir / "qemu-instalacion.log", "wb")
     qemu = subprocess.Popen(orden, stdout=log, stderr=log)
+    serial_txt = outdir / "instalacion-serial.log"
+    serial_txt.write_text("", encoding="utf-8")
+    vistos = ""
+
+    def volcar(texto: str) -> None:
+        nonlocal vistos
+        if not texto:
+            return
+        vistos += texto
+        # Append (no reescritura completa): la consola puede traer decenas de
+        # miles de lineas de kernel y reescribir todo en cada lectura seria
+        # cuadratico.
+        with open(serial_txt, "a", encoding="utf-8") as fh:
+            fh.write(texto)
+
+    def mostrar(cola: str) -> None:
+        for lin in cola.replace("\r", "\n").splitlines():
+            lin = lin.strip()
+            if lin and not lin.startswith("$"):
+                print("GUEST %s" % lin, flush=True)
+
     try:
         ser = Serie(ser_sock)
         qmp = Qmp(qmp_sock)
@@ -188,6 +221,7 @@ def fase_a(iso: Path, disco: Path, outdir: Path, firmware: str) -> tuple:
         fin = time.time() + 240
         while time.time() < fin and "login:" not in buf:
             buf += ser.leer(3)
+        volcar(buf)
         if "login:" not in buf:
             return False, "sin_prompt_login", 0
         ser.enviar("root")
@@ -195,51 +229,62 @@ def fase_a(iso: Path, disco: Path, outdir: Path, firmware: str) -> tuple:
         fin = time.time() + 90
         while time.time() < fin and "#" not in buf[-200:]:
             buf += ser.leer(2)
+        volcar(buf)
         if "#" not in buf[-200:]:
             return False, "sin_shell_root", 0
 
-        # La instalacion va en background y se lee el log por la consola: asi
-        # el shell sigue respondiendo mientras pacstrap baja 1 GB.
+        # Primer plano: lo que imprime el instalador va directo a la consola
+        # serie (y este script lo vuelca al artefacto); `2>&1` incluye errores.
+        # pacstrap escribe su detalle en /tmp/pacstrap.log y el instalador solo
+        # publica hitos (`sync=OK`, `pacstrap N paquetes`, `configurando...`,
+        # `INSTALADO=OK|FAIL`), asi que la consola no se satura.
         extra = " --serial" if os.environ.get("ORION_SERIAL_INSTALADO", "1") == "1" else ""
-        ser.enviar("orion-instalar --auto --disco /dev/vda%s > /root/instalacion.log 2>&1 &" % extra)
-        ser.leer(2)
+        ser.enviar("orion-instalar --auto --disco /dev/vda%s 2>&1" % extra)
+        print("INSTALADOR_LANZADO t=0s", flush=True)
 
         limite = time.time() + int(os.environ.get("INSTALACION_TIMEOUT_S", "2400"))
         inicio = time.time()
-        vistos = ""
+        ultimo = time.time()
         while time.time() < limite:
-            time.sleep(20)
-            ser.enviar("tail -2 /root/instalacion.log 2>/dev/null | tr -d '\\r'")
-            cola = ser.leer(4)
-            vistos += cola
-            # Progreso en vivo al log del job: si el runner muere a mitad de
-            # camino (run 49714608296: 76 min, paso sin cerrar, log 404) sin
-            # esto no queda ni una linea de donde quedo la instalacion.
-            print("PROGRESO t=%ds" % int(time.time() - inicio), flush=True)
-            for lin in cola.replace("\r", "\n").splitlines():
-                lin = lin.strip()
-                if lin and "tail -2" not in lin and not lin.startswith("$"):
-                    print("GUEST %s" % lin, flush=True)
+            if qemu.poll() is not None:
+                print("QEMU_RC=%s" % qemu.returncode, flush=True)
+                return False, "qemu_termino_rc_%s" % qemu.returncode, 0
+            cola = ser.leer(5)
+            if cola:
+                volcar(cola)
+                mostrar(cola)
+            if time.time() - ultimo >= 30:
+                ultimo = time.time()
+                print("PROGRESO t=%ds bytes=%d" % (int(time.time() - inicio), len(vistos)),
+                      flush=True)
             if re.search(r"^INSTALADO=FAIL motivo=(\S+)", vistos, re.M):
                 motivo = re.search(r"^INSTALADO=FAIL motivo=(\S+)", vistos, re.M).group(1)
-                # El `tail -2` del bucle solo trae el renglon final. El detalle real
-                # (ej. las lineas `pacstrap: ...` que escribe orion-instalar-auto)
-                # esta mas arriba: se pide UNA vez, al final, para no saturar la consola.
-                # El shell del guest es zsh: `echo ==X==` falla con
-                # "zsh: =X== not found" (expansion EQUALS). Marcadores sin `=` y
-                # comillas simples en el tr.
-                ser.enviar("echo INICIO_DETALLE; tail -60 /root/instalacion.log 2>/dev/null | tr -d '\\r'; echo FIN_DETALLE")
-                vistos += ser.leer(6)
-                (outdir / "instalacion-serial.log").write_text(vistos, encoding="utf-8")
+                volcar(ser.leer(3))
                 return False, "instalador:%s" % motivo, 0
             m = re.search(r"^INSTALADO=OK .*paquetes=(\d+)", vistos, re.M)
             if m:
-                (outdir / "instalacion-serial.log").write_text(vistos, encoding="utf-8")
+                volcar(ser.leer(2))
                 qmp.cmd("quit")
                 qemu.wait(timeout=60)
                 return True, "", int(m.group(1))
-        (outdir / "instalacion-serial.log").write_text(vistos, encoding="utf-8")
+
+        # Timeout: cortar el instalador y dejar el estado del invitado en el
+        # artefacto (una corrida de 45 min sin evidencia no se puede depurar).
+        print("TIMEOUT t=%ds bytes=%d" % (int(time.time() - inicio), len(vistos)),
+              flush=True)
+        ser.enviar("\x03")
+        volcar(ser.leer(1))
+        ser.enviar("echo __DIAG_INSTALADOR__; df -h; lsblk; "
+                   "tail -40 /tmp/pacstrap.log 2>/dev/null | tr -d '\\r'; "
+                   "dmesg | tail -20; echo __FIN_DIAG__")
+        volcar(ser.leer(12))
         return False, "timeout_instalacion", 0
+    except Exception as exc:  # noqa: BLE001 - el motivo real tiene que quedar arriba
+        import traceback
+        tb = traceback.format_exc()
+        volcar("\nTRACEBACK\n%s\n" % tb)
+        print("INSTALACION=FAIL motivo=excepcion_%s" % exc.__class__.__name__, flush=True)
+        return False, "excepcion_%s" % exc.__class__.__name__, 0
     finally:
         if qemu.poll() is None:
             qemu.kill()
