@@ -1,0 +1,92 @@
+DIAG_KERNEL=vmlinuz-linux-zen bytes=18760192
+DIAG_INITRD=initramfs-linux-zen.img bytes=84157664
+DIAG_CONSOLA=prompt_login
+DIAG_CONSOLA=shell_root
+GUEST| $ grep -q '^NAME="ORION OS"' /etc/os-release && echo CHK_ok=osrelease || echo CHK_FAIL=osrel
+GUEST| CHK_ok=osrelease
+GUEST| $ grep -q '^ID=orion' /etc/os-release && echo CHK_ok=osid || echo CHK_FAIL=osid
+GUEST| CHK_ok=osid
+GUEST| $ [ -x /usr/local/bin/orion-instalar ] && echo CHK_ok=instalar || echo CHK_FAIL=instalar
+GUEST| CHK_ok=instalar
+GUEST| $ [ -x /usr/local/bin/orion-bienvenida ] && echo CHK_ok=bienvenida || echo CHK_FAIL=bienveni
+GUEST| CHK_ok=bienvenida
+GUEST| $ [ -x /usr/local/bin/orion-identidad ] && echo CHK_ok=identidad || echo CHK_FAIL=identidad
+GUEST| CHK_ok=identidad
+GUEST| $ [ -x /usr/local/bin/orion-escritorio ] && echo CHK_ok=escritorio || echo CHK_FAIL=escritor
+GUEST| CHK_ok=escritorio
+GUEST| $ grep -q latam /etc/X11/xorg.conf.d/00-keyboard.conf && echo CHK_ok=teclado || echo CHK_FAI
+GUEST| CHK_ok=teclado
+GUEST| $ grep -q 'LayoutList=latam' /etc/skel/.config/kxkbrc && echo CHK_ok=kxkbrc || echo CHK_FAIL
+GUEST| CHK_ok=kxkbrc
+GUEST| $ ls /usr/share/plasma/plasmoids/ 2>/dev/null | grep -c '^org.orion' | grep -qE '^[3-9]' && 
+GUEST| CHK_ok=plasmoids
+GUEST| $ ls /home/orion/Desktop/instalar-orion.desktop >/dev/null 2>&1 && echo CHK_ok=icono_instala
+GUEST| CHK_ok=icono_instalar
+GUEST| $ timedatectl show -p Timezone --value 2>/dev/null | grep -q 'America/Argentina' && echo CHK
+GUEST| [   48.818497][   T47] audit: type=1334 audit(1797447752.695:300): prog-id=139 op=LOAD
+GUEST| [   48.818561][   T47] audit: typid=141 op=LOAD
+GUEST| [   49.199805][   T47] audit: type=1130 audit(1797447753.076:303): pid=1 uid=0 auid=4294967295 ses=4294967295 msg='unit=systemd-timedated comm="systemd" exe="/usr/lib/systemd/systemd" hostna
+GUEST| CHK_ok=zona
+GUEST| $ command -v archinstall >/dev/null 2>&1 && echo CHK_ok=archinstall || echo CHK_FAIL=archins
+GUEST| CHK_ok=archinstall
+GUEST| $ [ -x /usr/local/bin/orion-asistente ] && echo CHK_ok=asistente || echo CHK_FAIL=asistente
+GUEST| CHK_ok=asistente
+GUEST| $ command -v aplay >/dev/null 2>&1 && echo CHK_ok=aplay || echo CHK_FAIL=aplay
+GUEST| CHK_ok=aplay
+GUEST| $ command -v espeak-ng >/dev/null 2>&1 && echo CHK_ok=espeak || echo CHK_FAIL=espeak
+GUEST| CHK_ok=espeak
+GUEST| $ find /run/archiso/bootmnt -maxdepth 4 -type f \( -name '*.cfg' -o -name '*.conf' \) -print
+GUEST| CHK_ok=marca_arranque
+GUEST| $ [ -x /usr/local/bin/orion-lanzar ] && echo CHK_ok=lanzar || echo CHK_FAIL=lanzar
+GUEST| CHK_ok=lanzar
+GUEST| $ [ -x /usr/local/bin/orion-energia ] && echo CHK_ok=energia || echo CHK_FAIL=energia
+GUEST| CHK_ok=energia
+GUEST| $ command -v kdialog >/dev/null 2>&1 && echo CHK_ok=kdialog || echo CHK_FAIL=kdialog
+GUEST| CHK_ok=kdialog
+GUEST| $ command -v kwriteconfig6 >/dev/null 2>&1 && echo CHK_ok=kwriteconfig || echo CHK_FAIL=kwri
+GUEST| CHK_ok=kwriteconfig
+GUEST| $ command -v plasma-apply-wallpaperimage >/dev/null 2>&1 && echo CHK_ok=wallpaper_cli || ech
+GUEST| CHK_ok=wallpaper_cli
+GUEST| $ { command -v qdbus6 >/dev/null 2>&1 || command -v dbus-send >/dev/null 2>&1; } && echo CHK
+GUEST| CHK_ok=dbus_cli
+GUEST| $ [ -f /usr/share/orion/escritorio/layout.js ] && echo CHK_ok=layout || echo CHK_FAIL=layout
+GUEST| CHK_ok=layout
+GUEST| $ grep -q ORION_LAYOUT=OK /usr/share/orion/escritorio/layout.js && echo CHK_ok=layout_marca 
+GUEST| CHK_ok=layout_marca
+GUEST| $ for i in $(seq 1 25); do grep -q LAYOUT=aplicado /tmp/orion-escritorio.log 2>/dev/null && 
+GUEST| CHK_ok=layout_converge
+GUEST| $ grep -q 'config=1' /tmp/orion-escritorio.log 2>/dev/null && echo CHK_ok=panel_config || ec
+GUEST| CHK_ok=panel_config
+GUEST| $ uname -r | grep -q zen && pacman -Q linux-zen >/dev/null 2>&1 && echo CHK_ok=kernel_zen ||
+GUEST| CHK_ok=kernel_zen
+GUEST| $ pacman -Q kscreen powerdevil polkit-kde-agent xdg-desktop-portal-kde bluedevil bluez kwall
+GUEST| CHK_ok=kde_escritorio
+GUEST| $ pacman -Q ufw flatpak >/dev/null 2>&1 && echo CHK_ok=red_seguridad || echo CHK_FAIL=red_se
+GUEST| CHK_ok=red_seguridad
+GUEST| $ pacman -Q curl wget htop fastfetch inxi pciutils usbutils playerctl power-profiles-daemon 
+GUEST| CHK_ok=utilidades
+GUEST| $ pacman -Q lutris mangohud gamescope gamemode lib32-mesa lib32-vulkan-radeon >/dev/null 2>&
+GUEST| CHK_ok=gaming
+GUEST| $ pacman -Q ffmpeg haruna poppler intel-media-driver >/dev/null 2>&1 && echo CHK_ok=multimed
+GUEST| CHK_ok=multimedia
+GUEST| $ VZ=; [ -f /usr/share/orion/voz/python/vosk/libvosk.so ] || VZ=$VZ:libvosk; [ -f /usr/share
+GUEST| CHK_ok=voz
+GUEST| $ PYTHONPATH=/usr/share/orion/voz/python python3 -c 'import vosk' >/dev/null 2>&1 && echo CH
+GUEST| CHK_ok=vosk_import
+GUEST| $ orion-asistente --check 2>/dev/null | grep -q 'modo=voz' && echo CHK_ok=asistente_modo_voz
+GUEST| CHK_ok=asistente_modo_voz
+GUEST| $ orion-asistente --voz-prueba >/tmp/orion-voz-prueba.log 2>&1 && grep -q '^VOZ_PRUEBA=OK' /
+GUEST| CHK_ok=voz_punta_a_punta
+GUEST| $ pacman -Q snapper snap-pac grub-btrfs dkms linux-zen-headers >/dev/null 2>&1 && echo CHK_o
+GUEST| CHK_ok=snapshots
+GUEST| $ pacman -Q nvidia-open-dkms nvidia-utils nvidia-settings vulkan-tools btop mesa-utils >/dev
+GUEST| CHK_ok=drivers_herramientas
+GUEST| $ [ -x /usr/local/bin/orion-drivers ] && [ -x /usr/local/bin/orion-firewall ] && [ -x /usr/l
+GUEST| CHK_ok=binarios_sistema
+GUEST| $ echo SONDA_FIN
+GUEST| SONDA_FIN
+DIAG_FRAME=sonda/frame-diag.ppm
+DIAG_CONSOLA_LINEAS=1122
+VEREDICTO_ARRANQUE=incompleto
+SONDA_OK=39
+SONDA_IDENTIDAD=OK checks=39

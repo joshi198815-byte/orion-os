@@ -1,0 +1,12 @@
+ACELERACION=kvm
+FIRMWARE=bios
+INTENTO=1 serial=40m[28;1H[?25he%@)0(B[0;37;40m[?25l[2J[?25h[28;1H[0mLoading /arch/boot/x86_64/vmlinuz-linux-zen...
+INTENTO=1 FORMATO=P6 DIM=640x480 COLORES=248 COBERTURA=62.65% MOTIVO=resolucion_baja (min 1024x700) VEREDICTO=UNIFORME_O_NEGRA
+INTENTO=2 serial=Loading /arch/boot/x86_64/initramfs-linux-zen.img...ok
+INTENTO=2 FORMATO=P6 DIM=1280x800 COLORES=4 COBERTURA=5.58% MOTIVO=pocos_colores (4 <= 24) VEREDICTO=UNIFORME_O_NEGRA
+INTENTO=3 serial=Loading /arch/boot/x86_64/initramfs-linux-zen.img...ok
+INTENTO=3 FORMATO=P6 DIM=1280x800 COLORES=6 COBERTURA=0.00% MOTIVO=pocos_colores (6 <= 24) VEREDICTO=UNIFORME_O_NEGRA
+INTENTO=4 serial=Loading /arch/boot/x86_64/initramfs-linux-zen.img...ok
+INTENTO=4 FORMATO=P6 DIM=1280x800 COLORES=3802 COBERTURA=80.52% VEREDICTO=IMAGEN_CON_CONTENIDO
+ESCRITORIO=OK intento=4 evidencia=evidencia/escritorio.png
+CONFIGURACION=OK evidencia=evidencia/configuracion.png cambio=20.98% click=1246,30

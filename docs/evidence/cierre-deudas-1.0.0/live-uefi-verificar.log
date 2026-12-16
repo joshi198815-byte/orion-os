@@ -1,0 +1,22 @@
+ACELERACION=kvm
+FIRMWARE=uefi code=/usr/share/OVMF/OVMF_CODE_4M.fd vars=/usr/share/OVMF/OVMF_VARS_4M.fd
+INTENTO=1 serial=                    [024;055H[1m[37m[40m[0m[37m[40m────────────────────────────────────────────────────
+INTENTO=1 FORMATO=P6 DIM=1280x800 COLORES=2 COBERTURA=0.90% MOTIVO=pocos_colores (2 <= 24) VEREDICTO=UNIFORME_O_NEGRA
+INTENTO=2 serial=0m[0m[37m[40m────────────────────────────────────────────────────[1m[37m[40m[0m[37m[40m[2J[001;001H
+INTENTO=2 FORMATO=P6 DIM=1280x800 COLORES=1 COBERTURA=0.00% MOTIVO=pocos_colores (1 <= 24) VEREDICTO=UNIFORME_O_NEGRA
+INTENTO=3 serial=0m[0m[37m[40m────────────────────────────────────────────────────[1m[37m[40m[0m[37m[40m[2J[001;001H
+INTENTO=3 FORMATO=P6 DIM=1280x800 COLORES=1 COBERTURA=0.00% MOTIVO=pocos_colores (1 <= 24) VEREDICTO=UNIFORME_O_NEGRA
+INTENTO=4 serial=0m[0m[37m[40m────────────────────────────────────────────────────[1m[37m[40m[0m[37m[40m[2J[001;001H
+INTENTO=4 FORMATO=P6 DIM=1280x800 COLORES=1 COBERTURA=0.00% MOTIVO=pocos_colores (1 <= 24) VEREDICTO=UNIFORME_O_NEGRA
+INTENTO=5 serial=0m[0m[37m[40m────────────────────────────────────────────────────[1m[37m[40m[0m[37m[40m[2J[001;001H
+INTENTO=5 FORMATO=P6 DIM=1280x800 COLORES=1 COBERTURA=0.00% MOTIVO=pocos_colores (1 <= 24) VEREDICTO=UNIFORME_O_NEGRA
+INTENTO=6 serial=0m[0m[37m[40m────────────────────────────────────────────────────[1m[37m[40m[0m[37m[40m[2J[001;001H
+INTENTO=6 FORMATO=P6 DIM=1280x800 COLORES=1 COBERTURA=0.00% MOTIVO=pocos_colores (1 <= 24) VEREDICTO=UNIFORME_O_NEGRA
+INTENTO=7 serial=0m[0m[37m[40m────────────────────────────────────────────────────[1m[37m[40m[0m[37m[40m[2J[001;001H
+INTENTO=7 FORMATO=P6 DIM=1280x800 COLORES=6 COBERTURA=6.27% MOTIVO=pocos_colores (6 <= 24) VEREDICTO=UNIFORME_O_NEGRA
+INTENTO=8 serial=0m[0m[37m[40m────────────────────────────────────────────────────[1m[37m[40m[0m[37m[40m[2J[001;001H
+INTENTO=8 FORMATO=P6 DIM=1280x800 COLORES=218 COBERTURA=0.70% MOTIVO=sin_cobertura (0.70% < 20.0%): splash o pantalla vacia VEREDICTO=UNIFORME_O_NEGRA
+INTENTO=9 serial=0m[0m[37m[40m────────────────────────────────────────────────────[1m[37m[40m[0m[37m[40m[2J[001;001H
+INTENTO=9 FORMATO=P6 DIM=1280x800 COLORES=3808 COBERTURA=80.53% VEREDICTO=IMAGEN_CON_CONTENIDO
+ESCRITORIO=OK intento=9 evidencia=evidencia-uefi/escritorio.png
+CONFIGURACION=OK evidencia=evidencia-uefi/configuracion.png cambio=20.98% click=1246,30

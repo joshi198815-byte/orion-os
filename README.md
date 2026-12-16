@@ -34,9 +34,14 @@ tag `legacy-pre-rebuild`; este repo arranca de cero por el camino probado.
       `docs/evidence/instalado/`). Version `1.0.0` y
       [release `v1.0.0`](https://github.com/joshi198815-byte/orion-os/releases/tag/v1.0.0)
       publicada (3 partes + `SHA256SUMS` + unir scripts).
-- [ ] Escritorio fino (queda al final): tarjeta del asistente duplicada en la captura
-      y menu inline; ver `.jarvis/progress.md`.
-- [ ] Kernel `linux-zen` no adoptado: el live y el instalado usan `linux`.
+- [x] **Deudas de 1.0.0 cerradas** (commits posteriores al tag `v1.0.0`, sin
+      re-release): kernel `linux-zen` en live e instalado (`7.3.8-zen1-1-zen`),
+      panel de Configuracion dibujado con popup real, fondo limpio de identidad
+      (sin maqueta duplicada), voz piper -> ffmpeg -> vosk de punta a punta en el
+      guest y volumenes/cache de CI en `/mnt/orion-ci`. Corridas 49876838088
+      (live), 49883259131 (instalado UEFI) y 49883267205 (instalado BIOS); detalle
+      en `docs/roadmap/CIERRE-DEUDAS-1.0.0-2026-12-16.md` y capturas en
+      `docs/evidence/cierre-deudas-1.0.0/`.
 
 ## Construir la ISO
 
@@ -84,11 +89,19 @@ y **mide la captura**; no basta que el job pase:
   entra por consola serie y comprueba EN EL GUEST lo que los tests solo pueden
   ver en el repo: `os-release` propio, binarios `orion-*`, `archinstall`,
   `orion-asistente`, `aplay` y `espeak-ng` (la voz), teclado `latam`, 3+
-  plasmoids `org.orion`, icono de instalar, zona `America/Argentina` y la marca
-  `ORION OS` en el menu de arranque del propio ISO montado.
-  Tiene que imprimir `SONDA_IDENTIDAD=OK` (medido: `SONDA_OK=25`, run 49555911538).
-  El umbral se deriva de la lista de chequeos (`chequeos_esperados() - 1`), no es
-  un numero fijo: con 16 chequeos, un `>= 9` dejaba aprobar la mitad sin correr.
+  plasmoids `org.orion`, icono de instalar, zona `America/Argentina`, kernel
+  `linux-zen`, voz de punta a punta (`--voz-prueba`), panel de Configuracion
+  instanciado (`config=1`) y la marca `ORION OS` en el menu de arranque del
+  propio ISO montado.
+  Tiene que imprimir `SONDA_IDENTIDAD=OK` (medido: `SONDA_IDENTIDAD=OK checks=39`,
+  run 49876838088). El umbral se deriva de la lista de chequeos
+  (`chequeos_esperados() - 1`), no es un numero fijo: con 16 chequeos, un
+  `>= 9` dejaba aprobar la mitad sin correr.
+- **Captura del panel**: con `virtio-tablet-pci` y QMP se clickea el boton
+  Configuracion de la barra superior y se captura el popup abierto
+  (`CONFIGURACION=OK evidencia=.../configuracion.png cambio=20.98% click=1246,30`);
+  el cambio tiene que superar 5% (un tooltip de 2% no cuenta como panel).
+  Se sube como `evidencia/configuracion.png` y `evidencia-uefi/configuracion.png`.
 - **Tests de contrato** antes de construir: `unittest discover -s tests`.
 - Si falla, el diagnostico entra al guest por **consola serie** (`-serial
   unix:...,server,wait=on`) y trae el journal de plasmashell y el appletsrc final.
@@ -126,7 +139,11 @@ Evidencia archivada: `docs/evidence/escritorio-real/`, `docs/evidence/uefi/` y
   hasta el escritorio (mismo mecanismo que el live: SDDM enmascarado, `getty@tty1` con
   autologin y Plasma Wayland en la consola 1). Verificado en CI con QEMU
   (`INSTALACION=OK firmware=uefi paquetes=154 cobertura=93.18%`, run 49791341622;
-  `INSTALACION=OK firmware=bios paquetes=154 cobertura=93.20%`, run 49800533030).
+  `INSTALACION=OK firmware=bios paquetes=154 cobertura=93.20%`, run 49800533030;
+  cierre de deudas: `INSTALACION=OK firmware=uefi paquetes=154 cobertura=80.52%`,
+  run 49883259131, y `firmware=bios cobertura=80.52%`, run 49883267205). El disco
+  instalado arranca con `Linux version 7.3.8-zen1-1-zen` y el mismo escritorio
+  limpio; la captura del panel tambien se sube como `configuracion.png`.
 - **Bienvenida** `orion-bienvenida`: se muestra una sola vez y aplica ajustes
   rapidos con `kwriteconfig` (animaciones, botones de ventana, iconos).
 - Live: entra solo al escritorio como usuario `orion` (sin contrasena, sudo sin
@@ -143,25 +160,39 @@ Evidencia archivada: `docs/evidence/escritorio-real/`, `docs/evidence/uefi/` y
 - **Voz offline**: `tools/ci/descargar-voz.sh` baja Vosk (lib + modelo es) y Piper + 2
   voces es a `usr/share/orion/voz/` durante `preparar.sh`; el asistente los usa con
   `--texto` o por voz si estan (si faltan, sigue en modo texto y lo dice).
+  `orion-asistente --voz-prueba` sintetiza con Piper, remuestrea a 16 kHz con
+  ffmpeg y reconoce con Vosk dentro del guest (sin microfono): lo exige la sonda.
 - **Panel Configuracion** (`org.orion.configuracion`): 6 filas que leen y aplican con
   los binarios reales del sistema — firewall (`orion-firewall --estado|--activar`),
   copias (`orion-copias --listar|--crear`), controladores (`orion-drivers`),
   actualizaciones (`orion-actualizar --estado|--aplicar`), fondo (`orion-wallpaper
-  --estado`) y energia (`orion-energia --estado|reiniciar`).
+  --estado`) y energia (`orion-energia --estado|reiniciar`). Vive en la barra
+  superior y se abre en popup; CI lo abre con un click real y sube la captura.
 - **CI**: la suite de contrato (`unittest discover -s tests`) corre en el runner
   ANTES del build; si un test falla no se gasta la ISO.
 
-## Que falta
+## Deudas de 1.0.0 (cerradas)
 
-- **Voz**: las piezas estan en la ISO (Vosk, modelo es, Piper, voces) pero el
-  asistente de voz todavia no tiene captura in-guest que lo pruebe; el contrato
-  mira que los binarios sean ejecutables (`CHK_ok=voz`) y que el asistente importe
-  Vosk. Detalle en `docs/roadmap/CIERRE-F6-2026-12-15.md`.
-- **Panel Configuracion sin captura**: su contrato es de texto (cada flag citado
-  existe en el script que invoca); falta verlo dibujarse en el live.
-- **Escritorio fino** (lo ultimo): en la captura la tarjeta del asistente sale
-  duplicada y el menu se dibuja inline. El medidor de CI pasa igual porque mira
-  colores y cobertura, no el layout; `.jarvis/progress.md` tiene el detalle.
+- **Voz**: `--voz-prueba` (Piper -> ffmpeg -> Vosk) se ejecuta en el live y la
+  sonda exige `CHK_ok=asistente_modo_voz` y `CHK_ok=voz_punta_a_punta`. QEMU no
+  tiene microfono: la tarjeta QML del asistente sigue siendo visual (no graba ni
+  ejecuta comandos), y el contrato de voz cubre el asistente por CLI.
+- **Panel Configuracion**: instanciado en la barra superior, abierto por click
+  real y capturado en live (BIOS/UEFI) y disco instalado (BIOS/UEFI). Las filas
+  leen/aplican con los binarios reales; los botones de las filas no se clickean
+  en CI (contrato de flags en `tests/test_configuracion_panel.py`).
+- **Escritorio fino**: el fondo por defecto es la identidad limpia
+  (`ORION_OS_Wallpaper_Identidad.jpg`), no la maqueta `escritorio-futurista-*`;
+  desaparecen la tarjeta del asistente duplicada y el menu pintado. En la captura
+  queda el dialogo de bienvenida (se muestra una sola vez) y la tarjeta real.
+- **Kernel `linux-zen`**: paquetes `linux-zen` + `linux-zen-headers`, entradas de
+  arranque reescritas en `preparar.sh` y disco instalado arrancando con
+  `7.3.8-zen1-1-zen`.
+- **CI**: `build.sh` respeta `WORK`/`OUT`, limpia el work sin borrar el punto de
+  montaje, y los tres workflows usan `/mnt/orion-ci` con cache de rutas absolutas.
+- La release `v1.0.0` no se re-publica: sigue apuntando al tag `v1.0.0`
+  (`146be72`). El repositorio paso a publico para desbloquear Actions (el billing
+  dejo de aceptar jobs) y la rama por defecto es `integracion`.
 
 ## Que NO es
 
