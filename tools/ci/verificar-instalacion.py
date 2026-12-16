@@ -212,6 +212,11 @@ def fase_a(iso: Path, disco: Path, outdir: Path, firmware: str) -> tuple:
             vistos += ser.leer(4)
             if re.search(r"^INSTALADO=FAIL motivo=(\S+)", vistos, re.M):
                 motivo = re.search(r"^INSTALADO=FAIL motivo=(\S+)", vistos, re.M).group(1)
+                # El `tail -2` del bucle solo trae el renglon final. El detalle real
+                # (ej. las lineas `pacstrap: ...` que escribe orion-instalar-auto)
+                # esta mas arriba: se pide UNA vez, al final, para no saturar la consola.
+                ser.enviar("echo ==INICIO_DETALLE==; tail -60 /root/instalacion.log 2>/dev/null | tr -d '\\r'; echo ==FIN_DETALLE==")
+                vistos += ser.leer(6)
                 (outdir / "instalacion-serial.log").write_text(vistos, encoding="utf-8")
                 return False, "instalador:%s" % motivo, 0
             m = re.search(r"^INSTALADO=OK .*paquetes=(\d+)", vistos, re.M)

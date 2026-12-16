@@ -146,3 +146,19 @@ def test_workflow_manual_con_matrix_de_firmware():
     assert "INSTALACION=OK" in txt
     assert "\"bios\"" in txt and "\"uefi\"" in txt
     assert "upload-artifact" in txt
+
+
+def test_verificador_vuelca_el_detalle_del_fallo():
+    """El bucle de la consola serie pide `tail -2` (no satura el buffer), pero al
+    ver `INSTALADO=FAIL` tiene que pedir el final LARGO del log del guest.
+
+    Medido en el run 49711334923: la sonda solo trajo `pacstrap: ==> ERROR:
+    Failed to install packages to new root` y el motivo real (las lineas
+    `pacstrap: target not found: ...` que escribe orion-instalar-auto) quedo
+    dentro de la VM y costo una corrida entera de 45 min."""
+    txt = leer(VERIF)
+    assert "INSTALADO=FAIL motivo=" in txt
+    assert "INICIO_DETALLE" in txt and "FIN_DETALLE" in txt
+    assert "tail -60 /root/instalacion.log" in txt
+    # el sondeo periodico sigue siendo corto
+    assert "tail -2 /root/instalacion.log" in txt
