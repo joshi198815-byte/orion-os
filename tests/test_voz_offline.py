@@ -95,6 +95,24 @@ def test_sonda_comprueba_la_voz_real():
     assert "CHK_ok=vosk_import" in txt
 
 
+def test_sonda_y_asistente_prueban_la_voz_de_punta_a_punta():
+    """Antes solo se comprobaba que las piezas existieran y que `import vosk`
+    anduviera; nunca se habia hablado/oido dentro del guest. `--voz-prueba`
+    sintetiza con piper, remuestrea con ffmpeg y reconoce con vosk, sin
+    microfono (QEMU no tiene), y la sonda exige VOZ_PRUEBA=OK."""
+    txt = leer(ASISTENTE)
+    assert "--voz-prueba" in txt
+    assert "VOZ_PRUEBA=OK" in txt and "VOZ_PRUEBA=FAIL motivo=" in txt
+    assert "def prueba_voz" in txt and "def reconocer_wav" in txt
+    assert "def _tasa_piper" in txt
+    assert "ORION_VOSK_MODELO" in txt
+    sonda = leer(SONDA)
+    assert "CHK_ok=asistente_modo_voz" in sonda
+    assert "CHK_ok=voz_punta_a_punta" in sonda
+    assert "orion-asistente --voz-prueba" in sonda
+    assert "'^VOZ_PRUEBA=OK'" in sonda
+
+
 def test_ningun_url_muerta_ni_http_plano():
     txt = leer(DESCARGADOR)
     urls = re.findall(r"https?://[^\s\"']+", txt)

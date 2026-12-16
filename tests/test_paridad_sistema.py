@@ -2,7 +2,7 @@
 
 Lo que la auditoria midio como faltante y MoonOS si tiene:
 - copias: `snapper` + `snap-pac` + `grub-btrfs` (hoy no habia vuelta atras de un update)
-- drivers: `dkms` + `nvidia-open-dkms` + `linux-headers` y la deteccion de GPU
+- drivers: `dkms` + `nvidia-open-dkms` + `linux-zen-headers` y la deteccion de GPU
 - firewall: `ufw` instalado pero SIN activar (instalado != activo)
 """
 
@@ -29,10 +29,35 @@ def paquetes() -> set:
 
 def test_paquetes_de_snapshots_y_drivers():
     p = paquetes()
-    for dep in ("snapper", "snap-pac", "grub-btrfs", "dkms", "linux-headers",
+    for dep in ("snapper", "snap-pac", "grub-btrfs", "dkms", "linux-zen-headers",
                 "nvidia-open-dkms", "nvidia-utils", "nvidia-settings",
                 "lib32-nvidia-utils", "mesa-utils", "vulkan-tools", "btop", "util-linux"):
         assert dep in p, "falta el paquete %s" % dep
+
+
+def test_kernel_zen_en_paquetes_y_arranque():
+    """La ISO usa linux-zen (mejor latencia/escritorio) y los nombres fijos de
+    releng (`linux`, `linux-headers`, `vmlinuz-linux`) no pueden quedar: el
+    paquete `linux` pisaba el zen y la cabecera de drivers no coincidia."""
+    p = paquetes()
+    assert "linux-zen" in p and "linux-zen-headers" in p
+    assert "linux" not in p and "linux-headers" not in p
+    # no-duplicados: la cabecera aparece una sola vez
+    lineas = [l.strip() for l in leer(PAQUETES).splitlines()
+              if l.strip() and not l.strip().startswith("#")]
+    assert lineas.count("linux-zen-headers") == 1
+    prep = leer(REPO / "orion-profile" / "preparar.sh")
+    assert "vmlinuz-linux-zen" in prep and "initramfs-linux-zen.img" in prep
+    assert "ARRANQUE_KERNEL=OK" in prep
+    assert "linux-zen-headers" in leer(DRIVERS)
+    for ci in ("diagnosticar-arranque.py", "verificar-instalacion.py"):
+        txt = leer(REPO / "tools" / "ci" / ci)
+        assert "arch/boot/x86_64" in txt, "%s no extrae el arbol de arranque" % ci
+        assert '"arch/boot/x86_64/vmlinuz-linux"' not in txt, \
+            "%s sigue con el nombre fijo de releng" % ci
+    sonda = leer(SONDA)
+    assert "CHK_ok=kernel_zen" in sonda
+    assert "linux-zen-headers" in sonda
 
 
 def test_drivers_detecta_por_gpu_real():

@@ -107,6 +107,15 @@ class PanelConfiguracionTest(unittest.TestCase):
         texto = QML.read_text(encoding="utf-8")
         self.assertIn("Sin leer todavía", texto)
 
+    def test_el_panel_se_instancia_de_verdad_en_la_barra(self):
+        """El plasmoid existia en disco pero el layout nunca lo agregaba: en el
+        live no habia boton de Configuracion (deuda declarada en 1.0.0)."""
+        layout = (RAIZ / "orion-profile/airootfs/usr/share/orion/escritorio/layout.js")
+        texto = layout.read_text(encoding="utf-8")
+        self.assertIn("var CONFIG = 'org.orion.configuracion'", texto)
+        self.assertIn("arriba.addWidget(CONFIG)", texto)
+        self.assertIn("hay(CONFIG)", texto)
+
 
 if __name__ == "__main__":
     unittest.main()

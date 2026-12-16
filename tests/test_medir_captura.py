@@ -104,5 +104,53 @@ class MedidorTest(unittest.TestCase):
         self.assertIn("MOTIVO=formato_desconocido", out)
 
 
+def cargar_medidor():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("orion_medir_mod", str(MEDIDOR))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def con_rectangulo(ancho, alto, caja, color=(0, 0, 0)):
+    datos = bytearray(p6(ancho, alto, paleta(64)))
+    cabecera = b"P6\n%d %d\n255\n" % (ancho, alto)
+    x0, y0, x1, y1 = caja
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            i = len(cabecera) + (y * ancho + x) * 3
+            datos[i:i + 3] = bytes(color)
+    return bytes(datos)
+
+
+class DiferenciaCapturasTest(unittest.TestCase):
+    """El click en Configuracion solo cuenta si la pantalla cambio de verdad."""
+
+    def setUp(self):
+        self.mod = cargar_medidor()
+
+    def test_identicas_dan_cero(self):
+        a = p6(320, 200, paleta(64))
+        self.assertEqual(self.mod.diferencia_fraccion(a, a), 0.0)
+
+    def test_un_popup_cambia_una_fraccion_apreciable(self):
+        base = p6(320, 200, paleta(64))
+        # panel de ~20% de la pantalla arriba a la derecha
+        popup = con_rectangulo(320, 200, (160, 10, 300, 90))
+        frac = self.mod.diferencia_fraccion(base, popup)
+        self.assertIsNotNone(frac)
+        self.assertGreater(frac, 0.04)
+        self.assertGreaterEqual(frac, 0.02, "el umbral del verificador lo detecta")
+
+    def test_tamanos_distintos_no_son_comparables(self):
+        a = p6(320, 200, paleta(64))
+        b = p6(320, 240, paleta(64))
+        self.assertIsNone(self.mod.diferencia_fraccion(a, b))
+
+    def test_basura_no_es_comparable(self):
+        a = p6(320, 200, paleta(64))
+        self.assertIsNone(self.mod.diferencia_fraccion(a, b"no es imagen"))
+
+
 if __name__ == "__main__":
     unittest.main()

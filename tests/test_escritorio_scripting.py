@@ -105,11 +105,22 @@ class LayoutPorScriptingTest(unittest.TestCase):
         """
         self.assertIn("PANELES=3", self.sh)
         self.assertIn("ASISTENTES=1", self.sh)
+        self.assertIn("CONFIGS=1", self.sh)
         self.assertIn("medir()", self.sh)
         self.assertIn('widgets("org.orion.asistente").length', self.sh)
-        self.assertRegex(self.sh, r'if \[ "\$MED" = "\$PANELES;\$ASISTENTES" \]')
+        self.assertIn('p.widgets("org.orion.configuracion").length', self.sh)
+        self.assertRegex(self.sh, r'if \[ "\$MED" = "\$PANELES;\$ASISTENTES;\$CONFIGS" \]')
         self.assertIn("LAYOUT=aplicado", self.sh)
+        self.assertIn("config=$CONFIGS", self.sh)
         self.assertIn("LAYOUT_OK=", self.sh)
+
+    def test_la_barra_lleva_el_panel_de_configuracion(self):
+        """El plasmoid existe en disco pero hasta 1.0.0 no se instanciaba:
+        el panel de Configuracion nunca se veia en el live. Ahora va en la
+        barra superior y el script lo cuenta para converger."""
+        self.assertIn("var CONFIG = 'org.orion.configuracion'", self.js)
+        self.assertIn("if (hay(CONFIG)) { arriba.addWidget(CONFIG); }", self.js)
+        self.assertIn("hay(CONFIG)", self.js)
 
     def test_el_layout_dice_ok_con_print(self):
         """El print es lo que el script lee como respuesta de dbus."""
@@ -119,9 +130,10 @@ class LayoutPorScriptingTest(unittest.TestCase):
         self.assertIn("org.kde.plasmashell", self.sh)
         self.assertIn("Ping", self.sh)
 
-    def test_el_script_fija_el_fondo_espacial(self):
+    def test_el_script_fija_el_fondo_de_identidad(self):
         self.assertIn("plasma-apply-wallpaperimage", self.sh)
-        self.assertIn("escritorio-futurista-orion-os-espacial.png", self.sh)
+        self.assertIn("ORION_OS_Wallpaper_Identidad.jpg", self.sh)
+        self.assertNotIn("escritorio-futurista-orion-os-espacial.png", self.sh)
 
     def test_el_script_tiene_755(self):
         self.assertTrue(SCRIPT.is_file())

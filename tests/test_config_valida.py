@@ -28,12 +28,12 @@ SDDM_CONF = AIROOT / "etc" / "sddm.conf.d" / "orion.conf"
 TEMA_SDDM = AIROOT / "usr" / "share" / "sddm" / "themes" / "orion"
 PAQUETES = REPO / "orion-profile" / "packages.x86_64"
 
-# Fondo del escritorio: derivado de la FOTO de referencia con el chrome tapado
-# por arte vecino (`.jarvis/scripts/verificar-replicas.py`). No es la maqueta del
-# kit, que trae la UI pintada: usarla como wallpaper mostraria la barra y el dock
-# dos veces, porque Plasma dibuja su propio panel encima.
-FONDO_ESCRITORIO = "escritorio-futurista-orion-os-espacial.png"
-RUTA_ESCRITORIO = f"file:///usr/share/orion/wallpapers/{FONDO_ESCRITORIO}"
+# Fondo del escritorio: arte de identidad limpio (logo + espacio, sin UI
+# pintada). Antes era la maqueta "escritorio-futurista-*", que trae barra, menu
+# y tarjeta del asistente dibujados: Plasma pintaba los suyos encima y se veia
+# todo duplicado (captura del live 1.0.0). Tampoco es la maqueta del kit.
+FONDO_ESCRITORIO = "ORION_OS_Wallpaper_Identidad.jpg"
+RUTA_ESCRITORIO = f"file:///usr/share/wallpapers/orion/{FONDO_ESCRITORIO}"
 
 # El live entra autologueado como root; /etc/skel solo aplica al usuario que crea
 # Calamares. Los dos perfiles tienen que estar configurados y verificados: validar
@@ -284,10 +284,11 @@ class WallpaperTest(unittest.TestCase):
         textos = [leer(s) for s in scripts if s.is_file()]
         self.assertTrue(textos, "faltan los scripts que aplican el fondo")
         junto = "\n".join(textos)
-        self.assertIn("escritorio-futurista-orion-os-espacial.png", junto)
+        self.assertIn(FONDO_ESCRITORIO, junto)
         self.assertIn("plasma-apply-wallpaperimage", junto)
-        # El fondo NO puede ser la maqueta del kit: trae la UI pintada.
+        # El fondo NO puede ser una maqueta con UI pintada (kit o escritorio).
         self.assertNotIn("ORION_OS_Wallpaper_Interfaz.jpg", junto)
+        self.assertNotIn("escritorio-futurista-orion-os-espacial.png", junto)
 
     def test_las_rutas_de_wallpaper_apuntan_a_archivos_presentes(self):
         # Un file:/// a una ruta inexistente deja el escritorio en negro.
@@ -297,8 +298,9 @@ class WallpaperTest(unittest.TestCase):
         rutas = []
         for s in scripts:
             if s.is_file():
-                rutas += re.findall(r"/usr/share/orion/wallpapers/[\w.\-]+",
-                                    leer(s))
+                rutas += re.findall(
+                    r"(?:/usr/share/orion/wallpapers|/usr/share/wallpapers/orion)/[\w.\-]+",
+                    leer(s))
         self.assertGreaterEqual(len(rutas), 1, "ningun script declara el fondo")
         for relativa in rutas:
             self.assertTrue((AIROOT / relativa.lstrip("/")).is_file(),
@@ -326,7 +328,7 @@ class WallpaperTest(unittest.TestCase):
         self.assertIn("panels()", js, "el layout arma los paneles por scripting")
         # el fondo NO va en el layout: lo aplica plasma-apply-wallpaperimage
         escritorio = leer(AIROOT / "usr" / "local" / "bin" / "orion-escritorio")
-        self.assertIn("escritorio-futurista-orion-os-espacial.png", escritorio)
+        self.assertIn(FONDO_ESCRITORIO, escritorio)
         self.assertIn("plasma-apply-wallpaperimage", escritorio)
 
 

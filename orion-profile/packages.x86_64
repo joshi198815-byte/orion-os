@@ -19,7 +19,11 @@ mkinitcpio-nfs-utils
 # "ERROR: binary not found: 'nbd-client'" en el log del build.
 arch-install-scripts
 nbd
-linux
+# Kernel linux-zen (live e instalado): mejor respuesta para escritorio/VM que
+# el `linux` generico. preparar.sh reescribe las entradas de arranque de releng
+# (vmlinuz-linux -> vmlinuz-linux-zen) porque esas plantillas son estaticas.
+linux-zen
+linux-zen-headers
 linux-firmware
 amd-ucode
 intel-ucode
@@ -225,14 +229,13 @@ poppler
 # pacman) + grub-btrfs (entradas de snapshot en el menu de grub). Es la red de
 # seguridad que MoonOS trae y que ORION no tenia: hoy un update roto se arregla
 # a mano.
-# drivers: dkms + linux-headers para compilar nvidia-open en el instalado
+# drivers: dkms + linux-zen-headers para compilar nvidia-open en el instalado
 # (`orion-drivers` decide segun la GPU; en el live no se instala nvidia).
 # herramientas: mesa-utils/vulkan-tools para diagnosticar video, btop, util-linux.
 snapper
 snap-pac
 grub-btrfs
 dkms
-linux-headers
 nvidia-open-dkms
 nvidia-utils
 lib32-nvidia-utils

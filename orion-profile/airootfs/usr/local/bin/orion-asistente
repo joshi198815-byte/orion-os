@@ -20,6 +20,8 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
+import wave
 
 VERSION = "0.2.0"
 
@@ -51,6 +53,7 @@ JARVIS_DIR = os.path.expanduser("~/jarvis")
 # en texto. Se comprueban archivos reales, no promesas.
 ORION_VOZ_DIR = os.environ.get("ORION_VOZ_DIR", "/usr/share/orion/voz")
 ORION_VOSK_PY = os.path.join(ORION_VOZ_DIR, "python")
+ORION_VOSK_MODELO = os.environ.get("ORION_VOSK_MODEL", os.path.join(ORION_VOZ_DIR, "modelo"))
 ORION_PIPER_BIN = os.path.join(ORION_VOZ_DIR, "piper", "piper")
 ORION_VOCES_DIR = os.environ.get("ORION_VOCES_DIR", "/usr/share/orion/voz/voces")
 
@@ -108,6 +111,82 @@ def _piper_listo() -> bool:
 def detectar_modo() -> str:
     """Devuelve ``voz`` solo si estan las tres piezas (vosk, piper, modelo)."""
     return "voz" if (_tiene_vosk() and _piper_listo()) else "texto"
+
+
+def _tasa_piper() -> int:
+    """Frecuencia de muestreo del modelo piper (audio.sample_rate del .json)."""
+    try:
+        with open(PIPER_MODELO + ".json", encoding="utf-8") as fh:
+            return int(json.load(fh).get("audio", {}).get("sample_rate", 22050))
+    except (OSError, ValueError, TypeError):
+        return 22050
+
+
+def reconocer_wav(ruta_wav: str) -> str:
+    """Transcribe un WAV 16 kHz mono PCM con el Vosk offline empaquetado."""
+    from vosk import KaldiRecognizer, Model
+
+    modelo = Model(ORION_VOSK_MODELO)
+    rec = KaldiRecognizer(modelo, 16000)
+    partes: list[str] = []
+    with wave.open(ruta_wav, "rb") as wf:
+        if (wf.getnchannels() != 1 or wf.getframerate() != 16000
+                or wf.getsampwidth() != 2):
+            return ""
+        while True:
+            datos = wf.readframes(4000)
+            if not datos:
+                break
+            if rec.AcceptWaveform(datos):
+                partes.append(json.loads(rec.Result()).get("text", ""))
+    partes.append(json.loads(rec.FinalResult()).get("text", ""))
+    return " ".join(p.strip() for p in partes if p.strip()).strip()
+
+
+def prueba_voz(frase: str = "hola orion") -> tuple[bool, str]:
+    """Sesion de voz de punta a punta SIN microfono: piper -> ffmpeg -> vosk.
+
+    En QEMU no hay microfono. Esta prueba sintetiza una frase con Piper, la
+    remuestrea a 16 kHz con ffmpeg y la reconoce con Vosk: si el mismo texto
+    vuelve, reconocimiento y sintesis funcionan juntos en el guest. La sonda
+    corre esto DENTRO de la ISO; no es solo un import.
+    """
+    if not _tiene_vosk():
+        return False, "sin_vosk"
+    if not _piper_listo():
+        return False, "sin_piper"
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        return False, "sin_ffmpeg"
+    try:
+        sintesis = subprocess.run(
+            [_piper_binario(), "--model", PIPER_MODELO, "--output-raw"],
+            input=frase.encode(), stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return False, "piper_fallo"
+    if sintesis.returncode != 0 or len(sintesis.stdout) < 1000:
+        return False, "piper_sin_audio"
+    with tempfile.TemporaryDirectory(prefix="orion-voz-") as tmp:
+        wav = os.path.join(tmp, "prueba.wav")
+        try:
+            conv = subprocess.run(
+                [ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
+                 "-f", "s16le", "-ar", str(_tasa_piper()), "-ac", "1",
+                 "-i", "pipe:0", "-ar", "16000", "-ac", "1", wav],
+                input=sintesis.stdout, stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL, timeout=30)
+        except (OSError, subprocess.SubprocessError):
+            return False, "ffmpeg_fallo"
+        if conv.returncode != 0 or not os.path.isfile(wav):
+            return False, "ffmpeg_fallo"
+        try:
+            texto = reconocer_wav(wav)
+        except Exception as exc:  # noqa: BLE001 - la sonda necesita el motivo
+            return False, "vosk_fallo_%s" % exc.__class__.__name__
+    if not texto:
+        return False, "vosk_sin_texto"
+    return True, texto
 
 
 def _leer_meminfo() -> dict:
@@ -252,7 +331,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--texto", metavar="FRASE", help="responde una frase y sale")
     parser.add_argument("--json", action="store_true",
                         help="con --check, imprime JSON en vez de una linea")
+    parser.add_argument("--voz-prueba", action="store_true",
+                        help="prueba texto->piper->vosk sin microfono y sale")
     args = parser.parse_args(argv)
+
+    if args.voz_prueba:
+        ok, detalle = prueba_voz()
+        if ok:
+            print(f"VOZ_PRUEBA=OK reconocido={detalle}")
+            return 0
+        print(f"VOZ_PRUEBA=FAIL motivo={detalle}")
+        return 1
 
     if args.check:
         e = estado()

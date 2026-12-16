@@ -83,6 +83,49 @@ def leer_png(d):
     return w, h, canales, px
 
 
+def pixeles(d):
+    """(w, h, canales, bytes_por_pixel) de una captura PNG o P6; None si no."""
+    if d[:8] == b"\x89PNG\r\n\x1a\n":
+        return leer_png(d)
+    if d[:2] == b"P6":
+        cab, sep, resto = d.partition(b"\n255\n")
+        if not sep:
+            return None
+        try:
+            w, h = [int(x) for x in cab.split()[1:3]]
+        except Exception:
+            return None
+        return w, h, 3, resto
+    return None
+
+
+def diferencia_fraccion(base, otra, umbral=16):
+    """Fraccion de pixeles que cambiaron entre dos capturas del mismo tamano.
+
+    La usa el verificador para saber si un click en el boton Configuracion
+    abrio el popup: el escritorio quieto no cambia. None si no son comparables.
+    """
+    a, b = pixeles(base), pixeles(otra)
+    if not a or not b:
+        return None
+    wa, ha, ca, pa = a
+    wb, hb, cb, pb = b
+    if (wa, ha) != (wb, hb):
+        return None
+    total = wa * ha
+    paso = max(1, total // 200000)
+    cambiados = 0
+    muestras = 0
+    for i in range(0, total, paso):
+        oa, ob = i * ca, i * cb
+        if (abs(pa[oa] - pb[ob]) > umbral
+                or abs(pa[oa + 1] - pb[ob + 1]) > umbral
+                or abs(pa[oa + 2] - pb[ob + 2]) > umbral):
+            cambiados += 1
+        muestras += 1
+    return cambiados / max(1, muestras)
+
+
 def medir(d):
     if d[:8] == b"\x89PNG\r\n\x1a\n":
         print("FORMATO=PNG")

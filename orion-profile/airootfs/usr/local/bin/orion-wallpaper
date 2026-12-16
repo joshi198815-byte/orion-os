@@ -8,7 +8,7 @@
 # correcto para la sesion activa, sin depender de activityId ni de screenMapping.
 set -u
 
-FONDO="/usr/share/orion/wallpapers/escritorio-futurista-orion-os-espacial.png"
+FONDO="/usr/share/wallpapers/orion/ORION_OS_Wallpaper_Identidad.jpg"
 
 # --estado: lo lee el panel de Configuración. No toca el fondo.
 if [ "${1:-}" = "--estado" ]; then

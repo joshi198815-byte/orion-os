@@ -34,6 +34,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Preparar volumen grande (work, out y cache pacman en /mnt)
+        # El disco qcow2 (24 GB) + mkarchiso (12 GB work) no entran en /: se
+        # crean los volumenes en /mnt antes de restaurar los caches, con rutas
+        # absolutas que coinciden con las de iso-vm-test.yml.
+        run: |
+          VOL=""
+          if sudo mkdir -p /mnt/orion-ci && sudo chown "$(id -u):$(id -g)" /mnt/orion-ci; then
+            VOL=/mnt/orion-ci
+          else
+            VOL="$PWD"
+          fi
+          mkdir -p "$VOL/build" "$VOL/paccache" "$VOL/out"
+          echo "VOL=$VOL" >> "$GITHUB_ENV"
+          echo "WORKHOST=$VOL/build" >> "$GITHUB_ENV"
+          echo "PACCACHE=$VOL/paccache" >> "$GITHUB_ENV"
+          echo "OUTHOST=$VOL/out" >> "$GITHUB_ENV"
+          FREE=$(df -Pk "$VOL" | awk 'NR==2{print int($4/1024/1024)}')
+          echo "VOLUMEN_CI=$VOL libre_gb=$FREE"
+
       - name: Herramientas (QEMU + KVM + OVMF + bsdtar)
         run: |
           sudo apt-get update
@@ -57,7 +76,7 @@ jobs:
         continue-on-error: true
         uses: actions/cache@v4
         with:
-          path: out
+          path: ${{ env.OUTHOST }}
           key: iso-${{ steps.clave-iso.outputs.clave }}
 
       - name: Cache de paquetes pacman
@@ -65,7 +84,7 @@ jobs:
         continue-on-error: true
         uses: actions/cache@v4
         with:
-          path: .paccache
+          path: ${{ env.PACCACHE }}
           key: paccache-${{ hashFiles('orion-profile/packages.x86_64', 'orion-profile/pacman.conf') }}
           restore-keys: paccache-
 
@@ -91,21 +110,19 @@ jobs:
         if: steps.cache-iso.outputs.cache-hit != 'true'
         run: |
           set -o pipefail
-          # mkarchiso trabaja con ~12 GB. Si WORK queda en el layer del
-          # contenedor (que vive en /var/lib/docker sobre /), el runner se queda
-          # sin disco y el siguiente paso muere con "No space left on device"
-          # (run 49752934564). Se monta WORK en el volumen grande.
-          WORKHOST=/tmp/orion-build-host
-          if sudo mkdir -p /mnt/orion-ci/build && sudo chown "$(id -u):$(id -g)" /mnt/orion-ci/build; then
-            WORKHOST=/mnt/orion-ci/build
-          fi
-          mkdir -p "$WORKHOST" out .paccache
-          echo "BUILD_WORK=$WORKHOST"
+          # mkarchiso trabaja con ~12 GB y la ISO pesa ~4.4 GB: work, out y la
+          # cache de pacman van montados en el volumen grande (/mnt). Antes
+          # build.sh ignoraba WORK/OUT y todo caia en / (run 49769688376:
+          # ENOSPC en el primer cache MISS).
+          mkdir -p "$OUTHOST" "$PACCACHE" "$WORKHOST"
+          echo "BUILD_WORK=$WORKHOST BUILD_OUT=$OUTHOST BUILD_PACCACHE=$PACCACHE"
+          df -h "$VOL" || true
           docker run --rm --privileged \
             -v "$PWD":/work -w /work \
-            -v "$PWD/.paccache":/var/cache/pacman/pkg \
+            -v "$PACCACHE":/var/cache/pacman/pkg \
             -v "$WORKHOST":/tmp/orion-build \
-            -e REPO=/work -e WORK=/tmp/orion-build -e OUT=/work/out \
+            -v "$OUTHOST":/out \
+            -e REPO=/work -e WORK=/tmp/orion-build -e OUT=/out \
             archlinux:latest \
             bash -c 'pacman -Sy --noconfirm --needed archiso >/dev/null && bash /work/tools/ci/construir-iso.sh' \
             | tee build.log
@@ -122,19 +139,13 @@ jobs:
           PYTHONUNBUFFERED: "1"
         run: |
           set -o pipefail
-          ISO=$(ls -t out/*.iso | head -1)
+          ISO=$(ls -t "$OUTHOST"/*.iso | head -1)
           echo "ISO=$ISO bytes=$(stat -c %s "$ISO")"
           df -h / /mnt 2>/dev/null || df -h /
           # El disco de 24G crece durante pacstrap: tiene que ir al volumen
-          # grande (/mnt, ~70G en los runners ubuntu). `/mnt` es root:root, asi
-          # que `[ -w /mnt ]` daba falso y la imagen terminaba en `/` (run
-          # 49743181384: invitado mudo a los ~3 min y proceso muerto a los
-          # 32 min; el qcow2 lleno el disco del runner).
-          VOL=""
-          if sudo mkdir -p /mnt/orion-ci && sudo chown "$(id -u):$(id -g)" /mnt/orion-ci; then
-            VOL=/mnt/orion-ci
-          fi
-          if [ -z "$VOL" ] || [ ! -w "$VOL" ]; then VOL="$PWD"; fi
+          # grande (/mnt, ~70G en los runners ubuntu). VOL lo dejo el paso
+          # "Preparar volumen grande"; si no quedo escribible, se cae a $PWD.
+          if [ -z "${VOL:-}" ] || [ ! -w "$VOL" ]; then VOL="$PWD"; fi
           LIBRE=$(df -Pk "$VOL" | awk 'NR==2{print int($4/1024/1024)}')
           echo "DISCO_VOLUMEN=$VOL libre_gb=$LIBRE"
           if [ "$LIBRE" -lt 30 ]; then

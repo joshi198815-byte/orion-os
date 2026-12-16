@@ -280,6 +280,19 @@ class AsistenteCliTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("ayuda", r.stdout.lower())
 
+    def test_voz_prueba_falla_con_motivo_si_no_estan_las_piezas(self):
+        """`--voz-prueba` no puede fingir OK sin piper/vosk/ffmpeg.
+
+        En una maquina con la voz instalada (modo=voz) esta prueba no aplica:
+        ahi el camino OK lo verifica la sonda dentro del live.
+        """
+        if "modo=voz" in self._run("--check").stdout:
+            self.skipTest("esta maquina tiene la voz completa instalada")
+        r = self._run("--voz-prueba")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("VOZ_PRUEBA=FAIL motivo=", r.stdout)
+        self.assertNotIn("VOZ_PRUEBA=OK", r.stdout)
+
 
 class LanzadorTest(unittest.TestCase):
     def setUp(self):

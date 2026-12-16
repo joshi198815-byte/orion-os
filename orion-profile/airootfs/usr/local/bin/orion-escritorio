@@ -16,11 +16,12 @@
 # hasta que queden 3 paneles y 1 asistente, con tope de intentos.
 set -u
 
-FONDO="/usr/share/orion/wallpapers/escritorio-futurista-orion-os-espacial.png"
+FONDO="/usr/share/wallpapers/orion/ORION_OS_Wallpaper_Identidad.jpg"
 LAYOUT="/usr/share/orion/escritorio/layout.js"
 LOG="/tmp/orion-escritorio.log"
 PANELES=3
 ASISTENTES=1
+CONFIGS=1
 : > "$LOG"
 
 log() { echo "ORION_ESCRITORIO $*" >> "$LOG"; }
@@ -65,9 +66,9 @@ evaluar() {  # evaluar <javascript>  -> imprime la respuesta de dbus
 }
 
 medir() {
-    # Una linea: "npaneles nasistentes"
-    evaluar 'print(panels().length + ";" + desktops()[0].widgets("org.orion.asistente").length)' \
-        | tr -d '"\n ' 
+    # Una linea: "npaneles nasistentes nconfig"
+    evaluar 'var c=0; panels().forEach(function(p){ try { c += p.widgets("org.orion.configuracion").length; } catch(e) {} }); print(panels().length + ";" + desktops()[0].widgets("org.orion.asistente").length + ";" + c)' \
+        | tr -d '"\n '
 }
 
 OK=0
@@ -76,9 +77,9 @@ for intento in 1 2 3 4 5; do
     sleep 3
     MED="$(medir)"
     log "MEDICION intento=$intento estado=$MED"
-    if [ "$MED" = "$PANELES;$ASISTENTES" ]; then
+    if [ "$MED" = "$PANELES;$ASISTENTES;$CONFIGS" ]; then
         OK=1
-        log "LAYOUT=aplicado intento=$intento paneles=$PANELES asistentes=$ASISTENTES"
+        log "LAYOUT=aplicado intento=$intento paneles=$PANELES asistentes=$ASISTENTES config=$CONFIGS"
         break
     fi
     log "LAYOUT=reintento intento=$intento estado=$MED"

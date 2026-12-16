@@ -39,6 +39,27 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Preparar volumen grande (work, out y cache pacman en /mnt)
+        # mkarchiso necesita ~12 GB de work + ~4.4 GB de ISO + paquetes. /mnt
+        # tiene ~70 GB en el runner; antes se ignoraban WORK/OUT y todo caia en
+        # / (run 49769688376: ENOSPC en el primer cache MISS). Los caches usan
+        # rutas ABSOLUTAS para que la cache de la rama sea la misma en todos
+        # los workflows.
+        run: |
+          VOL=""
+          if sudo mkdir -p /mnt/orion-ci && sudo chown "$(id -u):$(id -g)" /mnt/orion-ci; then
+            VOL=/mnt/orion-ci
+          else
+            VOL="$PWD"
+          fi
+          mkdir -p "$VOL/build" "$VOL/paccache" "$VOL/out"
+          echo "VOL=$VOL" >> "$GITHUB_ENV"
+          echo "WORKHOST=$VOL/build" >> "$GITHUB_ENV"
+          echo "PACCACHE=$VOL/paccache" >> "$GITHUB_ENV"
+          echo "OUTHOST=$VOL/out" >> "$GITHUB_ENV"
+          FREE=$(df -Pk "$VOL" | awk 'NR==2{print int($4/1024/1024)}')
+          echo "VOLUMEN_CI=$VOL libre_gb=$FREE"
+
       - name: Clave de la ISO (hash del perfil)
         id: clave-iso
         run: |
@@ -62,7 +83,7 @@ jobs:
         continue-on-error: true
         uses: actions/cache@v4
         with:
-          path: out
+          path: ${{ env.OUTHOST }}
           key: iso-${{ steps.clave-iso.outputs.clave }}
 
       - name: Herramientas (QEMU + KVM + xorriso)
@@ -108,7 +129,7 @@ jobs:
         continue-on-error: true
         uses: actions/cache@v4
         with:
-          path: .paccache
+          path: ${{ env.PACCACHE }}
           key: paccache-${{ hashFiles('orion-profile/packages.x86_64', 'orion-profile/pacman.conf') }}
           restore-keys: paccache-
 
@@ -124,16 +145,20 @@ jobs:
         if: steps.cache-iso.outputs.cache-hit != 'true'
         run: |
           set -o pipefail
-          mkdir -p out .paccache
+          mkdir -p "$OUTHOST" "$PACCACHE" "$WORKHOST"
+          echo "BUILD_WORK=$WORKHOST BUILD_OUT=$OUTHOST BUILD_PACCACHE=$PACCACHE"
+          df -h "$VOL" || true
           docker run --rm --privileged \
             -v "$PWD":/work -w /work \
-            -v "$PWD/.paccache":/var/cache/pacman/pkg \
-            -e REPO=/work -e WORK=/tmp/orion-build -e OUT=/work/out \
+            -v "$PACCACHE":/var/cache/pacman/pkg \
+            -v "$WORKHOST":/tmp/orion-build \
+            -v "$OUTHOST":/out \
+            -e REPO=/work -e WORK=/tmp/orion-build -e OUT=/out \
             archlinux:latest \
             bash -c 'pacman -Sy --noconfirm --needed archiso >/dev/null && bash /work/tools/ci/construir-iso.sh' \
             | tee build.log
           grep -q '^ISO=OK' build.log || { echo "ISO=FAIL"; exit 1; }
-          ls -l out/
+          ls -l "$OUTHOST"
 
       - name: Sonda de identidad dentro del live (consola serie)
         # Comprueba EN EL GUEST lo que los tests solo pueden ver en el repo:
@@ -143,7 +168,7 @@ jobs:
         env:
           DIAG_ESPERA: '20'
         run: |
-          ISO=$(ls -t out/*.iso | head -1)
+          ISO=$(ls -t "$OUTHOST"/*.iso | head -1)
           python3 tools/ci/diagnosticar-arranque.py --sonda "$ISO" ./sonda | tee sonda.log
           grep -q '^SONDA_IDENTIDAD=OK' sonda.log || { echo "SONDA_IDENTIDAD=FAIL"; exit 1; }
 
@@ -152,7 +177,7 @@ jobs:
           INTENTOS: '20'
           ESPERA: '12'
         run: |
-          ISO=$(ls -t out/*.iso | head -1)
+          ISO=$(ls -t "$OUTHOST"/*.iso | head -1)
           echo "ISO=$ISO bytes=$(stat -c %s "$ISO")"
           python3 tools/ci/verificar-escritorio.py "$ISO" ./evidencia | tee verificar.log
           grep -q '^ESCRITORIO=OK' verificar.log || { echo "ESCRITORIO=FAIL"; exit 1; }
@@ -168,7 +193,7 @@ jobs:
           INTENTOS: '20'
           ESPERA: '12'
         run: |
-          ISO=$(ls -t out/*.iso | head -1)
+          ISO=$(ls -t "$OUTHOST"/*.iso | head -1)
           echo "ISO=$ISO bytes=$(stat -c %s "$ISO")"
           python3 tools/ci/verificar-escritorio.py "$ISO" ./evidencia-uefi | tee verificar-uefi.log
           grep -q '^ESCRITORIO=OK' verificar-uefi.log || { echo "ESCRITORIO_UEFI=FAIL"; exit 1; }
@@ -191,7 +216,7 @@ jobs:
             echo "DIAGNOSTICO=OMITIDO motivo=sin_kvm (es infra: relanzar)" | tee diagnostico.log
             exit 0
           fi
-          ISO=$(ls -t out/*.iso | head -1)
+          ISO=$(ls -t "$OUTHOST"/*.iso | head -1)
           python3 tools/ci/diagnosticar-arranque.py "$ISO" ./diagnostico | tee diagnostico.log
 
       - name: Resumen del diagnostico
@@ -212,10 +237,12 @@ jobs:
           name: evidencia-escritorio
           path: |
             evidencia-uefi/escritorio.png
+            evidencia-uefi/configuracion.png
             evidencia-uefi/ultimo.png
             evidencia-uefi/serial.log
             verificar-uefi.log
             evidencia/escritorio.png
+            evidencia/configuracion.png
             evidencia/ultimo.png
             evidencia/serial.log
             evidencia/qemu.log

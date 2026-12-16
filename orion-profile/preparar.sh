@@ -61,7 +61,7 @@ OBLIGATORIOS=(
   "usr/share/color-schemes/ORION.colors"
   "usr/share/sddm/themes/orion/theme.conf"
   "usr/share/wallpapers/orion/ORION_OS_Wallpaper_Interfaz.jpg"
-  "usr/share/orion/wallpapers/escritorio-futurista-orion-os-espacial.png"
+  "usr/share/wallpapers/orion/ORION_OS_Wallpaper_Identidad.jpg"
   "usr/share/orion/partes/escritorio-futurista-orion-os-espacial/dock-inferior.png"
   "usr/share/orion/iconos/escritorio-futurista-orion-os-espacial-icono-01.png"
   "usr/lib/firefox/distribution/policies.json"
@@ -112,6 +112,29 @@ if [ "$CAMBIO" -gt 0 ]; then
   echo "ARRANQUE_MARCA=OK archivos=$CAMBIO"
 else
   echo "ARRANQUE_MARCA=AVISO sin_cambios (revisar redaccion de la base archiso)"
+fi
+
+# 4b. Kernel linux-zen: la base releng referencia vmlinuz-linux e
+#     initramfs-linux.img en sus .cfg/.conf. mkarchiso copia el kernel real por
+#     glob (linux-zen deja vmlinuz-linux-zen + initramfs-linux-zen.img), pero
+#     las entradas de arranque son estaticas: sin este sed el menu pide un
+#     kernel que la ISO no trae y el live no arranca.
+KERNEL_MARCA=0
+for cfg in "$PERFIL"/isolinux/*.cfg \
+           "$PERFIL"/syslinux/*.cfg \
+           "$PERFIL"/grub/*.cfg \
+           "$PERFIL"/efiboot/loader/loader.conf \
+           "$PERFIL"/efiboot/loader/entries/*.conf; do
+  [ -f "$cfg" ] || continue
+  sed -i -E 's/vmlinuz-linux([^-A-Za-z0-9_]|$)/vmlinuz-linux-zen\1/g; s/initramfs-linux\.img/initramfs-linux-zen.img/g' "$cfg"
+  if grep -q 'vmlinuz-linux-zen' "$cfg"; then
+    KERNEL_MARCA=$((KERNEL_MARCA + 1))
+  fi
+done
+if [ "$KERNEL_MARCA" -gt 0 ]; then
+  echo "ARRANQUE_KERNEL=OK archivos=$KERNEL_MARCA"
+else
+  echo "ARRANQUE_KERNEL=AVISO sin_referencias_vmlinuz (revisar base archiso)"
 fi
 
 # 5. Voz offline (FASE 2): vosk + modelo es + piper + voces es dentro del

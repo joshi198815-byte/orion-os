@@ -8,8 +8,11 @@ set -euo pipefail
 
 PROFILE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "$PROFILE_DIR/.." && pwd)"
-OUT_DIR="${1:-$REPO_DIR/out}"
-WORK_DIR="$PROFILE_DIR/work"
+OUT_DIR="${1:-${OUT:-$REPO_DIR/out}}"
+# WORK/OUT se pueden redirigir por entorno: en CI el perfil vive en /work y
+# mkarchiso necesita ~12 GB de work + la ISO en un volumen con espacio (antes
+# se ignoraban y todo caia en / del runner -> ENOSPC en el primer cache MISS).
+WORK_DIR="${WORK:-$PROFILE_DIR/work}"
 RELENG="/usr/share/archiso/configs/releng"
 
 # --- Guards: fallar temprano y con motivo, no a los 20 minutos -------------

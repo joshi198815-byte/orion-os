@@ -19,6 +19,7 @@ var LANZADORES = [
 var ASSIST = 'org.orion.asistente';
 var MENU = 'org.orion.menu';
 var ESPACIOS = 'org.orion.espacios';
+var CONFIG = 'org.orion.configuracion';
 
 function hay(id) {
     return typeof knownWidgetTypes !== 'undefined' && knownWidgetTypes.indexOf(id) >= 0;
@@ -63,6 +64,7 @@ try {
     reloj.reloadConfig();
 } catch (e) {}
 arriba.addWidget('org.kde.plasma.systemtray');
+if (hay(CONFIG)) { arriba.addWidget(CONFIG); }
 try {
     arriba.floating = true;
     arriba.opacity = 'translucent';

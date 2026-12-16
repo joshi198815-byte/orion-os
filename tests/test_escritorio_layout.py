@@ -111,7 +111,7 @@ class EscritorioPorScriptingTest(unittest.TestCase):
     def test_el_script_fija_tambien_el_fondo(self):
         texto = leer(self.SCRIPT)
         self.assertIn("plasma-apply-wallpaperimage", texto)
-        self.assertIn("escritorio-futurista-orion-os-espacial.png", texto)
+        self.assertIn("ORION_OS_Wallpaper_Identidad.jpg", texto)
 
     def test_hay_autostart_que_lanza_el_script(self):
         self.assertTrue(self.AUTOSTART.is_file(), "falta el autostart de orion-escritorio")
@@ -430,7 +430,7 @@ class FondoPorAutostartTest(unittest.TestCase):
         self.assertTrue(self.SCRIPT.is_file(), "falta /usr/local/bin/orion-wallpaper")
         texto = leer(self.SCRIPT)
         self.assertIn("plasma-apply-wallpaperimage", texto)
-        self.assertIn("escritorio-futurista-orion-os-espacial.png", texto)
+        self.assertIn("ORION_OS_Wallpaper_Identidad.jpg", texto)
 
     def test_el_live_copia_los_autostart_de_orion(self):
         """El live copia TODOS los orion-*.desktop de skel (fondo y escritorio)."""

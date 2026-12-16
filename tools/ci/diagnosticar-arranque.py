@@ -88,6 +88,11 @@ ORDENES_SONDA = [
     # aplique el layout (run 49616217378 fallo por timing, ver diagnostico.log
     # donde ORION_ESCRITORIO LAYOUT=aplicado aparece despues).
     "for i in $(seq 1 25); do grep -q LAYOUT=aplicado /tmp/orion-escritorio.log 2>/dev/null && break; sleep 4; done; grep -q LAYOUT=aplicado /tmp/orion-escritorio.log 2>/dev/null && echo CHK_ok=layout_converge || echo CHK_FAIL=layout_converge",
+    # Panel de Configuracion instanciado de verdad en la barra (no solo el QML
+    # en disco): orion-escritorio lo cuenta en medir() y lo registra en config=1.
+    "grep -q 'config=1' /tmp/orion-escritorio.log 2>/dev/null && echo CHK_ok=panel_config || echo CHK_FAIL=panel_config",
+    # Kernel linux-zen en el live: uname y paquete instalado.
+    "uname -r | grep -q zen && pacman -Q linux-zen >/dev/null 2>&1 && echo CHK_ok=kernel_zen || echo CHK_FAIL=kernel_zen",
     # Paridad de escritorio (auditoria 2026-12-15): estos paquetes se agregaron
     # a packages.x86_64 y la sonda confirma que de verdad quedaron en la ISO.
     "pacman -Q kscreen powerdevil polkit-kde-agent xdg-desktop-portal-kde bluedevil bluez kwallet-pam kdeplasma-addons breeze kde-gtk-config >/dev/null 2>&1 && echo CHK_ok=kde_escritorio || echo CHK_FAIL=kde_escritorio",
@@ -100,8 +105,14 @@ ORDENES_SONDA = [
     # arbol, el que se verifico conservado en el airootfs.sfs de la ISO).
     "VZ=; [ -f /usr/share/orion/voz/python/vosk/libvosk.so ] || VZ=$VZ:libvosk; [ -f /usr/share/orion/voz/python/vosk/__init__.py ] || VZ=$VZ:vosk_py; [ -f /usr/share/orion/voz/modelo/am/final.mdl ] || VZ=$VZ:modelo; [ -x /usr/share/orion/voz/piper/piper ] || VZ=$VZ:piper; ls /usr/share/orion/voz/voces/*.onnx >/dev/null 2>&1 || VZ=$VZ:voces; if [ -z \"$VZ\" ]; then echo CHK_ok=voz; else echo CHK_FAIL=voz; echo VOZ_FALTA=$VZ; ls -la /usr/share/orion 2>&1 | head -8; ls -la /usr/share/orion/voz 2>&1 | head -8; cat /etc/profile.d/orion-voz.sh 2>&1 | head -3; ls -la /usr/share/orion/voz/piper 2>&1 | head -12; fi",
     "PYTHONPATH=/usr/share/orion/voz/python python3 -c 'import vosk' >/dev/null 2>&1 && echo CHK_ok=vosk_import || { echo CHK_FAIL=vosk_import; PYTHONPATH=/usr/share/orion/voz/python python3 -c 'import vosk' 2>&1 | tail -2; }",
+    # El asistente tiene que declararse en modo voz (las tres piezas presentes).
+    "orion-asistente --check 2>/dev/null | grep -q 'modo=voz' && echo CHK_ok=asistente_modo_voz || echo CHK_FAIL=asistente_modo_voz",
+    # Sesion de voz de punta a punta SIN microfono: piper sintetiza -> ffmpeg
+    # remuestrea -> vosk reconoce el texto. Si el texto vuelve, ambas mitades
+    # funcionan juntas dentro del guest (no es solo importar vosk).
+    "orion-asistente --voz-prueba >/tmp/orion-voz-prueba.log 2>&1 && grep -q '^VOZ_PRUEBA=OK' /tmp/orion-voz-prueba.log && echo CHK_ok=voz_punta_a_punta || { echo CHK_FAIL=voz_punta_a_punta; tail -3 /tmp/orion-voz-prueba.log; }",
     # Paridad de sistema (FASE 5): snapshots, drivers y herramientas.
-    "pacman -Q snapper snap-pac grub-btrfs dkms linux-headers >/dev/null 2>&1 && echo CHK_ok=snapshots || echo CHK_FAIL=snapshots",
+    "pacman -Q snapper snap-pac grub-btrfs dkms linux-zen-headers >/dev/null 2>&1 && echo CHK_ok=snapshots || echo CHK_FAIL=snapshots",
     "pacman -Q nvidia-open-dkms nvidia-utils nvidia-settings vulkan-tools btop mesa-utils >/dev/null 2>&1 && echo CHK_ok=drivers_herramientas || echo CHK_FAIL=drivers_herramientas",
     "[ -x /usr/local/bin/orion-drivers ] && [ -x /usr/local/bin/orion-firewall ] && [ -x /usr/local/bin/orion-copias ] && echo CHK_ok=binarios_sistema || echo CHK_FAIL=binarios_sistema",
     "echo SONDA_FIN",
@@ -124,12 +135,14 @@ def extraer(iso, destino):
                         "-extract", "/arch/boot/x86_64", str(destino)],
                        capture_output=True, timeout=900)
     if not list(destino.rglob("vmlinuz*")) and shutil.which("bsdtar"):
+        # Se extrae el directorio entero: con linux-zen los nombres son
+        # vmlinuz-linux-zen / initramfs-linux-zen.img, no los de la base releng.
         subprocess.run(["bsdtar", "-xf", iso, "-C", str(destino),
-                        "arch/boot/x86_64/vmlinuz-linux",
-                        "arch/boot/x86_64/initramfs-linux.img"],
+                        "arch/boot/x86_64"],
                        capture_output=True, timeout=900)
-    campos = list(destino.rglob("vmlinuz*"))
-    initrds = list(destino.rglob("initramfs*.img"))
+    campos = sorted(destino.rglob("vmlinuz*"))
+    initrds = [p for p in sorted(destino.rglob("initramfs*.img"))
+               if "fallback" not in p.name] or sorted(destino.rglob("initramfs*.img"))
     if not campos or not initrds:
         return None
     return campos[0], initrds[0]

@@ -24,7 +24,7 @@ command -v mkarchiso >/dev/null 2>&1 || { echo "ISO=FAIL motivo=falta_mkarchiso"
 
 mkdir -p "$OUT"
 echo "ISO_STAGE=build_sh"
-bash "$BUILD" 2>&1 | tee /tmp/build-sh.log
+bash "$BUILD" "$OUT" 2>&1 | tee /tmp/build-sh.log
 CODIGO=${PIPESTATUS[0]}
 echo "BUILD_SH_EXIT=$CODIGO"
 

@@ -17,7 +17,7 @@ on:
       version:
         description: "Version a publicar (debe coincidir con el archivo VERSION)"
         required: true
-        default: "0.3.0"
+        default: "1.0.0"
       borrador:
         description: "Publicar como borrador (true/false)"
         required: false
@@ -39,6 +39,24 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+
+      - name: Preparar volumen grande (work, out y cache pacman en /mnt)
+        # Mismo esquema que iso-vm-test.yml: rutas absolutas en /mnt para que
+        # la cache de la rama por defecto la herede tambien el run del tag.
+        run: |
+          VOL=""
+          if sudo mkdir -p /mnt/orion-ci && sudo chown "$(id -u):$(id -g)" /mnt/orion-ci; then
+            VOL=/mnt/orion-ci
+          else
+            VOL="$PWD"
+          fi
+          mkdir -p "$VOL/build" "$VOL/paccache" "$VOL/out"
+          echo "VOL=$VOL" >> "$GITHUB_ENV"
+          echo "WORKHOST=$VOL/build" >> "$GITHUB_ENV"
+          echo "PACCACHE=$VOL/paccache" >> "$GITHUB_ENV"
+          echo "OUTHOST=$VOL/out" >> "$GITHUB_ENV"
+          FREE=$(df -Pk "$VOL" | awk 'NR==2{print int($4/1024/1024)}')
+          echo "VOLUMEN_CI=$VOL libre_gb=$FREE"
 
       - name: Resolver version y verificar contra VERSION
         id: v
@@ -76,7 +94,7 @@ jobs:
         continue-on-error: true
         uses: actions/cache@v4
         with:
-          path: out
+          path: ${{ env.OUTHOST }}
           key: iso-${{ steps.clave-iso.outputs.clave }}
 
       - name: Cache de paquetes pacman
@@ -84,7 +102,7 @@ jobs:
         continue-on-error: true
         uses: actions/cache@v4
         with:
-          path: .paccache
+          path: ${{ env.PACCACHE }}
           key: paccache-${{ hashFiles('orion-profile/packages.x86_64', 'orion-profile/pacman.conf') }}
           restore-keys: paccache-
 
@@ -103,11 +121,15 @@ jobs:
         if: steps.cache-iso.outputs.cache-hit != 'true'
         run: |
           set -o pipefail
-          mkdir -p out .paccache
+          mkdir -p "$OUTHOST" "$PACCACHE" "$WORKHOST"
+          echo "BUILD_WORK=$WORKHOST BUILD_OUT=$OUTHOST BUILD_PACCACHE=$PACCACHE"
+          df -h "$VOL" || true
           docker run --rm --privileged \
             -v "$PWD":/work -w /work \
-            -v "$PWD/.paccache":/var/cache/pacman/pkg \
-            -e REPO=/work -e WORK=/tmp/orion-build -e OUT=/work/out \
+            -v "$PACCACHE":/var/cache/pacman/pkg \
+            -v "$WORKHOST":/tmp/orion-build \
+            -v "$OUTHOST":/out \
+            -e REPO=/work -e WORK=/tmp/orion-build -e OUT=/out \
             archlinux:latest \
             bash -c 'pacman -Sy --noconfirm --needed archiso >/dev/null && bash /work/tools/ci/construir-iso.sh' \
             | tee build.log
@@ -116,7 +138,7 @@ jobs:
       - name: Preparar assets (partir, sha256, Unir-ORION)
         run: |
           set -o pipefail
-          ISO=$(ls -t out/*.iso | head -1)
+          ISO=$(ls -t "$OUTHOST"/*.iso | head -1)
           bash tools/ci/publicar-iso.sh "$ISO" "${{ steps.v.outputs.version }}" dist-assets | tee assets.log
           grep -q '^RELEASE_ARCHIVOS=OK' assets.log || { echo "RELEASE=FAIL motivo=assets"; exit 1; }
           ls -la dist-assets

@@ -70,6 +70,69 @@ class Qmp:
         r = self.cmd(execute="screendump", arguments={"filename": str(destino)})
         return bool(r and "return" in r)
 
+    def click_abs(self, x, y):
+        """Mueve el puntero absoluto (virtio-tablet) y hace click izquierdo."""
+        self.cmd(execute="input-send-event", arguments={"events": [
+            {"type": "abs", "data": {"axis": "x", "value": int(x)}},
+            {"type": "abs", "data": {"axis": "y", "value": int(y)}},
+        ]})
+        time.sleep(0.2)
+        self.cmd(execute="input-send-event", arguments={"events": [
+            {"type": "btn", "data": {"down": True, "button": "left"}},
+            {"type": "btn", "data": {"down": False, "button": "left"}},
+        ]})
+
+    def tecla(self, qcode):
+        self.cmd(execute="input-send-event", arguments={"events": [
+            {"type": "key", "data": {"down": True, "key": {"type": "qcode", "data": qcode}}},
+            {"type": "key", "data": {"down": False, "key": {"type": "qcode", "data": qcode}}},
+        ]})
+
+
+def capturar_configuracion(qmp, outdir, medidor, base_bytes):
+    """Click en el boton Configuracion de la barra y captura el panel abierto.
+
+    La barra superior flotante mide ~44 px y el boton Configuracion es el
+    ultimo widget a la derecha (despues de la bandeja). Se prueban coordenadas
+    y se compara contra el escritorio base; un cambio apreciable = popup.
+    """
+    base = medidor.pixeles(base_bytes)
+    if not base:
+        print("CONFIGURACION=FAIL motivo=captura_base_ilegible")
+        return False
+    w, h, _, _ = base
+    destino = outdir / "configuracion.png"
+    temporal = outdir / "frame-config.ppm"
+    candidatos = []
+    for dx in (18, 26, 34, 44, 56, 70, 88, 108, 128):
+        for fy in (0.028, 0.022, 0.034):
+            candidatos.append((w - dx, int(h * fy)))
+    mejor = 0.0
+    for px, py in candidatos:
+        ax = int(px * 32767 / max(1, w - 1))
+        ay = int(py * 32767 / max(1, h - 1))
+        qmp.click_abs(ax, ay)
+        time.sleep(1.2)
+        if not qmp.screendump(temporal):
+            continue
+        datos = temporal.read_bytes()
+        frac = medidor.diferencia_fraccion(base_bytes, datos)
+        if frac is None:
+            continue
+        mejor = max(mejor, frac)
+        if frac >= 0.02:
+            destino.write_bytes(datos)
+            print("CONFIGURACION=OK evidencia=%s cambio=%.2f%% click=%d,%d"
+                  % (destino, frac * 100, px, py))
+            return True
+        qmp.tecla("esc")
+        time.sleep(0.4)
+    if temporal.exists():
+        destino.write_bytes(temporal.read_bytes())
+        temporal.unlink()
+    print("CONFIGURACION=FAIL motivo=sin_cambio_apreciable max_cambio=%.2f%%" % (mejor * 100))
+    return False
+
 
 def main():
     if len(sys.argv) < 2:
@@ -163,6 +226,7 @@ def main():
         *extra,
         "-cdrom", str(iso), "-boot", "order=d",
         "-device", "virtio-vga",
+        "-device", "virtio-tablet-pci",
         "-display", "none",
         "-qmp", "unix:%s,server,nowait" % qmp_sock,
         "-serial", "file:%s" % serial,
@@ -211,6 +275,10 @@ def main():
                 destino = outdir / "escritorio.png"
                 destino.write_bytes(datos)
                 print("ESCRITORIO=OK intento=%d evidencia=%s" % (i, destino))
+                try:
+                    capturar_configuracion(qmp, outdir, medidor, datos)
+                except Exception as exc:
+                    print("CONFIGURACION=FAIL motivo=excepcion_%s" % exc.__class__.__name__)
                 return 0
             ultimo = outdir / "ultimo.png"
             ultimo.write_bytes(datos)

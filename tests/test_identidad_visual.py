@@ -19,12 +19,12 @@ REPO = Path(__file__).resolve().parents[1]
 AIROOT = REPO / "orion-profile" / "airootfs"
 WALLPAPERS = AIROOT / "usr" / "share" / "wallpapers" / "orion"
 REFERENCIA = "ORION_OS_Wallpaper_Interfaz.jpg"
-# El escritorio NO usa la maqueta del kit como fondo: trae la UI pintada y
-# Plasma dibuja su panel encima, asi que se veria dos veces. Usa el fondo
-# derivado de la foto de referencia (chrome tapado con arte vecino), generado
-# por `.jarvis/scripts/verificar-replicas.py`.
-FONDO_ESCRITORIO = "escritorio-futurista-orion-os-espacial.png"
-RUTA_ESCRITORIO = f"file:///usr/share/orion/wallpapers/{FONDO_ESCRITORIO}"
+# El escritorio usa la identidad limpia (logo + espacio, sin UI pintada). Las
+# maquetas "escritorio-futurista-*" traen tarjeta del asistente, menu y barras
+# dibujados: Plasma pinta los suyos encima y se ve todo duplicado (medido en la
+# captura del live 1.0.0). Tampoco se usa la maqueta del kit (Interfaz).
+FONDO_ESCRITORIO = "ORION_OS_Wallpaper_Identidad.jpg"
+RUTA_ESCRITORIO = f"file:///usr/share/wallpapers/orion/{FONDO_ESCRITORIO}"
 # La maqueta del kit SI se usa en el login: es una pantalla de presentacion, sin
 # panel de Plasma encima, asi que no duplica UI. Su ruta se sigue verificando.
 RUTA_REFERENCIA = f"file:///usr/share/wallpapers/orion/{REFERENCIA}"
@@ -61,10 +61,11 @@ class FondoPorDefectoTest(unittest.TestCase):
         AIROOT / "root" / ".config" / "plasma-org.kde.plasma.desktop-appletsrc",
     )
 
-    def test_el_wallpaper_de_orion_es_el_espacial(self):
+    def test_el_wallpaper_de_orion_no_es_una_maqueta(self):
         script = AIROOT / "usr" / "local" / "bin" / "orion-escritorio"
         texto = leer(script) if script.is_file() else ""
-        self.assertIn("escritorio-futurista-orion-os-espacial.png", texto)
+        self.assertIn(FONDO_ESCRITORIO, texto)
+        self.assertNotIn("escritorio-futurista-orion-os-espacial.png", texto)
         self.assertNotIn("ORION_OS_Wallpaper_Interfaz.jpg", texto)
 
     def test_el_escritorio_lo_arma_el_layout_y_no_un_appletsrc(self):
@@ -83,7 +84,7 @@ class FondoPorDefectoTest(unittest.TestCase):
         self.assertTrue(script.is_file(), "falta orion-escritorio")
         texto = leer(script)
         self.assertIn("plasma-apply-wallpaperimage", texto)
-        self.assertIn("escritorio-futurista-orion-os-espacial.png", texto)
+        self.assertIn(FONDO_ESCRITORIO, texto)
 
 
 class EsquemaDeColoresTest(unittest.TestCase):

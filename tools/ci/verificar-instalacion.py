@@ -83,6 +83,68 @@ class Qmp:
         r = self.cmd("screendump", {"filename": str(destino)})
         return bool(r and "return" in r)
 
+    def click_abs(self, x, y):
+        self.cmd("input-send-event", {"events": [
+            {"type": "abs", "data": {"axis": "x", "value": int(x)}},
+            {"type": "abs", "data": {"axis": "y", "value": int(y)}},
+        ]})
+        time.sleep(0.2)
+        self.cmd("input-send-event", {"events": [
+            {"type": "btn", "data": {"down": True, "button": "left"}},
+            {"type": "btn", "data": {"down": False, "button": "left"}},
+        ]})
+
+    def tecla(self, qcode):
+        self.cmd("input-send-event", {"events": [
+            {"type": "key", "data": {"down": True, "key": {"type": "qcode", "data": qcode}}},
+            {"type": "key", "data": {"down": False, "key": {"type": "qcode", "data": qcode}}},
+        ]})
+
+
+def capturar_configuracion(qmp, outdir, medidor, base_bytes):
+    """Abre el panel de Configuracion con un click en la barra y lo captura.
+
+    Mismo criterio que el verificador del live: el popup cambia una fraccion
+    apreciable de la pantalla respecto del escritorio base.
+    """
+    base = medidor.pixeles(base_bytes)
+    if not base:
+        print("CONFIGURACION=FAIL motivo=captura_base_ilegible", flush=True)
+        return False
+    w, h, _, _ = base
+    destino = outdir / "configuracion.png"
+    temporal = outdir / "frame-config.ppm"
+    candidatos = []
+    for dx in (18, 26, 34, 44, 56, 70, 88, 108, 128):
+        for fy in (0.028, 0.022, 0.034):
+            candidatos.append((w - dx, int(h * fy)))
+    mejor = 0.0
+    for px, py in candidatos:
+        ax = int(px * 32767 / max(1, w - 1))
+        ay = int(py * 32767 / max(1, h - 1))
+        qmp.click_abs(ax, ay)
+        time.sleep(1.2)
+        if not qmp.screendump(temporal):
+            continue
+        datos = temporal.read_bytes()
+        frac = medidor.diferencia_fraccion(base_bytes, datos)
+        if frac is None:
+            continue
+        mejor = max(mejor, frac)
+        if frac >= 0.02:
+            destino.write_bytes(datos)
+            print("CONFIGURACION=OK evidencia=%s cambio=%.2f%% click=%d,%d"
+                  % (destino, frac * 100, px, py), flush=True)
+            return True
+        qmp.tecla("esc")
+        time.sleep(0.4)
+    if temporal.exists():
+        destino.write_bytes(temporal.read_bytes())
+        temporal.unlink()
+    print("CONFIGURACION=FAIL motivo=sin_cambio_apreciable max_cambio=%.2f%%" % (mejor * 100),
+          flush=True)
+    return False
+
 
 class Serie:
     """Consola serie bidireccional (chardev unix, server, wait=on)."""
@@ -124,12 +186,14 @@ def extraer(iso: Path, destino: Path):
         shutil.rmtree(destino)
     destino.mkdir(parents=True, exist_ok=True)
     if shutil.which("bsdtar"):
+        # Directorio entero: linux-zen deja vmlinuz-linux-zen e
+        # initramfs-linux-zen.img (los nombres fijos de releng no existen).
         subprocess.run(["bsdtar", "-xf", str(iso), "-C", str(destino),
-                        "arch/boot/x86_64/vmlinuz-linux",
-                        "arch/boot/x86_64/initramfs-linux.img"],
+                        "arch/boot/x86_64"],
                        capture_output=True, timeout=900)
-    kern = list(destino.rglob("vmlinuz*"))
-    init = list(destino.rglob("initramfs*.img"))
+    kern = sorted(destino.rglob("vmlinuz*"))
+    init = [p for p in sorted(destino.rglob("initramfs*.img"))
+            if "fallback" not in p.name] or sorted(destino.rglob("initramfs*.img"))
     if not kern or not init:
         return None
     return kern[0], init[0]
@@ -343,7 +407,7 @@ def fase_b(disco: Path, outdir: Path, firmware: str) -> tuple:
         "qemu-system-x86_64", "-m", "4096", "-smp", "4", *acel, *fw,
         "-drive", "file=%s,if=virtio,format=qcow2" % disco,
         "-nic", "user,model=virtio-net-pci",
-        "-device", "virtio-vga", "-display", "none",
+        "-device", "virtio-vga", "-device", "virtio-tablet-pci", "-display", "none",
         "-qmp", "unix:%s,server,nowait" % qmp_sock,
         "-serial", "file:%s" % (outdir / "serial-instalado.log"),
     ]
@@ -381,6 +445,11 @@ def fase_b(disco: Path, outdir: Path, firmware: str) -> tuple:
             print("INTENTO=%d rc=%s %s" % (i, rc, salida), flush=True)
             if rc == 0:
                 m = re.search(r"COBERTURA=([0-9.]+)%", salida)
+                try:
+                    capturar_configuracion(qmp, outdir, medidor, datos)
+                except Exception as exc:  # noqa: BLE001 - no invalida la instalacion
+                    print("CONFIGURACION=FAIL motivo=excepcion_%s" % exc.__class__.__name__,
+                          flush=True)
                 return True, "", (m.group(1) if m else "?")
         return False, "sin_escritorio_instalado", 0
     finally:
