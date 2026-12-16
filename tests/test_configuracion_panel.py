@@ -116,6 +116,15 @@ class PanelConfiguracionTest(unittest.TestCase):
         self.assertIn("arriba.addWidget(CONFIG)", texto)
         self.assertIn("hay(CONFIG)", texto)
 
+    def test_el_click_abre_el_popup_con_tamano_explicito(self):
+        """En el live 1.0.0 el click dejaba tooltip sin panel: el MouseArea
+        garantiza el click y fullRepresentation declara su tamano."""
+        texto = QML.read_text(encoding="utf-8")
+        self.assertIn("onClicked: raiz.expanded = !raiz.expanded", texto)
+        self.assertIn("MouseArea", texto)
+        self.assertIn("implicitWidth: 440", texto)
+        self.assertIn("implicitHeight: 540", texto)
+
 
 if __name__ == "__main__":
     unittest.main()

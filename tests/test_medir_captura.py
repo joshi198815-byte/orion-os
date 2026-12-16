@@ -140,7 +140,15 @@ class DiferenciaCapturasTest(unittest.TestCase):
         frac = self.mod.diferencia_fraccion(base, popup)
         self.assertIsNotNone(frac)
         self.assertGreater(frac, 0.04)
-        self.assertGreaterEqual(frac, 0.02, "el umbral del verificador lo detecta")
+        self.assertGreaterEqual(frac, 0.05, "el umbral del verificador lo detecta")
+
+    def test_un_tooltip_de_135px_no_alcanza_el_umbral_del_panel(self):
+        """Un tooltip (bbox medido 379x135 = ~2.2% de la pantalla, 1% real de
+        pixeles cambiados) no puede pasar por el panel abierto."""
+        base = p6(1280, 800, paleta(64))
+        tooltip = con_rectangulo(1280, 800, (896, 60, 1275, 147))
+        frac = self.mod.diferencia_fraccion(base, tooltip)
+        self.assertLess(frac, 0.05)
 
     def test_tamanos_distintos_no_son_comparables(self):
         a = p6(320, 200, paleta(64))

@@ -79,6 +79,9 @@ class Qmp:
         time.sleep(0.2)
         self.cmd(execute="input-send-event", arguments={"events": [
             {"type": "btn", "data": {"down": True, "button": "left"}},
+        ]})
+        time.sleep(0.1)
+        self.cmd(execute="input-send-event", arguments={"events": [
             {"type": "btn", "data": {"down": False, "button": "left"}},
         ]})
 
@@ -103,16 +106,22 @@ def capturar_configuracion(qmp, outdir, medidor, base_bytes):
     w, h, _, _ = base
     destino = outdir / "configuracion.png"
     temporal = outdir / "frame-config.ppm"
+    # El tooltip del boton cambia ~2% de la pantalla; el panel (440x540) cambia
+    # ~15-20%. Con 2% se aprobaba una captura con tooltip y sin panel (live
+    # 1.0.0), asi que el umbral es 5%.
+    umbral = 0.05
+    # El boton Configuracion es el ultimo de la barra, centrado cerca de x=1246
+    # (dx=34) e y=30 en 1280x800.
     candidatos = []
-    for dx in (18, 26, 34, 44, 56, 70, 88, 108, 128):
-        for fy in (0.028, 0.022, 0.034):
-            candidatos.append((w - dx, int(h * fy)))
+    for dx in (34, 30, 38, 26, 42, 18, 48, 56, 70, 88, 108, 128):
+        for fy in (0.038, 0.034, 0.028, 0.022):
+            candidatos.append((w - max(1, w * dx // 1280), int(h * fy)))
     mejor = 0.0
     for px, py in candidatos:
         ax = int(px * 32767 / max(1, w - 1))
         ay = int(py * 32767 / max(1, h - 1))
         qmp.click_abs(ax, ay)
-        time.sleep(1.2)
+        time.sleep(1.3)
         if not qmp.screendump(temporal):
             continue
         datos = temporal.read_bytes()
@@ -120,7 +129,7 @@ def capturar_configuracion(qmp, outdir, medidor, base_bytes):
         if frac is None:
             continue
         mejor = max(mejor, frac)
-        if frac >= 0.02:
+        if frac >= umbral:
             destino.write_bytes(datos)
             print("CONFIGURACION=OK evidencia=%s cambio=%.2f%% click=%d,%d"
                   % (destino, frac * 100, px, py))
@@ -130,7 +139,7 @@ def capturar_configuracion(qmp, outdir, medidor, base_bytes):
     if temporal.exists():
         destino.write_bytes(temporal.read_bytes())
         temporal.unlink()
-    print("CONFIGURACION=FAIL motivo=sin_cambio_apreciable max_cambio=%.2f%%" % (mejor * 100))
+    print("CONFIGURACION=FAIL motivo=sin_panel max_cambio=%.2f%%" % (mejor * 100))
     return False
 
 

@@ -34,6 +34,8 @@ class CapturaPanelConfiguracionTest(unittest.TestCase):
                 self.assertIn("CONFIGURACION=OK evidencia=", txt)
                 self.assertIn("CONFIGURACION=FAIL motivo=", txt)
                 self.assertIn("capturar_configuracion(qmp, outdir, medidor, datos)", txt)
+                # el tooltip (~2%) no puede aprobar como panel abierto
+                self.assertIn("umbral = 0.05", txt)
 
     def test_la_captura_del_panel_se_sube_como_evidencia(self):
         iso = leer(WF / "iso-vm-test.yml")
