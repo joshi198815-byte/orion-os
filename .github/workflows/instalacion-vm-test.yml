@@ -91,10 +91,20 @@ jobs:
         if: steps.cache-iso.outputs.cache-hit != 'true'
         run: |
           set -o pipefail
-          mkdir -p out .paccache
+          # mkarchiso trabaja con ~12 GB. Si WORK queda en el layer del
+          # contenedor (que vive en /var/lib/docker sobre /), el runner se queda
+          # sin disco y el siguiente paso muere con "No space left on device"
+          # (run 49752934564). Se monta WORK en el volumen grande.
+          WORKHOST=/tmp/orion-build-host
+          if sudo mkdir -p /mnt/orion-ci/build && sudo chown "$(id -u):$(id -g)" /mnt/orion-ci/build; then
+            WORKHOST=/mnt/orion-ci/build
+          fi
+          mkdir -p "$WORKHOST" out .paccache
+          echo "BUILD_WORK=$WORKHOST"
           docker run --rm --privileged \
             -v "$PWD":/work -w /work \
             -v "$PWD/.paccache":/var/cache/pacman/pkg \
+            -v "$WORKHOST":/tmp/orion-build \
             -e REPO=/work -e WORK=/tmp/orion-build -e OUT=/work/out \
             archlinux:latest \
             bash -c 'pacman -Sy --noconfirm --needed archiso >/dev/null && bash /work/tools/ci/construir-iso.sh' \
