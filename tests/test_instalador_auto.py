@@ -160,5 +160,9 @@ def test_verificador_vuelca_el_detalle_del_fallo():
     assert "INSTALADO=FAIL motivo=" in txt
     assert "INICIO_DETALLE" in txt and "FIN_DETALLE" in txt
     assert "tail -60 /root/instalacion.log" in txt
+    # el shell del guest es zsh: `echo =X=` se expande como ruta de comando
+    # (run 49712657261: "zsh: =INICIO_DETALLE== not found" y el detalle se perdio)
+    assert "echo ==INICIO_DETALLE==" not in txt
+    assert "echo INICIO_DETALLE;" in txt
     # el sondeo periodico sigue siendo corto
     assert "tail -2 /root/instalacion.log" in txt

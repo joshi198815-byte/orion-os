@@ -215,7 +215,10 @@ def fase_a(iso: Path, disco: Path, outdir: Path, firmware: str) -> tuple:
                 # El `tail -2` del bucle solo trae el renglon final. El detalle real
                 # (ej. las lineas `pacstrap: ...` que escribe orion-instalar-auto)
                 # esta mas arriba: se pide UNA vez, al final, para no saturar la consola.
-                ser.enviar("echo ==INICIO_DETALLE==; tail -60 /root/instalacion.log 2>/dev/null | tr -d '\\r'; echo ==FIN_DETALLE==")
+                # El shell del guest es zsh: `echo ==X==` falla con
+                # "zsh: =X== not found" (expansion EQUALS). Marcadores sin `=` y
+                # comillas simples en el tr.
+                ser.enviar("echo INICIO_DETALLE; tail -60 /root/instalacion.log 2>/dev/null | tr -d '\\r'; echo FIN_DETALLE")
                 vistos += ser.leer(6)
                 (outdir / "instalacion-serial.log").write_text(vistos, encoding="utf-8")
                 return False, "instalador:%s" % motivo, 0
