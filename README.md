@@ -26,11 +26,14 @@ tag `legacy-pre-rebuild`; este repo arranca de cero por el camino probado.
       `orion-copias`, release de la ISO partida (<2 GiB) y `/etc/orion/version`.
 - [x] **F6** Panel de Configuracion (`org.orion.configuracion`, 6 filas sobre los
       binarios reales del sistema) y fix del bit `+x` de piper en el `airootfs.sfs`.
-- [x] **F7** Instalacion a disco verificada en CI (UEFI/OVMF): `orion-instalar --auto`
-      instala con `pacstrap`, GRUB y la identidad ORION; el disco instalado arranca solo
-      hasta el escritorio (`INSTALACION=OK firmware=uefi paquetes=154 cobertura=93.18%`,
-      run 49791341622, evidencia en `docs/evidence/instalado/`). Version `1.0.0` y
-      release `v1.0.0`.
+- [x] **F7** Instalacion a disco verificada en CI (BIOS y UEFI/OVMF):
+      `orion-instalar --auto` instala con `pacstrap`, GRUB y la identidad ORION; el
+      disco instalado arranca solo hasta el escritorio (`INSTALACION=OK firmware=uefi
+      paquetes=154 cobertura=93.18%`, run 49791341622; `INSTALACION=OK firmware=bios
+      paquetes=154 cobertura=93.20%`, run 49800533030; evidencia en
+      `docs/evidence/instalado/`). Version `1.0.0` y
+      [release `v1.0.0`](https://github.com/joshi198815-byte/orion-os/releases/tag/v1.0.0)
+      publicada (3 partes + `SHA256SUMS` + unir scripts).
 - [ ] Escritorio fino (queda al final): tarjeta del asistente duplicada en la captura
       y menu inline; ver `.jarvis/progress.md`.
 - [ ] Kernel `linux-zen` no adoptado: el live y el instalado usan `linux`.
@@ -53,6 +56,10 @@ Salida esperada: `BUILD=OK iso=out/orion-os-1.0.0-x86_64.iso bytes=...`.
 
 Si el host no es Arch, el script falla temprano con `BUILD=FAIL este host no es
 Arch (falta pacman)`. No hay build desde Windows.
+
+ISO publicada: [release `v1.0.0`](https://github.com/joshi198815-byte/orion-os/releases/tag/v1.0.0)
+(3 trozos < 2 GiB; se unen con `Unir-ORION.bat` o `Unir-ORION.sh` y se verifica
+con `SHA256SUMS`; sha256 del ISO: `366ad752b66d96d1180505ff10a73c95e1f6d5b50689ac66990d7356a146d9be`).
 
 En Windows/otro SO tambien funciona:
 
@@ -90,7 +97,8 @@ y **mide la captura**; no basta que el job pase:
 gh workflow run iso-vm-test.yml --ref main
 ```
 
-Evidencia archivada: `docs/evidence/escritorio-real/` y `docs/evidence/uefi/`.
+Evidencia archivada: `docs/evidence/escritorio-real/`, `docs/evidence/uefi/` y
+`docs/evidence/instalado/` (disco instalado en UEFI y BIOS).
 
 ## Que trae
 
@@ -116,8 +124,9 @@ Evidencia archivada: `docs/evidence/escritorio-real/` y `docs/evidence/uefi/`.
   mismos paquetes del live, GPT BIOS+UEFI, GRUB en los dos modos, fstab, usuario con
   sudo), aplica `orion-identidad` al destino y deja el disco instalado arrancando solo
   hasta el escritorio (mismo mecanismo que el live: SDDM enmascarado, `getty@tty1` con
-  autologin y Plasma Wayland en la consola 1). Verificado en CI con QEMU/OVMF
-  (`INSTALACION=OK firmware=uefi paquetes=154 cobertura=93.18%`, run 49791341622).
+  autologin y Plasma Wayland en la consola 1). Verificado en CI con QEMU
+  (`INSTALACION=OK firmware=uefi paquetes=154 cobertura=93.18%`, run 49791341622;
+  `INSTALACION=OK firmware=bios paquetes=154 cobertura=93.20%`, run 49800533030).
 - **Bienvenida** `orion-bienvenida`: se muestra una sola vez y aplica ajustes
   rapidos con `kwriteconfig` (animaciones, botones de ventana, iconos).
 - Live: entra solo al escritorio como usuario `orion` (sin contrasena, sudo sin
@@ -144,9 +153,6 @@ Evidencia archivada: `docs/evidence/escritorio-real/` y `docs/evidence/uefi/`.
 
 ## Que falta
 
-- **Instalacion por BIOS en CI**: el workflow `instalacion-vm-test.yml` soporta
-  `firmware=bios` y `firmware=uefi`; la corrida medida de punta a punta es UEFI/OVMF
-  (el arranque BIOS del live si esta medido en `iso-vm-test.yml`).
 - **Voz**: las piezas estan en la ISO (Vosk, modelo es, Piper, voces) pero el
   asistente de voz todavia no tiene captura in-guest que lo pruebe; el contrato
   mira que los binarios sean ejecutables (`CHK_ok=voz`) y que el asistente importe
@@ -162,4 +168,3 @@ Evidencia archivada: `docs/evidence/escritorio-real/` y `docs/evidence/uefi/`.
 - No es un SO con kernel propio.
 - No es mas liviano que Plasma por escribir un shell nuevo: es Plasma afinado.
 - No incluye navegador escrito desde cero (es Firefox configurado).
-- No hay ISO publicada todavia: la construye `build.sh` o el CI.

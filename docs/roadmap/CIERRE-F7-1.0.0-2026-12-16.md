@@ -19,6 +19,16 @@ Evidencia archivada en `docs/evidence/instalado/`:
 instalado), `serial-instalado-uefi.log` (OVMF `Boot0002 "ORION"` ->
 `EFI/ORION/grubx64.efi` -> hostname `orion`), `instalar-uefi-run-49791341622.log`.
 
+Corrida BIOS sobre la ISO 1.0.0 ya cacheada: run **49800533030**
+(`firmware=bios`, `integracion`, cache HIT, conclusion `success`):
+`version_instalada=1.0.0`, `GUEST INSTALADO=OK disco=/dev/vda usuario=orion
+efi=no paquetes=154`, `FASE_A=OK paquetes=154`, `INTENTO=1` negra, `INTENTO=2
+rc=0 FORMATO=P6 DIM=1280x800 COLORES=4525 COBERTURA=93.20%
+VEREDICTO=IMAGEN_CON_CONTENIDO`, `INSTALACION=OK firmware=bios paquetes=154
+cobertura=93.20`. Evidencia en `docs/evidence/instalado/`:
+`escritorio-instalado-bios-1280x800.png`, `serial-instalado-bios.log`,
+`instalar-bios-run-49800533030.log`.
+
 ## 2. Las dos causas del fallo anterior (run 49780680967)
 
 El run 49780680967 habia dado `FASE_A=OK paquetes=154` y
@@ -60,4 +70,22 @@ MISS (ENOSPC en `/`).
 
 ## 5. Release v1.0.0
 
-(pendiente de completar con la corrida de `release-iso.yml` al pushear el tag)
+Tag anotado `v1.0.0` sobre `146be72`. `release-iso.yml` run **49800534880**
+(`conclusion=success`, ~29 min; el tag no hereda el cache de rama, asi que
+construyo su propia ISO):
+
+    BUILD=OK iso=/work/out/orion-os-1.0.0-x86_64.iso bytes=4405196800
+    RELEASE_ARCHIVOS=OK version=1.0.0 partes=3 bytes=4405196800 sha256=366ad752b66d96d1180505ff10a73c95e1f6d5b50689ac66990d7356a146d9be
+    RELEASE=OK version=1.0.0 tag=v1.0.0 assets=6
+
+Release: https://github.com/joshi198815-byte/orion-os/releases/tag/v1.0.0
+
+Assets (6): `orion-os-1.0.0-x86_64.iso.part01` (1,992,294,400 B), `.part02`
+(1,992,294,400 B), `.part03` (420,608,000 B), `SHA256SUMS`, `Unir-ORION.bat`,
+`Unir-ORION.sh`. Las 3 partes suman 4,405,196,800 B = tamano del ISO.
+
+Spot-check de descarga: `part03` bajado con `gh release download` y su sha256
+(`b776aa440721017e6f207fbc5ecf9c11ae8b79d0c2941c1da197da01a1e95d9f`) coincide con
+`SHA256SUMS`; `Unir-ORION.sh` concatena las 3 partes y corre
+`sha256sum -c SHA256SUMS`; el sha256 del ISO (`366ad752...d9be`) coincide con el
+del build. Matriz completa en `docs/roadmap/EVIDENCIA-FINAL-1.0.0-2026-12-16.md`.

@@ -1,0 +1,111 @@
+DISCO=/mnt/orion-ci/disco.qcow2 tam=24G firmware=uefi
+INSTALADOR_LANZADO t=0s
+GUEST oorion-instalar --auto --disco /dev/vda --serial 2>&1[?2004l
+GUEST INSTALADOR| red: esperando default route (hasta 30 s)
+GUEST INSTALADOR| red=si
+GUEST INSTALADOR| sync=OK
+GUEST INSTALADOR| disco=/dev/vda sellando y particionando
+GUEST [   31.368890][   T47] kauditd_printk_skb: 59 callbacks suppressed
+GUEST [   31.368920][   T47] audit: type=1130 audit(1797422592.958:290): pid=1 uid=0 auid=4294967295 ses=4294967295 msg='unit=udisks2 comm="systemd" exe="/usr/lib/systemd/systemd" hostname=? addr=? terminal=? res=success'
+GUEST [   31.380259][   T47] audit: type=1334 audit(1797422592.969:291): prog-id=136 op=LOAD
+GUEST [   31.386305][   T47] audit: type=1334 audit(1797422592.976:292): prog-id=137 op=LOAD
+GUEST [   31.386311][   T47] audit: type=1334 audit(1797422592.976:293): prog-id=138 op=LOAD
+GUEST [   31.523578][   T47] audit: type=1130 audit(1797422593.113:294): pid=1 uid=0 auid=4294967295 ses=4294967295 msg='unit=dbus-:1.4-org.kde.kameleon.qmk.helper@0 comm="systemd" exe="/usr/lib/systemd/systemd" hostname=? addr=? terminal=? res=success'
+GUEST [   31.843928][   T47] audit: type=1130 audit(1797422593.432:295): pid=1 uid=0 auid=4294967295 ses=4294967295 msg='unit=power-profiles-daemon comm="systemd" exe="/usr/lib/systemd/systemd" hostname=? addr=? terminal=? res=success'
+GUEST [   32.481074][ T1379]  vda: vda1 vda2 vda3
+GUEST [   33.923490][   T47] audit: type=1130 audit(1797422595.512:296): pid=1 uid=0 auid=4294967295 ses=4294967295 msg='unit=flatpak-system-helper comm="systemd" exe="/usr/lib/systemd/systemd" hostname=? addr=? terminal=? res=success'
+GUEST INSTALADOR| formateando root=/dev/vda3 esp=/dev/vda2
+GUEST mke2fs 1.47.4 (6-Mar-2025)
+GUEST [   35.591512][ T1608] EXT4-fs (vda3): mounted filesystem 3a4d7b89-fd75-46fc-a9b8-1d7f2f8ee5b5 r/w with ordered data mode. Quota mode: none.
+GUEST INSTALADOR| pacstrap 154 paquetes (tarda varios minutos)
+GUEST INSTALADOR| multilib agregado al pacman.conf del instalador
+GUEST [   40.461925][   T47] audit: type=1131 audit(1797422602.049:297): pid=1 uid=0 auid=4294967295 ses=4294967295 msg='unit=dbus-:1.4-org.kde.powerdevil.discretegpuhelper@0 comm="systemd" exe="/usr/lib/systemd/systemd" hostname=? addr=? terminal=? res=success'
+GUEST [   41.468903][   T47] audit: type=1131 audit(1797422603.057:298): pid=1 uid=0 auid=4294967295 ses=4294967295 msg='unit=dbus-:1.4-org.kde.powerdevil.backlighthelper@0 comm="systemd" exe="/usr/lib/systemd/systemd" hostname=? addr=? terminal=? res=success'
+GUEST [   43.458018][   T47] audit: type=1131 audit(1797422605.047:299): pid=1 uid=0 auid=4294967295 ses=4294967295 msg='unit=dbus-:1.4-org.kde.powerdevil.chargethresholdhelper@0 comm="systemd" exe="/usr/lib/systemd/systemd" hostname=? addr=? terminal=? res=success'
+GUEST [   46.713100][   T47] audit: type=1131 audit(1797422608.303:300): pid=1 uid=0 auid=4294967295 ses=4294967295 msg='unit=systemd-timedated comm="systemd" exe="/usr/lib/systemd/systemd" hostname=? addr=? terminal=? res=success'
+GUEST [   46.726038][   T47] audit: type=1334 audit(1797422608.316:301): prog-id=115 op=UNLOAD
+GUEST [   46.726071][   T47] audit: type=1334 audit(1797422608.316:302): prog-id=114 op=UNLOAD
+GUEST [   46.726093][   T47] audit: type=1334 audit(1797422608.316:303): prog-id=113 op=UNLOAD
+GUEST [   52.301614][   T47] audit: type=1131 audit(1797422613.889:304): pid=1 uid=0 auid=4294967295 ses=4294967295 msg='unit=systemd-localed comm="systemd" exe="/usr/lib/systemd/systemd" hostname=? addr=? terminal=? res=success'
+GUEST [   52.329970][   T47] audit: type=1334 audit(1797422613.920:305): prog-id=118 op=UNLOAD
+GUEST [   52.329976][   T47] audit: type=1334 audit(1797422613.920:306): prog-id=117 op=UNLOAD
+GUEST [   52.330237][   T47] audit: type=1334 audit(1797422613.920:307): prog-id=116 op=UNLOAD
+PROGRESO t=30s bytes=90525
+GUEST [   83.469846][   T47] audit: type=1131 audit(1797422645.060:308): pid=1 uid=0 auid=4294967295 ses=4294967295 msg='unit=gpg-agent@etc-pacman.d-gnupg comm="systemd" exe="/usr/lib/systemd/systemd" hostname=? addr=? terminal=? res=success'
+PROGRESO t=60s bytes=90763
+GUEST [   91.779999][   T47] audit: type=1131 audit(1797422653.370:309): pid=1 uid=0 auid=4294967295 ses=4294967295 msg='unit=dbus-:1.4-org.kde.kameleon.qmk.helper@0 comm="systemd" exe="/usr/lib/systemd/systemd" hostname=? addr=? terminal=? res=success'
+PROGRESO t=90s bytes=91012
+PROGRESO t=120s bytes=91012
+GUEST [  152.699193][   T47] audit: type=1116 audit(1797422714.287:310): pid=6346 uid=0 auid=0 ses=3 msg='op=adding-group acct="sys" exe="systemd-sysusers" hostname=? addr=? terminal=? res=success'
+GUEST [  152.699200][   T47] audit: type=1116 audit(1797422714.287:311): pid=6346 uid=0 auid=0 ses=3 msg='op=adding-group acct="mem" exe="systemd-sysusers" hostname=? addr=? terminal=? res=success'
+GUEST [  152.699203][   T47] audit: type=1116 audit(1797422714.287:312): pid=6346 uid=0 auid=0 ses=3 msg='op=adding-group acct="ftp" exe="systemd-sysusers" hostname=? addr=? terminal=? res=success'
+GUEST [  152.699208][   T47] audit: type=1116 audit(1797422714.287:313): pid=6346 uid=0 auid=0 ses=3 msg='op=adding-group acct="mail" exe="systemd-sysusers" hostname=? addr=? terminal=? res=success'
+GUEST [  152.699210][   T47] audit: type=1116 audit(1797422714.287:314): pid=6346 uid=0 auid=0 ses=3 msg='op=adding-group acct="log" exe="systemd-sysusers" hostname=? addr=? terminal=? res=success'
+GUEST [  152.699230][   T47] audit: type=1116 audit(1797422714.287:315): pid=6346 uid=0 auid=0 ses=3 msg='op=adding-group acct="smmsp" exe="systemd-sysusers" hostname=? addr=? terminal=? res=success'
+GUEST [  152.699247][   T47] audit: type=1116 audit(1797422714.287:316): pid=6346 uid=0 auid=0 ses=3 msg='op=adding-group acct="proc" exe="systemd-sysusers" hostname=? addr=? terminal=? res=success'
+GUEST [  152.699284][   T47] audit: type=1116 audit(1797422714.287:317): pid=6346 uid=0 auid=0 ses=3 msg='op=adding-group acct="games" exe="systemd-sysusers" hostname=? addr=? terminal=? res=success'
+GUEST [  152.699302][   T47] audit: type=1116 audit(1797422714.287:318): pid=6346 uid=0 auid=0 ses=3 msg='op=adding-group acct="lock" exe="systemd-sysusers" hostname=? addr=? terminal=? res=success'
+GUEST [  152.699319][   T47] audit: type=1116 audit(1797422714.287:319): pid=6346 uid=0 auid=0 ses=3 msg='op=adding-group acct="network" exe="systemd-sysusers" hostname=? addr=? terminal=? res=success'
+PROGRESO t=150s bytes=92953
+PROGRESO t=180s bytes=92953
+PROGRESO t=210s bytes=92953
+PROGRESO t=240s bytes=92953
+PROGRESO t=270s bytes=92953
+PROGRESO t=300s bytes=92953
+PROGRESO t=330s bytes=92953
+GUEST [  381.854723][   T47] kauditd_printk_skb: 54 callbacks suppressed
+GUEST [  381.854729][   T47] audit: type=1116 audit(1797422943.437:374): pid=6652 uid=0 auid=0 ses=3 msg='op=adding-group acct="gamemode" exe="systemd-sysusers" hostname=? addr=? terminal=? res=success'
+GUEST [  381.854734][   T47] audit: type=1116 audit(1797422943.437:375): pid=6652 uid=0 auid=0 ses=3 msg='op=adding-group acct="i2c" exe="systemd-sysusers" hostname=? addr=? terminal=? res=success'
+GUEST [  381.855505][   T47] audit: type=1116 audit(1797422943.438:376): pid=6652 uid=0 auid=0 ses=3 msg='op=adding-group acct="polkitd" exe="systemd-sysusers" hostname=? addr=? terminal=? res=success'
+GUEST [  381.857969][   T47] audit: type=1116 audit(1797422943.440:377): pid=6652 uid=0 auid=0 ses=3 msg='op=adding-group acct="seat" exe="systemd-sysusers" hostname=? addr=? terminal=? res=success'
+GUEST [  381.858005][   T47] audit: type=1116 audit(1797422943.440:378): pid=6652 uid=0 auid=0 ses=3 msg='op=adding-group acct="alpm" exe="systemd-sysusers" hostname=? addr=? terminal=? res=success'
+GUEST [  381.858009][   T47] audit: type=1116 audit(1797422943.440:379): pid=6652 uid=0 auid=0 ses=3 msg='op=adding-group acct="avahi" exe="systemd-sysusers" hostname=? addr=? terminal=? res=success'
+GUEST [  381.858013][   T47] audit: type=1116 audit(1797422943.440:380): pid=6652 uid=0 auid=0 ses=3 msg='op=adding-group acct="flatpak" exe="systemd-sysusers" hostname=? addr=? terminal=? res=success'
+GUEST [  381.858016][   T47] audit: type=1116 audit(1797422943.440:381): pid=6652 uid=0 auid=0 ses=3 msg='op=adding-group acct="git" exe="systemd-sysusers" hostname=? addr=? terminal=? res=success'
+GUEST [  381.858019][   T47] audit: type=1116 audit(1797422943.440:382): pid=6652 uid=0 auid=0 ses=3 msg='op=adding-group acct="nbd" exe="systemd-sysusers" hostname=? addr=? terminal=? res=success'
+GUEST [  381.858022][   T47] audit: type=1116 audit(1797422943.440:383): pid=6652 uid=0 auid=0 ses=3 msg='op=adding-group acct="nvidia-persistenced" exe="systemd-sysusers" hostname=? addr=? terminal=? res=success'
+PROGRESO t=361s bytes=94984
+PROGRESO t=391s bytes=94984
+PROGRESO t=421s bytes=94984
+PROGRESO t=451s bytes=94984
+PROGRESO t=481s bytes=94984
+PROGRESO t=511s bytes=94984
+PROGRESO t=541s bytes=94984
+PROGRESO t=571s bytes=94984
+PROGRESO t=601s bytes=94984
+GUEST [  634.596806][   T47] kauditd_printk_skb: 11 callbacks suppressed
+GUEST [  634.596811][   T47] audit: type=1131 audit(1797423196.173:395): pid=1 uid=0 auid=4294967295 ses=4294967295 msg='unit=flatpak-system-helper comm="systemd" exe="/usr/lib/systemd/systemd" hostname=? addr=? terminal=? res=success'
+PROGRESO t=631s bytes=95283
+PROGRESO t=661s bytes=95283
+PROGRESO t=692s bytes=95283
+PROGRESO t=722s bytes=95283
+PROGRESO t=752s bytes=95283
+PROGRESO t=782s bytes=95283
+PROGRESO t=812s bytes=95283
+GUEST INSTALADOR| configurando sistema (locale, teclado, usuario, systemd)
+GUEST INSTALADOR| config_script=-rwxr-xr-x 1 root root 1112 dic 16 09:17 /mnt/root/orion-config.sh
+GUEST [  869.870627][   T47] audit: type=1108 audit(1797423431.443:396): pid=32240 uid=0 auid=0 ses=3 msg='op=PAM:chauthtok grantors=pam_unix,pam_permit acct="root" exe="/usr/bin/passwd" hostname=? addr=? terminal=? res=success'
+GUEST [  869.920611][   T47] audit: type=1116 audit(1797423431.494:397): pid=32246 uid=0 auid=0 ses=3 msg='op=add-group acct="orion" exe="/usr/bin/useradd" hostname=orion addr=? terminal=ttyS0 res=success'
+GUEST [  869.921537][   T47] audit: type=1114 audit(1797423431.495:398): pid=32246 uid=0 auid=0 ses=3 msg='op=add-user acct="orion" exe="/usr/bin/useradd" hostname=orion addr=? terminal=ttyS0 res=success'
+GUEST [  869.921541][   T47] audit: type=1102 audit(1797423431.495:399): pid=32246 uid=0 auid=0 ses=3 msg='op=add-user-to-group grp="wheel" acct="orion" exe="/usr/bin/useradd" hostname=orion addr=? terminal=ttyS0 res=success'
+GUEST [  869.921857][   T47] audit: type=1102 audit(1797423431.495:400): pid=32246 uid=0 auid=0 ses=3 msg='op=add-user-to-group grp="audio" acct="orion" exe="/usr/bin/useradd" hostname=orion addr=? terminal=ttyS0 res=success'
+GUEST [  869.921861][   T47] audit: type=1102 audit(1797423431.495:401): pid=32246 uid=0 auid=0 ses=3 msg='op=add-user-to-group grp="input" acct="orion" exe="/usr/bin/useradd" hostname=orion addr=? terminal=ttyS0 res=success'
+GUEST [  869.921865][   T47] audit: type=1102 audit(1797423431.495:402): pid=32246 uid=0 auid=0 ses=3 msg='op=add-user-to-group grp="render" acct="orion" exe="/usr/bin/useradd" hostname=orion addr=? terminal=ttyS0 res=success'
+GUEST [  869.921868][   T47] audit: type=1102 audit(1797423431.495:403): pid=32246 uid=0 auid=0 ses=3 msg='op=add-user-to-group grp="storage" acct="orion" exe="/usr/bin/useradd" hostname=orion addr=? terminal=ttyS0 res=success'
+GUEST [  869.921872][   T47] audit: type=1102 audit(1797423431.495:404): pid=32246 uid=0 auid=0 ses=3 msg='op=add-user-to-group grp="video" acct="orion" exe="/usr/bin/useradd" hostname=orion addr=? terminal=ttyS0 res=success'
+GUEST [  869.921875][   T47] audit: type=1102 audit(1797423431.495:405): pid=32246 uid=0 auid=0 ses=3 msg='op=add-to-shadow-group grp="wheel" acct="orion" exe="/usr/bin/useradd" hostname=orion addr=? terminal=ttyS0 res=success'
+GUEST INSTALADOR| bootloader grub (efi=si)
+PROGRESO t=842s bytes=97662
+GUEST [  872.748232][T32554] SGI XFS with ACLs, security attributes, realtime, scrub, repair, quota, no debug enabled
+GUEST [  872.791514][T32558] JFS: nTxBlock = 8192, nTxLock = 65536
+GUEST INSTALADOR| version_instalada=0.3.0
+GUEST INSTALADOR| aplicando identidad ORION en /mnt
+GUEST INSTALADOR| identidad=ok
+GUEST [  882.630302][T33133] EXT4-fs (vda3): unmounting filesystem 3a4d7b89-fd75-46fc-a9b8-1d7f2f8ee5b5.
+GUEST INSTALADO=OK disco=/dev/vda usuario=orion efi=si paquetes=154
+GUEST [1m[7m#[27m[1m[0m(B
+GUEST [0m(B[27m[24m[Jorion# [K[?2004h
+FASE_A=OK paquetes=154
+INTENTO=1 rc=1 FORMATO=P6 DIM=1280x800 COLORES=2 COBERTURA=0.24% MOTIVO=pocos_colores (2 <= 24) VEREDICTO=UNIFORME_O_NEGRA
+INTENTO=2 rc=0 FORMATO=P6 DIM=1280x800 COLORES=4479 COBERTURA=93.18% VEREDICTO=IMAGEN_CON_CONTENIDO
+INSTALACION=OK firmware=uefi paquetes=154 cobertura=93.18
